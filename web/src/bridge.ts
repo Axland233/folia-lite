@@ -30,14 +30,19 @@ export type LanStyleItem = {
     id: string;
     label: string;
     kind: 'builtin' | 'mod';
+    /** 内置样式有没有可调参数（模组样式没有，参数在它自己的面板里）。 */
+    tunable?: boolean;
+    tuningCount?: number;
 };
 
-/** 电脑上全部可选的歌词样式/背景，以及当前选中的那一个（模组从 folium.visualizer 读出）。 */
+/** 电脑上全部可选的歌词样式/背景，以及当前选中项（模组从 folium.visualizer 读出）。 */
 export type LanStyles = {
     mode: string;
     modes: LanStyleItem[];
     background: string;
     backgrounds: LanStyleItem[];
+    /** 动画强度：calm / normal / chaotic；老模组没有就是空串。 */
+    intensity?: 'calm' | 'normal' | 'chaotic' | '';
 };
 
 /** 局域网联动状态，原生 `StateJson.lanJson()` 原样给过来。 */
@@ -55,6 +60,9 @@ export type LanState = {
     peers: LanPeer[];
     /** 电脑端能改的样式；老模组/没连上是 null。 */
     styles?: LanStyles | null;
+    /** 电脑音量 0..1 和静音（联动设置里的音量条回显）。 */
+    volume?: number;
+    muted?: boolean;
 };
 
 export type StateData = {
@@ -235,6 +243,10 @@ type NativeBridge = {
     lanStatus?: () => string;
     lanSetStyle?: (id: string) => void;
     lanSetBackground?: (id: string) => void;
+    lanSetIntensity?: (value: string) => void;
+    lanResetStyle?: () => void;
+    lanSetVolume?: (value: number) => void;
+    lanSetMuted?: (muted: boolean) => void;
     scanQrImage?: () => void;
     getFoliaFeatures?: (trackId: string) => string | null;
     getFoliaBeats?: (title: string, artist: string, album: string, durationMs: number) => string | null;
@@ -1374,6 +1386,42 @@ export function setLanStyle(id: string) {
 export function setLanBackground(id: string) {
     try {
         bridge?.lanSetBackground?.(id);
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 让电脑改动画强度（calm / normal / chaotic）。 */
+export function setLanIntensity(value: string) {
+    try {
+        bridge?.lanSetIntensity?.(value);
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 让电脑把当前样式参数恢复默认、动画强度回到「标准」。 */
+export function resetLanStyle() {
+    try {
+        bridge?.lanResetStyle?.();
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 调电脑音量（0..1）；拖完松手再发，别每一帧都打一次局域网。 */
+export function setLanVolume(value: number) {
+    try {
+        bridge?.lanSetVolume?.(Math.min(1, Math.max(0, value)));
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 电脑静音开关。 */
+export function setLanMuted(muted: boolean) {
+    try {
+        bridge?.lanSetMuted?.(muted);
     } catch (_) {
         // ignore
     }

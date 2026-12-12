@@ -347,6 +347,22 @@ class NativeBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun lanSetBackground(id: String) = com.folialite.lan.LanLink.setBackground(id)
 
+    /** 让电脑改动画强度：calm / normal / chaotic。 */
+    @JavascriptInterface
+    fun lanSetIntensity(value: String) = com.folialite.lan.LanLink.setIntensity(value)
+
+    /** 当前样式的参数恢复默认。 */
+    @JavascriptInterface
+    fun lanResetStyle() = com.folialite.lan.LanLink.resetStyle()
+
+    /** 调电脑音量（0..1）。 */
+    @JavascriptInterface
+    fun lanSetVolume(value: Double) = com.folialite.lan.LanLink.setVolume(value.toFloat())
+
+    /** 电脑静音开关。 */
+    @JavascriptInterface
+    fun lanSetMuted(muted: Boolean) = com.folialite.lan.LanLink.setMuted(muted)
+
     /** 局域网联动状态（给设置页显示「为什么不是专属模式」）。 */
     @JavascriptInterface
     fun getFoliaStatus(): String {        val s = com.folialite.media.FoliaClient.status(activity)

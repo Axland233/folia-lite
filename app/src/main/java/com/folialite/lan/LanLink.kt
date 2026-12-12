@@ -87,7 +87,20 @@ object LanLink {
     /** 电脑上可选的歌词样式/背景 + 当前选中项，由模组 client 从 folium.visualizer 读出来。 */
     @Volatile private var lanStyles: JSONObject? = null
 
+    /** 电脑音量（0..1）和静音；联动设置里的音量条用它回显。 */
+    @Volatile private var lanVolume: Float = 0f
+    @Volatile private var lanMuted: Boolean = false
+
     fun stylesJson(): JSONObject? = lanStyles
+
+    fun volume(): Float = lanVolume
+
+    fun muted(): Boolean = lanMuted
+
+    /** 调电脑音量（0..1）；和电脑上拖音量条一样。 */
+    fun setVolume(value: Float) {
+        command("volume", value.coerceIn(0f, 1f))
+    }
 
     /** 让电脑切歌词样式；id 来自 stylesJson 的 modes。 */
     fun setStyle(id: String) {
@@ -97,6 +110,16 @@ object LanLink {
     /** 让电脑切背景；id 来自 stylesJson 的 backgrounds。 */
     fun setBackground(id: String) {
         if (id.isNotBlank()) command("setBackground", id)
+    }
+
+    /** 让电脑改动画强度：calm / normal / chaotic。 */
+    fun setIntensity(value: String) {
+        if (value.isNotBlank()) command("setIntensity", value)
+    }
+
+    /** 电脑当前样式的参数恢复默认（内置样式写回 defaultValue），动画强度回「标准」。 */
+    fun resetStyle() {
+        command("resetStyle", null)
     }
 
     /** 电脑那边到底有没有歌词（状态里只带行数和这份歌词属于哪首）。 */
@@ -169,6 +192,8 @@ object LanLink {
         remoteLyricsLines = 0
         remoteLyricsKey = ""
         lanStyles = null
+        lanVolume = 0f
+        lanMuted = false
         MediaRepo.setExternalActive(false)
         // 歌词解除远端锁定，回到本机匹配（否则断开后一直停在「等待电脑发送歌词」）。
         runCatching { com.folialite.lyrics.LyricRepo.onLanDisconnected() }
@@ -449,6 +474,9 @@ object LanLink {
         lanTheme = json.optJSONObject("theme")?.takeIf { it.length() > 0 }
         // 电脑上的歌词样式/背景列表：手机联动设置里直接列出来，点一个发命令回去。
         lanStyles = json.optJSONObject("styles")?.takeIf { it.length() > 0 }
+        // 电脑音量/静音：联动设置里的音量条回显，拖一下把 volume 命令发回去。
+        lanVolume = json.optDouble("volume", 0.0).toFloat().coerceIn(0f, 1f)
+        lanMuted = json.optBoolean("muted", false)
         /*
          * 谁在放谁说了算：
          *   · 电脑真有歌 → 接管 MediaRepo（手机显示电脑的内容，系统会话暂停轮询）；

@@ -211,6 +211,8 @@ object StateJson {
         put("error", com.folialite.lan.LanLink.error ?: "")
         // 电脑上的歌词样式/背景（含当前选中项），联动设置里的「电脑样式」直接用它。
         put("styles", com.folialite.lan.LanLink.stylesJson() ?: JSONObject.NULL)
+        put("volume", com.folialite.lan.LanLink.volume().toDouble())
+        put("muted", com.folialite.lan.LanLink.muted())
         put("peers", JSONArray().apply {
             com.folialite.lan.LanLink.peers.forEach { peer ->
                 put(JSONObject().put("host", peer.host).put("port", peer.port).put("name", peer.name))

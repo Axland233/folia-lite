@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignJustify, Captions, Check, Maximize2, Palette, Projector, RotateCcw, Trash2, Type, WholeWord, Activity } from 'lucide-react';
+import { AlignJustify, Captions, Check, Maximize2, Palette, Projector, RotateCcw, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { VisualizerBackgroundMode, VisualizerMode } from '@/types';
 import { Segmented } from '@/components/modal/settings/kit';
@@ -40,7 +40,7 @@ import { Slider } from '@/components/modal/settings/kit/Slider';
 import { Toggle } from '@/components/modal/settings/kit/Toggle';
 import { panelMakesImages } from '@/components/panelTab/controls/panelPictures';
 import { createSafeObjectUrl } from '@/utils/blobGuards';
-import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, openUsageAccessSettings, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
+import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, openUsageAccessSettings, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLanMuted, setLanVolume, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
 import { resolveLiteUiScale, previewLiteUiScale, clearLiteUiScalePreview } from '../app/useLiteUiScale';
 import { requestLiteUiScalePreview } from '../app/LiteUiScalePreview';
 import LiteFontSettings from './LiteFontSettings';
@@ -186,6 +186,15 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const peers = lan?.peers ?? [];
     const [lanTarget, setLanTarget] = useState<'device' | 'lan'>(lan?.target === 'lan' ? 'lan' : 'device');
     const [lanCode, setLanCode] = useState('');
+    const [lanVolumeDraft, setLanVolumeDraft] = useState(0.6);
+    const lanVolumeTouchedAt = useRef(0);
+    const lanVolumeTimer = useRef<number | null>(null);
+    useEffect(() => {
+        if (Date.now() - lanVolumeTouchedAt.current > 1200) setLanVolumeDraft(lan?.volume ?? 0.6);
+    }, [lan?.volume]);
+    useEffect(() => () => {
+        if (lanVolumeTimer.current !== null) window.clearTimeout(lanVolumeTimer.current);
+    }, []);
     useEffect(() => {
         setLanTarget(lan?.target === 'lan' ? 'lan' : 'device');
     }, [lan?.target]);
@@ -196,13 +205,14 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         if (peers.length > 0) return `找到 ${peers.length} 台：${peers.map(peer => peer.host).join('、')}，输入电脑上的配对码连接`;
         return '点「扫描」找同一 Wi-Fi 上开着「Folia 联动」的电脑';
     })();
-    /** 电脑当前歌词样式/背景的名字，给联动设置那一行做提示。 */
+    /** 电脑当前歌词样式/背景/动画强度，给联动设置那一行做提示。 */
     const lanStyleHint = (() => {
         const styles = lan?.styles;
         if (!styles) return '电脑端模组版本太旧，更新「安卓遥控器」后可以在这里直接换';
         const mode = styles.modes.find(item => item.id === styles.mode)?.label || styles.mode;
         const background = styles.backgrounds.find(item => item.id === styles.background)?.label || styles.background;
-        return `歌词：${mode || '—'} · 背景：${background || '—'}`;
+        const intensity = styles.intensity === 'calm' ? '平静' : styles.intensity === 'chaotic' ? '混乱' : '标准';
+        return `歌词：${mode || '—'} · 背景：${background || '—'} · ${intensity}`;
     })();
     useEffect(() => {
         if (!foliaLink) return;
@@ -984,6 +994,36 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 >
                                     <Palette size={15} />
                                 </PanelIconButton>
+                            </PanelRow>
+                        )}
+                        {lanConnected && (
+                            <PanelRow
+                                label="Folia 音量"
+                                hint={lan?.muted ? '电脑上的 Folia 已静音' : `${Math.round(lanVolumeDraft * 100)}%（电脑上 Folia 自己的音量，不是系统音量）`}
+                            >
+                                <button
+                                    type="button"
+                                    aria-label={lan?.muted ? '取消静音' : '静音'}
+                                    onClick={() => setLanMuted(!lan?.muted)}
+                                    className="mr-1 rounded-lg p-1.5 text-[color:var(--st-t2)] hover:bg-[var(--st-fill)]"
+                                >
+                                    {lan?.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                                </button>
+                                <div className="w-[120px]">
+                                    <Slider
+                                        value={lanVolumeDraft}
+                                        min={0}
+                                        max={1}
+                                        step={0.01}
+                                        onChange={value => {
+                                            lanVolumeTouchedAt.current = Date.now();
+                                            setLanVolumeDraft(value);
+                                            if (lanVolumeTimer.current !== null) window.clearTimeout(lanVolumeTimer.current);
+                                            lanVolumeTimer.current = window.setTimeout(() => setLanVolume(value), 220);
+                                        }}
+                                        format={value => `${Math.round(value * 100)}%`}
+                                    />
+                                </div>
                             </PanelRow>
                         )}
                         {!lanConnected && (
