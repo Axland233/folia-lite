@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import FloatingPlayerControls from '@/components/FloatingPlayerControls';
 import SceneHost from '@/components/scenes/engine/SceneHost';
@@ -24,6 +24,7 @@ import LiteVisualizerPicker from '../panel/LiteVisualizerPicker';
 import LiteSleepTimer from '../panel/LiteSleepTimer';
 import LiteUiScalePreview from '../app/LiteUiScalePreview';
 import { ModBackgroundHost, ModVisualizerHost, useLiteModRegistrations, useLiteModRegistry } from '../app/LiteModHost';
+import { areLiteModsLoaded } from '../app/liteMods';
 
 // src/pages/LitePlayerPage.tsx
 // 精简版的播放页：整页就是原版的歌词页——可视化铺满、返回按钮由原版 chrome 画在左上、
@@ -171,20 +172,221 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
         setUiHidden(hidden => !hidden);
     };
 
+    // Diorama/Monet own their canvas gestures, so the normal surface handler
+    // ignores them. Listen passively at window level for a clean tap: the scene
+    // still gets its drag/click events, but tapping blank space can still
+    // hide/show the player chrome.
+    useEffect(() => {
+        if (mode !== 'monet' && mode !== 'diorama') return undefined;
+        let tapStart: { id: number; x: number; y: number; time: number } | null = null;
+        let touchStart: { x: number; y: number; time: number } | null = null;
+        let panelAtStart = false;
+        let lastTapAt = 0;
+        let lastDoubleTapAt = 0;
+        let singleTapTimer = 0;
+        const interactive = 'button,a,input,select,textarea,label,[contenteditable="true"],[role="button"],[data-gesture-ignore],[data-ponder="player-bar"],[data-compact-capsule],[data-capsule-action],.lite-panel,.lite-panel-sheet';
+        const cleanTarget = (target: EventTarget | null) => (
+            target instanceof Element && !target.closest(interactive)
+        );
+        const toggleChrome = () => {
+            setUiHidden(hidden => !hidden);
+        };
+        const finishGesture = (start: { x: number; y: number; time: number }, x: number, y: number) => {
+            const dx = x - start.x;
+            const dy = y - start.y;
+            const elapsed = Date.now() - start.time;
+            lastTapAt = Date.now();
+            if (elapsed <= 1200 && Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+                window.clearTimeout(singleTapTimer);
+                if (model.state.gestureSwipeSwitch !== false) {
+                    control(dx > 0 ? 'prev' : 'next');
+                }
+                return;
+            }
+            if (Math.abs(dx) <= 16 && Math.abs(dy) <= 16 && elapsed <= 420) {
+                // The capsule and panel have their own press behavior. A tap
+                // there closes them; it must not toggle the whole UI.
+                if (panelAtStart) {
+                    setPanelOpen(false);
+                    return;
+                }
+                // A paused player keeps its capsule expanded. Blank taps must
+                // still hide/show the chrome instead of waiting for a collapse
+                // that never comes.
+                // Same double-tap pause as the normal player surface.
+                if (model.state.gestureDoubleTapPause === false) {
+                    toggleChrome();
+                    return;
+                }
+                const now = Date.now();
+                if (now - lastDoubleTapAt < 300) {
+                    window.clearTimeout(singleTapTimer);
+                    lastDoubleTapAt = 0;
+                    control('toggle');
+                    return;
+                }
+                lastDoubleTapAt = now;
+                window.clearTimeout(singleTapTimer);
+                singleTapTimer = window.setTimeout(() => {
+                    singleTapTimer = 0;
+                    lastDoubleTapAt = 0;
+                    toggleChrome();
+                }, 280);
+            }
+        };
+        const onDown = (event: PointerEvent) => {
+            if (hudActive || (event.pointerType === 'mouse' && event.button !== 0)) return;
+            if (!cleanTarget(event.target)) {
+                tapStart = null;
+                return;
+            }
+            panelAtStart = panelOpenRef.current;
+            tapStart = { id: event.pointerId, x: event.clientX, y: event.clientY, time: Date.now() };
+        };
+        const onUp = (event: PointerEvent) => {
+            const start = tapStart;
+            tapStart = null;
+            if (!start || start.id !== event.pointerId || hudActive) return;
+            finishGesture(start, event.clientX, event.clientY);
+        };
+        const onTouchStart = (event: TouchEvent) => {
+            if (hudActive || !cleanTarget(event.target)) {
+                touchStart = null;
+                return;
+            }
+            const touch = event.changedTouches[0];
+            if (!touch) return;
+            panelAtStart = panelOpenRef.current;
+            touchStart = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+        };
+        const onTouchEnd = (event: TouchEvent) => {
+            const start = touchStart;
+            touchStart = null;
+            if (!start || hudActive || Date.now() - lastTapAt < 500) return;
+            const touch = event.changedTouches[0];
+            if (!touch) return;
+            finishGesture(start, touch.clientX, touch.clientY);
+        };
+        window.addEventListener('pointerdown', onDown, true);
+        window.addEventListener('pointerup', onUp, true);
+        window.addEventListener('touchstart', onTouchStart, true);
+        window.addEventListener('touchend', onTouchEnd, true);
+        return () => {
+            window.clearTimeout(singleTapTimer);
+            window.removeEventListener('pointerdown', onDown, true);
+            window.removeEventListener('pointerup', onUp, true);
+            window.removeEventListener('touchstart', onTouchStart, true);
+            window.removeEventListener('touchend', onTouchEnd, true);
+        };
+    }, [mode, hudActive, model.state.gestureSwipeSwitch, model.state.gestureDoubleTapPause]);
+
+    const gestureRef = useRef<{ id: number; x: number; y: number; time: number } | null>(null);
+    const tapTimerRef = useRef<number | null>(null);
+    const lastTapRef = useRef(0);
+
+    const clearTapTimer = () => {
+        if (tapTimerRef.current !== null) {
+            window.clearTimeout(tapTimerRef.current);
+            tapTimerRef.current = null;
+        }
+    };
+
+    useEffect(() => clearTapTimer, []);
+
+    // Interactive widgets and visuals that own pointer gestures must keep them.
+    // Monet/Metaphor-style scenes and all mod visualizers are excluded too; their
+    // lyric rails, covers and camera controls are draggable.
+    const gestureBlocked = (target: EventTarget | null) => {
+        if (mode === 'monet' || mode === 'diorama') return true;
+        if (!(target instanceof Element)) return true;
+        return Boolean(target.closest(
+            'button,a,input,select,textarea,label,[contenteditable="true"],[role="button"],'
+            + '[data-gesture-ignore],[data-scene],[data-scene-surface],.lite-panel,.lite-panel-sheet',
+        ));
+    };
+
+    const onGesturePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+        if (hudActive || event.pointerType === 'mouse' && event.button !== 0) return;
+        if (gestureBlocked(event.target)) {
+            gestureRef.current = null;
+            return;
+        }
+        gestureRef.current = {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            time: Date.now(),
+        };
+        try {
+            event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+            // Pointer capture is best-effort on older WebViews.
+        }
+    };
+
+    const onGesturePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+        const start = gestureRef.current;
+        gestureRef.current = null;
+        if (!start || start.id !== event.pointerId || hudActive) return;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        const elapsed = Date.now() - start.time;
+
+        // Horizontal swipe: right -> previous, left -> next.
+        if (
+            model.state.gestureSwipeSwitch !== false
+            && Math.abs(dx) > 48
+            && Math.abs(dx) > Math.abs(dy) * 1.1
+            && elapsed < 1200
+        ) {
+            clearTapTimer();
+            lastTapRef.current = 0;
+            control(dx > 0 ? 'prev' : 'next');
+            return;
+        }
+
+        if (Math.abs(dx) > 16 || Math.abs(dy) > 16 || elapsed > 420) return;
+
+        if (model.state.gestureDoubleTapPause === false) {
+            handleSurfaceClick();
+            return;
+        }
+
+        const now = Date.now();
+        if (now - lastTapRef.current < 300) {
+            clearTapTimer();
+            lastTapRef.current = 0;
+            control('toggle');
+            return;
+        }
+        lastTapRef.current = now;
+        clearTapTimer();
+        tapTimerRef.current = window.setTimeout(() => {
+            tapTimerRef.current = null;
+            lastTapRef.current = 0;
+            handleSurfaceClick();
+        }, 280);
+    };
+
+    const onGesturePointerCancel = () => {
+        gestureRef.current = null;
+    };
+
     return (
         <div
             className={`lite-player absolute inset-0 overflow-hidden${hudActive ? ' hud-active' : ''}${model.state.systemBarsAlwaysVisible ? ' system-bars-visible' : ''}${uiHidden ? ' lite-ui-hidden' : ''}`}
             style={hudActive ? { transform: 'scaleX(-1)' } : undefined}
         >
-            {!uiHidden && !hudActive && (
+            {!hudActive && (
                 <button
                     type="button"
                     aria-label="返回"
+                    tabIndex={uiHidden ? -1 : 0}
                     onClick={event => {
                         event.stopPropagation();
                         onBackToWall();
                     }}
-                    className="lite-ui-zoom absolute left-4 z-50 grid h-10 w-10 place-items-center rounded-full bg-black/30 text-white/75 backdrop-blur-md transition-colors active:bg-black/50"
+                    className="lite-ui-zoom lite-chrome-item absolute left-4 z-50 grid h-10 w-10 place-items-center rounded-full bg-black/30 text-white/75 backdrop-blur-md transition-colors active:bg-black/50"
                     style={{ top: 'calc(var(--lite-safe-top, 0px) + 12px)' }}
                 >
                     <ChevronLeft size={20} />
@@ -193,12 +395,15 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
             <div
                 className={`absolute inset-0 z-0${uiHidden || hudActive ? ' cursor-none' : ''}`}
                 data-testid="player-visual-surface"
-                onClick={hudActive ? undefined : handleSurfaceClick}
+                style={{ touchAction: 'none' }}
+                onPointerDown={onGesturePointerDown}
+                onPointerUp={onGesturePointerUp}
+                onPointerCancel={onGesturePointerCancel}
             >
                 <PlayerBottomBarLayoutContext.Provider value>
                     {modBackground && <ModBackgroundHost model={model} registration={modBackground} />}
-                    {mode.startsWith('mod:') && !modVisualizer ? (
-                        <div className="absolute inset-0 z-0 flex items-center justify-center bg-[var(--bg-color)] px-6 text-center text-[12px] text-white/55">
+                    {mode.startsWith('mod:') && !modVisualizer && areLiteModsLoaded() ? (
+                        <div className="absolute inset-0 z-0 flex items-center justify-center bg-transparent px-6 text-center text-[12px] text-white/55">
                             模组未加载或已禁用，请切换歌词样式
                         </div>
                     ) : (
@@ -243,29 +448,30 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
                 </PlayerBottomBarLayoutContext.Provider>
             </div>
 
-            {!uiHidden && !hudActive && (
+            {!hudActive && (
                 <button
                     type="button"
                     aria-label="HUD 投影"
+                    tabIndex={uiHidden ? -1 : 0}
                     onClick={() => setHudActive(true)}
-                    className="lite-ui-zoom absolute right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white/60 backdrop-blur-md transition-colors hover:bg-black/50 hover:text-white active:scale-95"
+                    className="lite-ui-zoom lite-chrome-item absolute right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white/60 backdrop-blur-md transition-colors hover:bg-black/50 hover:text-white active:scale-95"
                     style={{ top: 'calc(var(--lite-safe-top, 0px) + 12px)' }}
                 >
                     <Projector size={18} />
                 </button>
             )}
-            {!uiHidden && !hudActive && floating && (
-                <div className="lite-ui-zoom pointer-events-none absolute inset-0">
+            {!hudActive && floating && (
+                <div className="lite-ui-zoom lite-chrome-item pointer-events-none absolute inset-0">
                     <FloatingPlayerControls {...floating} />
                 </div>
             )}
-            {!uiHidden && !hudActive && sleepLabel && (
-                <div className="pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+88px)] right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/45 px-2.5 py-1 text-[11px] font-medium tabular-nums text-white/70 backdrop-blur-md">
+            {!hudActive && sleepLabel && (
+                <div className="lite-chrome-item pointer-events-none absolute bottom-[calc(env(safe-area-inset-bottom)+88px)] right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/45 px-2.5 py-1 text-[11px] font-medium tabular-nums text-white/70 backdrop-blur-md">
                     <Timer size={12} />
                     {sleepLabel}
                 </div>
             )}
-            {!uiHidden && !hudActive && (
+            {!hudActive && (
                 <LitePanel
                     model={model}
                     isOpen={panelOpen}

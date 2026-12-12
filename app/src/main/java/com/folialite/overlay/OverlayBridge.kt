@@ -21,6 +21,7 @@ class OverlayBridge(
     private val onExitLockScreen: (() -> Unit)? = null,
     private val onLockScreenChromeVisible: ((Boolean) -> Unit)? = null,
     private val onCloseRemoteWindow: (() -> Unit)? = null,
+    private val onLockScreenSwipeExitEnabled: ((Boolean) -> Unit)? = null,
 ) {
     @JavascriptInterface
     fun state(): String = StateJson.build(context)
@@ -83,6 +84,36 @@ class OverlayBridge(
     @JavascriptInterface
     fun themeCache(): String = Prefs.activeThemeJson.orEmpty()
 
+    @JavascriptInterface
+    fun uiStorage(): String = com.folialite.SettingsStore.all()
+
+    @JavascriptInterface
+    fun storageAll(): String = com.folialite.SettingsStore.all()
+
+    @JavascriptInterface
+    fun storageGet(key: String): String = com.folialite.SettingsStore.get(key)
+
+    @JavascriptInterface
+    fun storageSet(key: String, value: String) {
+        com.folialite.SettingsStore.set(key, value)
+        if (key == "scene_id") OverlayService.refreshVisibility()
+    }
+
+    @JavascriptInterface
+    fun storageRemove(key: String) {
+        com.folialite.SettingsStore.remove(key)
+        if (key == "scene_id") OverlayService.refreshVisibility()
+    }
+
+    @JavascriptInterface
+    fun storageKeys(): String = com.folialite.SettingsStore.keys()
+
+    @JavascriptInterface
+    fun storageClear() = com.folialite.SettingsStore.clear()
+
+    @JavascriptInterface
+    fun storageImport(raw: String) = com.folialite.SettingsStore.importAll(raw)
+
     /** 悬浮窗自己要能读到频谱设置（主界面不在前台时由它本地分析文件/模拟/麦克风）。 */
     @JavascriptInterface
     fun getSpectrumSettings(): String = SpectrumStore.settingsJson(context)
@@ -135,6 +166,11 @@ class OverlayBridge(
     @JavascriptInterface
     fun setLockScreenChromeVisible(visible: Boolean) {
         onLockScreenChromeVisible?.invoke(visible)
+    }
+
+    @JavascriptInterface
+    fun setLockScreenSwipeExitEnabled(enabled: Boolean) {
+        onLockScreenSwipeExitEnabled?.invoke(enabled)
     }
 
     @JavascriptInterface

@@ -10,6 +10,8 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        SettingsStore.init(this)
+        AiCloudCache.init(this)
         MediaRepo.start(this)
         LyricRepo.start(this)
         // 智能动感的数据源：跟着系统媒体会话换曲，向同一台手机上的 Folia 反查拍点/鼓点/

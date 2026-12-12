@@ -57,5 +57,8 @@ restoreNativeFont();
 installModFontInjection();
 
 const root = createRoot(document.getElementById('root')!);
-const overlayMode = new URLSearchParams(window.location.search).get('mode') === 'overlay';
+const params = new URLSearchParams(window.location.search);
+const overlayMode = params.get('mode') === 'overlay';
 root.render(overlayMode ? <LiteOverlayApp /> : <LiteApp />);
+
+

@@ -81,6 +81,10 @@ object LyricRepo {
                 pendingClear = null
                 val previous = currentTrack
                 currentTrack = track
+                // 换歌就原生查一次精确云缓存；不等歌词匹配完，也不依赖 WebView。
+                Thread {
+                    runCatching { com.folialite.AiCloudCache.prefetchExact(track.title, track.artist) }
+                }.start()
                 if (track.key != matchedKey) {
                     val now = SystemClock.elapsedRealtime()
                     val sameApp = previous?.packageName == track.packageName
@@ -436,7 +440,9 @@ object LyricRepo {
             !hasTargetAlbum -> 30.0
             else -> 0.0
         }
-        val titleMatched = titleSim >= (if (isQishui) 0.35 else 0.65)
+        // 汽水的标题经常带副标题，但 35% 太容易把视频标题也当成歌词。
+        // 70% 只在歌名主体基本一致时才通过，减少看视频时误显示歌词。
+        val titleMatched = titleSim >= (if (isQishui) 0.70 else 0.65)
         val artistMatched = track.artist.isBlank() || artistSim >= 0.5
         val albumMatched = if (!hasTargetAlbum) null else if (!hasSearchAlbum) null else (albumSim ?: 0.0) >= 0.65
         val identityReliable = artistMatched || albumMatched == true
@@ -451,7 +457,7 @@ object LyricRepo {
         // 汽水单独放宽：长标题里包含歌名、或标题/歌手至少一边对得上，就允许低于 75 分进候选。
         // 只放宽汽水，其它源仍按原来的 75 分门槛，避免把翻唱/同名歌的歌词写进来。
         val qishuiRelaxed = isQishui && candidate.title.isNotBlank() &&
-            (qishuiTitleContained || titleMatched || artistMatched)
+            track.artist.isNotBlank() && titleMatched && artistMatched && score >= 70
         return MatchScore(score, (titleMatched && identityReliable && score >= 75) || qishuiRelaxed)
     }
 
@@ -575,7 +581,15 @@ object LyricRepo {
         revision++
         val currentTrack = MediaRepo.current?.takeIf { it.key == trackKey }
             ?: pendingTrack?.takeIf { it.key == trackKey }
-        if (currentTrack != null) writeCache(ctx, currentTrack, clean)
+        if (currentTrack != null) {
+            writeCache(ctx, currentTrack, clean)
+            // 原生侧先预取云端主题：App 在后台/WebView 被冻结时也能完成，
+            // 恢复前台后直接命中，不用再等网络和 AI 渲染。
+            val lyricText = clean.lines.joinToString("\n") { it.text }
+            Thread {
+                runCatching { com.folialite.AiCloudCache.prefetch(currentTrack.title, currentTrack.artist, lyricText) }
+            }.start()
+        }
         notifyListeners()
     }
 

@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.app.KeyguardManager
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -23,6 +24,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.PermissionRequest
 import android.webkit.WebView
@@ -299,6 +301,14 @@ class OverlayService : Service() {
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    android.util.Log.d(
+                        "FoliaOverlayWeb",
+                        "${message.messageLevel()} ${message.message()} @${message.sourceId()}:${message.lineNumber()}",
+                    )
+                    return true
+                }
+
                 override fun onPermissionRequest(request: PermissionRequest) {
                     if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
                         && ContextCompat.checkSelfPermission(this@OverlayService, Manifest.permission.RECORD_AUDIO)
@@ -314,15 +324,37 @@ class OverlayService : Service() {
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: android.webkit.WebResourceRequest,
-                ): android.webkit.WebResourceResponse? =
-                    assetLoader.shouldInterceptRequest(request.url)
+                ): android.webkit.WebResourceResponse? {
+                    val response = assetLoader.shouldInterceptRequest(request.url)
                         ?: super.shouldInterceptRequest(view, request)
+                    android.util.Log.d(
+                        "FoliaOverlayWeb",
+                        "request ${request.url} => ${if (response == null) "network" else response.mimeType}",
+                    )
+                    return response
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    error: android.webkit.WebResourceError?,
+                ) {
+                    android.util.Log.e(
+                        "FoliaOverlayWeb",
+                        "error ${request?.url} ${error?.errorCode} ${error?.description}",
+                    )
+                }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     pageLoaded = true
                     pageReadyAt = System.currentTimeMillis()
                     updateVisibility()
+                    view?.evaluateJavascript(
+                        "(function(){return document.readyState+'|'+location.href+'|'+document.body.innerText.slice(0,240)})()",
+                    ) { value ->
+                        android.util.Log.d("FoliaOverlayWeb", "pageFinished $url => $value")
+                    }
                 }
             }
             addJavascriptInterface(OverlayBridge(this@OverlayService), "FoliaNative")
@@ -406,20 +438,32 @@ class OverlayService : Service() {
     }
 
     private fun baseShouldShow(): Boolean {
+        android.util.Log.d(
+            "FoliaOverlay",
+            "base enabled=${Prefs.overlayEnabled} draw=${Settings.canDrawOverlays(this)} fg=$appForeground " +
+                "playing=${MediaRepo.playing} current=${MediaRepo.current != null} lyrics=${LyricRepo.hasLyrics()} " +
+                "matching=${LyricRepo.matching} allApps=${Prefs.overlayAllApps}",
+        )
         if (!Prefs.overlayEnabled || !Settings.canDrawOverlays(this) || appForeground) return false
+        // The overlay cannot render the scene system. Kotlin decides this from
+        // the native settings store, never from the WebView.
+        if (com.folialite.SettingsStore.get("scene_id").trim().isNotEmpty()) return false
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (keyguard?.isKeyguardLocked == true) return false
         if (Prefs.overlayOnlyApps) {
             if (!ForegroundApps.hasUsageAccess(this)) return false
             val foreground = ForegroundApps.currentPackage(this) ?: return false
             if (!com.folialite.AppVisibility.isAllowed(com.folialite.AppVisibility.OVERLAY, foreground)) return false
-        }
-        // 换歌/重新匹配的间隙先淡出。
-        if (LyricRepo.matching) return false
-        if (!MediaRepo.playing || MediaRepo.current == null) return false
-        if (!Prefs.overlayAllApps) {
+        } else if (!Prefs.overlayAllApps) {
+            // 应用名单开启时由名单决定显示范围；不能再被「仅桌面显示」拦一次，
+            // 否则白名单里选中的 App 会被 launcher 检查全部挡掉。
             if (!ForegroundApps.hasUsageAccess(this)) return false
             val pkg = ForegroundApps.currentPackage(this) ?: return false
             if (!ForegroundApps.isLauncher(this, pkg)) return false
         }
+        // 换歌/重新匹配的间隙先淡出。
+        if (LyricRepo.matching) return false
+        if (!MediaRepo.playing || MediaRepo.current == null) return false
         return true
     }
 
@@ -443,9 +487,10 @@ class OverlayService : Service() {
         if (wantShowAt == 0L) wantShowAt = now
         if (LyricRepo.hasLyrics()) {
             hideAt = 0L
-            // 原生条件满足就显示：最多等首帧 1.8 秒，等不到也先拉起来（setVisible 会唤醒 WebView）。
-            val firstFrameGraceOver = !pageLoaded || pageReadyAt <= 0L ||
-                now - pageReadyAt > 900L || now - wantShowAt > 1800L
+            // 必须等页面真正加载完再淡入。以前 !pageLoaded 会被当成“可以显示”，
+            // 结果 AI 主题/背景图还没到位就先亮出一个黑/空窗口。
+            val firstFrameGraceOver = pageLoaded && pageReadyAt > 0L &&
+                (now - pageReadyAt > 1800L || now - wantShowAt > 3200L)
             if (contentReady || firstFrameGraceOver) setVisible(true)
             return
         }
@@ -463,6 +508,11 @@ class OverlayService : Service() {
 
     private fun setVisible(show: Boolean) {
         val view = webView ?: return
+        android.util.Log.d(
+            "FoliaOverlay",
+            "setVisible show=$show visible=$visible pageLoaded=$pageLoaded contentReady=$contentReady " +
+                "view=${view.visibility} alpha=${view.alpha} attached=${view.isAttachedToWindow}",
+        )
         if (show == visible) return
         visible = show
         animator?.cancel()

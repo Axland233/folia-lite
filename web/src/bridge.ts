@@ -182,6 +182,7 @@ type NativeBridge = {
     setStartInPlayer?: (enabled: boolean) => void;
     setSystemBarsVisible?: (visible: boolean) => void;
     setLockScreenVisualizer?: (enabled: boolean) => void;
+    setPlaybackGestures?: (doubleTapPause: boolean, swipeSwitch: boolean) => void;
     setUiScale?: (scale: number) => void;
     setForceLandscape?: (enabled: boolean, main: boolean, overlay: boolean, lock: boolean) => void;
     setAiLyricMatch?: (enabled: boolean, packagesJson: string) => void;
@@ -194,6 +195,7 @@ type NativeBridge = {
     exitLockScreen?: () => void;
     closeRemoteWindow?: () => void;
     setLockScreenChromeVisible?: (visible: boolean) => void;
+    setLockScreenSwipeExitEnabled?: (enabled: boolean) => void;
     getFoliaStatus?: () => string;
     openFolia?: () => void;
     lanScan?: () => string;
@@ -207,6 +209,7 @@ type NativeBridge = {
     cachedAiTheme?: (songKey: string) => string;
     saveAiTheme?: (songKey: string, json: string) => void;
     pushTheme?: (json: string) => void;
+    consumeCallback?: (id: string) => string;
     pickFont?: (callbackId: string) => void;
     fontAsset?: () => string;
     clearFontAsset?: () => void;
@@ -217,6 +220,9 @@ type NativeBridge = {
     aiSettings?: () => string;
     setAiSettings?: (baseUrl: string, apiKey: string, model: string) => void;
     aiGenerate?: (prompt: string, callbackId: string) => void;
+    aiCloudLookup?: (songTitle: string, songArtist: string, lyricText: string, callbackId: string) => void;
+    aiCloudUpload?: (songTitle: string, songArtist: string, payloadJson: string) => void;
+    aiCloudPing?: (callbackId: string) => void;
     setThemeCache?: (json: string) => void;
     themeCache?: () => string;
     pickCappellaImages?: (kind: string, callbackId: string) => void;
@@ -243,13 +249,24 @@ type NativeBridge = {
     listMods?: () => string;
     pickModZip?: (callbackId: string) => void;
     removeMod?: (id: string) => void;
-    installMarketMod?: (url: string, sha256: string) => string;
+    isGeckoBuild?: () => boolean;
+    installMarketMod?: (url: string, sha256: string, callbackId: string) => void;
+    installMarketModAsync?: (url: string, sha256: string, callbackId: string) => void;
     setModEnabled?: (id: string, enabled: boolean) => void;
     listApps?: () => string;
     getAppFilter?: (kind: string) => string;
-    setAppFilter?: (kind: string, enabled: boolean, packages: string) => void;
+    setAppFilter?: (kind: string, enabled: boolean, packages: string, mode: 'allow' | 'deny') => void;
+    hasUsageAccess?: () => boolean;
+    openUsageAccessSettings?: () => void;
     modsPath?: () => string;
-    openModsFolder?: () => void;
+    fsList?: (path: string) => string;
+    fsCopy?: (src: string, dst: string, move: boolean) => string;
+    fsExtractMod?: (zipPath: string) => string;
+    fsInspectModZip?: (zipPath: string) => string;
+    fsZipMod?: (src: string, dst: string) => string;
+    fsDelete?: (path: string) => string;
+    fsHasAllFilesAccess?: () => boolean;
+    fsRequestAllFilesAccess?: () => void;
     openUrl?: (url: string) => void;
     openDownloadPage?: () => void;
     /** 全量模式：把 WebView 交给 B 站 Toy 上的完整版 Folia（单向，只能重启回来）。 */
@@ -260,6 +277,40 @@ type NativeBridge = {
 const bridge = (window as any).FoliaNative as NativeBridge | undefined;
 
 export const hasNative = !!bridge?.state;
+
+/**
+ * GeckoView has no addJavascriptInterface / evaluateJS. File and AI results
+ * are therefore kept in a native map and polled through the prompt bridge.
+ */
+function pollNativeCallback(id: string, hook: string) {
+    let attempts = 0;
+    const tick = () => {
+        const raw = bridge?.consumeCallback?.(id);
+        if (raw) {
+            const fn = (window as unknown as Record<string, ((id: string, raw: string) => void) | undefined>)[hook];
+            fn?.(id, raw);
+            return;
+        }
+        if (++attempts > 600) return;
+        window.setTimeout(tick, 300);
+    };
+    window.setTimeout(tick, 150);
+}
+
+function pollSpectrumCallback() {
+    let attempts = 0;
+    const tick = () => {
+        const raw = bridge?.consumeCallback?.('__spectrum__');
+        if (raw) {
+            const fn = (window as unknown as { __foliaSpectrumSettings?: (raw: string) => void }).__foliaSpectrumSettings;
+            fn?.(raw);
+            return;
+        }
+        if (++attempts > 600) return;
+        window.setTimeout(tick, 300);
+    };
+    window.setTimeout(tick, 150);
+}
 
 const demoLines: LineData[] = [
     { s: 0, e: 4200, t: '夜色漫过城市的天台', tr: 'Night spills over the rooftops' },
@@ -345,7 +396,11 @@ let demoTick = 0;
 export function readState(includeQueue = false): StateData {
     if (!bridge?.state) {
         demoTick += 1;
-        return { ...demoState, position: (demoTick * 700) % 22000 };
+        return {
+            ...demoState,
+            notificationAccess: location.protocol === 'resource:' ? true : demoState.notificationAccess,
+            position: (demoTick * 700) % 22000,
+        };
     }
     try {
         const raw = includeQueue ? (bridge.stateFull?.() ?? bridge.state?.() ?? '{}') : bridge.state();
@@ -530,6 +585,7 @@ export function setSpectrumSettingsNative(json: string) {
 export function pickSpectrumAudio() {
     try {
         bridge?.pickSpectrumAudio?.();
+        pollSpectrumCallback();
     } catch (_) {
         // ignore
     }
@@ -567,6 +623,14 @@ export function setSystemBarsVisible(visible: boolean) {
 export function setLockScreenVisualizer(enabled: boolean) {
     try {
         bridge?.setLockScreenVisualizer?.(enabled);
+    } catch (_) {
+        // ignore
+    }
+}
+
+export function setPlaybackGestures(doubleTapPause: boolean, swipeSwitch: boolean) {
+    try {
+        bridge?.setPlaybackGestures?.(doubleTapPause, swipeSwitch);
     } catch (_) {
         // ignore
     }
@@ -683,6 +747,15 @@ export function setLockScreenChromeVisible(visible: boolean) {
     }
 }
 
+/** The lock screen's swipe-up exit must not fight Monet/Diorama lyrics. */
+export function setLockScreenSwipeExitEnabled(enabled: boolean) {
+    try {
+        bridge?.setLockScreenSwipeExitEnabled?.(enabled);
+    } catch (_) {
+        // ignore
+    }
+}
+
 export function chooseRandomVisualizerMode(
     songKey: string,
     modes: readonly string[],
@@ -777,6 +850,7 @@ export function pickNativeFont(): Promise<NativeFontAsset> {
             else reject(new Error(asset.error || '未选择字体'));
         };
         bridge.pickFont(fontCallbackId);
+        pollNativeCallback(fontCallbackId, '__foliaFontPicked');
     });
 }
 
@@ -917,6 +991,7 @@ export function pickCappellaImages(kind: 'avatars' | 'emoji'): Promise<CappellaA
             resolve(items);
         });
         bridge.pickCappellaImages(kind, id);
+        pollNativeCallback(id, '__foliaCappellaPicked');
     });
 }
 
@@ -968,6 +1043,7 @@ export function generateAiThemeNative(prompt: string, timeoutMs = 600_000): Prom
             else reject(new Error(payload.error || 'AI 请求失败'));
         });
         bridge.aiGenerate(prompt, id);
+        pollNativeCallback(id, '__foliaAiResult');
     }).finally(() => {
         aiRequests.delete(prompt);
     });
@@ -975,8 +1051,139 @@ export function generateAiThemeNative(prompt: string, timeoutMs = 600_000): Prom
     return promise;
 }
 
-/** 悬浮窗：只显示可视化舞台。返回 false 表示还缺悬浮窗权限。 */
-export function setOverlay(enabled: boolean, allApps: boolean, opacity: number): boolean {
+// src/bridge.ts（云缓存部分）
+// 云缓存的结果由原生查完回投过来：命中、没命中、连不上都回一次，前端只等这一个回调。
+export type LiteCloudEntry = { key: string; payload: string };
+
+export type LiteCloudLookupResult =
+    | {
+        status: 'hit';
+        /** exact = 按「歌名 + 歌手」算出的键直接命中；words = 靠高亮词认出来的。 */
+        matched: 'exact' | 'words';
+        key: string;
+        payload: string;
+        /** 同时匹配上的候选条数，原生已经把全部候选放在 entries 里。 */
+        candidates: number;
+        entries: LiteCloudEntry[];
+    }
+    | { status: 'miss' }
+    | { status: 'unavailable' };
+
+const cloudCallbacks = new Map<string, (result: LiteCloudLookupResult) => void>();
+let cloudCallbackSeq = 1;
+let cloudHookInstalled = false;
+
+function installCloudHook() {
+    if (cloudHookInstalled) return;
+    cloudHookInstalled = true;
+    (window as unknown as {
+        __liteAiCloud?: (id: string, raw: string) => void;
+    }).__liteAiCloud = (id, raw) => {
+        const callback = cloudCallbacks.get(id);
+        if (!callback) return;
+        cloudCallbacks.delete(id);
+        try {
+            callback(JSON.parse(raw) as LiteCloudLookupResult);
+        } catch {
+            callback({ status: 'unavailable' });
+        }
+    };
+}
+
+/** 查一首歌的云缓存；超时或没有桥一律当成「云端没有」，调用方照常生成。 */
+export function aiCloudLookupNative(
+    songTitle: string,
+    songArtist: string,
+    lyricText: string,
+    timeoutMs = 12_000,
+): Promise<LiteCloudLookupResult> {
+    return new Promise<LiteCloudLookupResult>((resolve) => {
+        installCloudHook();
+        if (!bridge?.aiCloudLookup) {
+            resolve({ status: 'unavailable' });
+            return;
+        }
+        const id = `lite-cloud-${Date.now()}-${cloudCallbackSeq++}`;
+        const timer = window.setTimeout(() => {
+            cloudCallbacks.delete(id);
+            resolve({ status: 'unavailable' });
+        }, Math.max(3_000, timeoutMs));
+        cloudCallbacks.set(id, result => {
+            window.clearTimeout(timer);
+            resolve(result);
+        });
+        try {
+            bridge.aiCloudLookup(songTitle, songArtist, lyricText, id);
+        } catch {
+            window.clearTimeout(timer);
+            cloudCallbacks.delete(id);
+            resolve({ status: 'unavailable' });
+            return;
+        }
+        /* Gecko 内核版没有 addJavascriptInterface：结果存在原生 map 里，靠轮询取。 */
+        if (bridge?.consumeCallback) pollNativeCallback(id, '__liteAiCloud');
+    });
+}
+
+/** 把生成好的主题推到云端。失败静默 —— 主题已经生效，同步不该打断它。 */
+export function aiCloudUploadNative(songTitle: string, songArtist: string, payloadJson: string): void {
+    try {
+        bridge?.aiCloudUpload?.(songTitle, songArtist, payloadJson);
+    } catch {
+        // ignore
+    }
+}
+
+export type LiteCloudPing = { ok: boolean; status: number; ms: number };
+
+let pingHookInstalled = false;
+const pingCallbacks = new Map<string, (result: LiteCloudPing) => void>();
+let pingSeq = 1;
+
+/** 探一次云端延迟（面板上的「检测」）。没有桥或超时都算失败，不抛。 */
+export function aiCloudPingNative(timeoutMs = 8_000): Promise<LiteCloudPing> {
+    return new Promise<LiteCloudPing>((resolve) => {
+        if (!bridge?.aiCloudPing) {
+            resolve({ ok: false, status: 0, ms: 0 });
+            return;
+        }
+        if (!pingHookInstalled) {
+            pingHookInstalled = true;
+            (window as unknown as {
+                __liteAiCloudPing?: (id: string, raw: string) => void;
+            }).__liteAiCloudPing = (id, raw) => {
+                const callback = pingCallbacks.get(id);
+                if (!callback) return;
+                pingCallbacks.delete(id);
+                try {
+                    callback(JSON.parse(raw) as LiteCloudPing);
+                } catch {
+                    callback({ ok: false, status: 0, ms: 0 });
+                }
+            };
+        }
+        const id = `lite-ping-${Date.now()}-${pingSeq++}`;
+        const timer = window.setTimeout(() => {
+            pingCallbacks.delete(id);
+            resolve({ ok: false, status: 0, ms: 0 });
+        }, Math.max(3_000, timeoutMs));
+        pingCallbacks.set(id, result => {
+            window.clearTimeout(timer);
+            resolve(result);
+        });
+        try {
+            bridge.aiCloudPing(id);
+        } catch {
+            window.clearTimeout(timer);
+            pingCallbacks.delete(id);
+            resolve({ ok: false, status: 0, ms: 0 });
+            return;
+        }
+        if (bridge?.consumeCallback) pollNativeCallback(id, '__liteAiCloudPing');
+    });
+}
+
+/** 悬浮窗：只显示可视化舞台。返回 false 表示还缺悬浮窗权限。 */export function setOverlay(enabled: boolean, allApps: boolean, opacity: number): boolean {
     try {
         return Boolean(bridge?.setOverlay?.(enabled, allApps, opacity));
     } catch (_) {
@@ -1213,7 +1420,7 @@ export function listMods(): InstalledMod[] {
     }
 }
 
-export type AppFilter = { enabled: boolean; packages: string };
+export type AppFilter = { enabled: boolean; packages: string; mode?: 'allow' | 'deny' };
 
 export function listInstalledApps(): Array<{ package: string; label: string }> {
     try {
@@ -1226,14 +1433,31 @@ export function listInstalledApps(): Array<{ package: string; label: string }> {
 
 export function getAppFilter(kind: string): AppFilter {
     try {
-        return JSON.parse(bridge?.getAppFilter?.(kind) ?? '{"enabled":false,"packages":""}') as AppFilter;
+        const parsed = JSON.parse(bridge?.getAppFilter?.(kind) ?? '{"enabled":false,"packages":"","mode":"allow"}') as AppFilter;
+        return { ...parsed, mode: parsed.mode === 'deny' ? 'deny' : 'allow' };
     } catch {
-        return { enabled: false, packages: '' };
+        return { enabled: false, packages: '', mode: 'allow' };
     }
 }
 
-export function setAppFilter(kind: string, enabled: boolean, packages: string) {
-    bridge?.setAppFilter?.(kind, enabled, packages);
+export function setAppFilter(kind: string, enabled: boolean, packages: string, mode: 'allow' | 'deny' = 'allow') {
+    bridge?.setAppFilter?.(kind, enabled, packages, mode);
+}
+
+export function hasUsageAccess(): boolean {
+    try {
+        return bridge?.hasUsageAccess?.() === true;
+    } catch {
+        return false;
+    }
+}
+
+export function openUsageAccessSettings() {
+    try {
+        bridge?.openUsageAccessSettings?.();
+    } catch {
+        // ignore
+    }
 }
 
 export function setModEnabled(id: string, enabled: boolean) {
@@ -1260,28 +1484,153 @@ export function modsPath(): string {
     }
 }
 
-export function openModsFolder() {
+export type FsEntry = {
+    name: string;
+    path: string;
+    dir: boolean;
+    size: number;
+    mod: boolean;
+    zip: boolean;
+};
+
+export type FsListing = {
+    ok: boolean;
+    path: string;
+    parent: string;
+    entries: FsEntry[];
+    error?: string;
+};
+
+export function fsList(path: string): FsListing {
     try {
-        bridge?.openModsFolder?.();
+        const raw = bridge?.fsList?.(path) ?? '';
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (!parsed || !parsed.ok) {
+            return { ok: false, path, parent: path, entries: [], error: parsed?.error || '读取失败' };
+        }
+        return parsed as FsListing;
+    } catch {
+        return { ok: false, path, parent: path, entries: [], error: '读取失败' };
+    }
+}
+
+export function fsCopy(src: string, dst: string, move: boolean): { ok: boolean; error?: string; target?: string } {
+    try {
+        return JSON.parse(bridge?.fsCopy?.(src, dst, move) ?? '{"ok":false,"error":"复制失败"}');
+    } catch {
+        return { ok: false, error: '复制失败' };
+    }
+}
+
+export function fsExtractMod(zipPath: string): { ok: boolean; id?: string; error?: string } {
+    try {
+        return JSON.parse(bridge?.fsExtractMod?.(zipPath) ?? '{"ok":false,"error":"解压失败"}');
+    } catch {
+        return { ok: false, error: '解压失败' };
+    }
+}
+
+export function fsInspectModZip(zipPath: string): { ok: boolean; id?: string; error?: string } {
+    try {
+        return JSON.parse(bridge?.fsInspectModZip?.(zipPath) ?? '{"ok":false,"error":"不是有效模组"}');
+    } catch {
+        return { ok: false, error: '不是有效模组' };
+    }
+}
+
+export function fsZipMod(src: string, dst: string): { ok: boolean; target?: string; error?: string } {
+    try {
+        return JSON.parse(bridge?.fsZipMod?.(src, dst) ?? '{"ok":false,"error":"导出失败"}');
+    } catch {
+        return { ok: false, error: '导出失败' };
+    }
+}
+
+export function fsDelete(path: string): { ok: boolean; error?: string } {
+    try {
+        return JSON.parse(bridge?.fsDelete?.(path) ?? '{"ok":false,"error":"删除失败"}');
+    } catch {
+        return { ok: false, error: '删除失败' };
+    }
+}
+
+export function fsHasAllFilesAccess(): boolean {
+    try {
+        return Boolean(bridge?.fsHasAllFilesAccess?.());
+    } catch {
+        return false;
+    }
+}
+
+export function fsRequestAllFilesAccess() {
+    try {
+        bridge?.fsRequestAllFilesAccess?.();
     } catch {
         // ignore
     }
 }
 
-export function installMarketMod(url: string, sha256: string): Promise<{ ok: boolean; id?: string; error?: string }> {
+function waitNativeResult(id: string): Promise<string> {
     return new Promise(resolve => {
-        if (!bridge?.installMarketMod) {
-            resolve({ ok: false, error: '当前环境不支持安装' });
-            return;
-        }
-        window.setTimeout(() => {
-            try {
-                resolve(JSON.parse(bridge.installMarketMod!(url, sha256)));
-            } catch {
-                resolve({ ok: false, error: '安装返回格式错误' });
+        let attempts = 0;
+        const tick = () => {
+            const raw = bridge?.consumeCallback?.(id);
+            if (raw) {
+                resolve(raw);
+                return;
             }
-        }, 0);
+            if (++attempts > 2400) {
+                resolve('');
+                return;
+            }
+            window.setTimeout(tick, 250);
+        };
+        window.setTimeout(tick, 150);
     });
+}
+
+export async function installMarketMod(url: string, sha256: string): Promise<{ ok: boolean; id?: string; error?: string }> {
+    const nativeInstall = bridge?.installMarketMod;
+    if (!nativeInstall) return { ok: false, error: '当前环境不支持安装' };
+    const id = `market-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (bridge?.installMarketModAsync) {
+        try {
+            bridge.installMarketModAsync(url, sha256, id);
+            const raw = await waitNativeResult(id);
+            return raw ? JSON.parse(raw) as { ok: boolean; id?: string; error?: string } : { ok: false, error: '安装超时' };
+        } catch {
+            return { ok: false, error: '安装返回格式错误' };
+        }
+    }
+    const gecko = (() => {
+        try {
+            return bridge?.isGeckoBuild?.() === true;
+        } catch {
+            return false;
+        }
+    })();
+    try {
+        // The system-WebView build keeps its original synchronous bridge.
+        if (!gecko) {
+            return await new Promise(resolve => {
+                window.setTimeout(() => {
+                    try {
+                        const raw = (nativeInstall as unknown as (url: string, sha256: string) => string)(url, sha256);
+                        resolve(raw
+                            ? JSON.parse(raw) as { ok: boolean; id?: string; error?: string }
+                            : { ok: false, error: '安装失败' });
+                    } catch {
+                        resolve({ ok: false, error: '安装返回格式错误' });
+                    }
+                }, 0);
+            });
+        }
+        nativeInstall(url, sha256, id);
+        const raw = await waitNativeResult(id);
+        return raw ? JSON.parse(raw) as { ok: boolean; id?: string; error?: string } : { ok: false, error: '安装超时' };
+    } catch {
+        return { ok: false, error: '安装返回格式错误' };
+    }
 }
 
 let modPickCallback: ((result: { ok: boolean; id?: string; error?: string }) => void) | null = null;
@@ -1312,6 +1661,7 @@ export function pickModZip(): Promise<{ ok: boolean; id?: string; error?: string
         modPickId = `lite-mod-${Date.now()}`;
         modPickCallback = result => result.ok ? resolve(result) : reject(new Error(result.error || '导入失败'));
         bridge.pickModZip(modPickId);
+        pollNativeCallback(modPickId, '__foliaModPicked');
     });
 }
 
@@ -1386,6 +1736,7 @@ export function pickNativeVideo(): Promise<NativeVideoAsset | null> {
             else reject(new Error(asset.error || '未选择视频'));
         };
         bridge.pickVideo(videoCallbackId);
+        pollNativeCallback(videoCallbackId, '__foliaVideoPicked');
     });
 }
 

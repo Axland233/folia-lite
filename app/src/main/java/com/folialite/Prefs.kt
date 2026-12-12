@@ -122,6 +122,10 @@ object Prefs {
         get() = sp.getString("active_theme_json", null)
         set(value) = sp.edit().putString("active_theme_json", value).apply()
 
+    var uiStorageJson: String?
+        get() = sp.getString("ui_storage_json", null)
+        set(value) = sp.edit().putString("ui_storage_json", value).apply()
+
     var aiBaseUrl: String
         get() = sp.getString("ai_base_url", "https://api.openai.com/v1") ?: "https://api.openai.com/v1"
         set(value) = sp.edit().putString("ai_base_url", value).apply()
@@ -129,6 +133,11 @@ object Prefs {
     var aiApiKey: String
         get() = sp.getString("ai_api_key", "") ?: ""
         set(value) = sp.edit().putString("ai_api_key", value).apply()
+
+    /** 原生后台预取的 AI 云主题：themeKey -> payload(JSON 字符串)。 */
+    var aiCloudPrefetchJson: String
+        get() = sp.getString("ai_cloud_prefetch", "{}") ?: "{}"
+        set(value) = sp.edit().putString("ai_cloud_prefetch", value).apply()
 
     var aiModel: String
         get() = sp.getString("ai_model", "gpt-4o-mini") ?: "gpt-4o-mini"
@@ -162,21 +171,37 @@ object Prefs {
         // 0 表示自动（按屏幕尺寸）；手动值才夹到 0.6–2.5。以前 0 被夹成 0.6，选自动会跳成 60%。
         set(value) = sp.edit().putFloat("ui_scale", if (value <= 0f) 0f else value.coerceIn(0.6f, 2.5f)).apply()
 
+    var gestureDoubleTapPause: Boolean
+        get() = sp.getBoolean("gesture_double_tap_pause", true)
+        set(value) = sp.edit().putBoolean("gesture_double_tap_pause", value).apply()
+
+    var gestureSwipeSwitch: Boolean
+        get() = sp.getBoolean("gesture_swipe_switch", true)
+        set(value) = sp.edit().putBoolean("gesture_swipe_switch", value).apply()
+
+    var overlayAppFilterMode: String
+        get() = sp.getString("overlay_app_filter_mode", "allow") ?: "allow"
+        set(value) = sp.edit().putString("overlay_app_filter_mode", value).apply()
+
+    var remoteAppFilterMode: String
+        get() = sp.getString("remote_app_filter_mode", "allow") ?: "allow"
+        set(value) = sp.edit().putString("remote_app_filter_mode", value).apply()
+
     var forceLandscape: Boolean
         get() = sp.getBoolean("force_landscape", false)
-        set(value) = sp.edit().putBoolean("force_landscape", value).apply()
+        set(value) { sp.edit().putBoolean("force_landscape", value).commit() }
 
     var forceLandscapeMain: Boolean
         get() = sp.getBoolean("force_landscape_main", false)
-        set(value) = sp.edit().putBoolean("force_landscape_main", value).apply()
+        set(value) { sp.edit().putBoolean("force_landscape_main", value).commit() }
 
     var forceLandscapeOverlay: Boolean
         get() = sp.getBoolean("force_landscape_overlay", false)
-        set(value) = sp.edit().putBoolean("force_landscape_overlay", value).apply()
+        set(value) { sp.edit().putBoolean("force_landscape_overlay", value).commit() }
 
     var forceLandscapeLock: Boolean
         get() = sp.getBoolean("force_landscape_lock", false)
-        set(value) = sp.edit().putBoolean("force_landscape_lock", value).apply()
+        set(value) { sp.edit().putBoolean("force_landscape_lock", value).commit() }
 
     var aiLyricMatchEnabled: Boolean
         get() = sp.getBoolean("ai_lyric_match_enabled", false)

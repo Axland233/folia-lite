@@ -200,6 +200,12 @@ class NativeBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
+    fun setPlaybackGestures(doubleTapPause: Boolean, swipeSwitch: Boolean) {
+        Prefs.gestureDoubleTapPause = doubleTapPause
+        Prefs.gestureSwipeSwitch = swipeSwitch
+    }
+
+    @JavascriptInterface
     fun setUiScale(scale: Float) {
         Prefs.uiScale = scale
     }
@@ -488,6 +494,53 @@ class NativeBridge(private val activity: MainActivity) {
         }
     }
 
+    /**
+     * 云缓存查询（api.folia-ce.cn 的公开接口）。
+     *
+     * 网络请求不能占 JS 线程：这里开一条线程去查，结果经 UI 线程回投给 WebView。
+     * 命中、没命中、连不上都会回一次 —— 前端只等这一个回调，不猜。
+     */
+    @JavascriptInterface
+    fun aiCloudLookup(songTitle: String, songArtist: String, lyricText: String, callbackId: String) {
+        Thread {
+            val payload = runCatching { AiCloudCache.lookup(songTitle, songArtist, lyricText) }
+                .getOrElse { "{\"status\":\"unavailable\"}" }
+            activity.runOnUiThread {
+                runCatching {
+                    activity.evaluateJs(
+                        "window.__liteAiCloud && window.__liteAiCloud(" +
+                            "${JSONObject.quote(callbackId)}, ${JSONObject.quote(payload)})",
+                    )
+                }
+            }
+        }.start()
+    }
+
+    /** 云缓存延迟探测：往返毫秒 + 状态码，面板上那行「延迟检测」用。 */
+    @JavascriptInterface
+    fun aiCloudPing(callbackId: String) {
+        Thread {
+            val payload = runCatching { AiCloudCache.ping() }
+                .getOrElse { "{\"ok\":false,\"status\":0,\"ms\":0}" }
+            activity.runOnUiThread {
+                runCatching {
+                    activity.evaluateJs(
+                        "window.__liteAiCloudPing && window.__liteAiCloudPing(" +
+                            "${JSONObject.quote(callbackId)}, ${JSONObject.quote(payload)})",
+                    )
+                }
+            }
+        }.start()
+    }
+
+    /** 生成成功后把这一份推到云端。失败静默 —— 主题已经在本地生效，同步不该打断它。 */
+    @JavascriptInterface
+    fun aiCloudUpload(songTitle: String, songArtist: String, payloadJson: String) {
+        Thread {
+            runCatching { AiCloudCache.upload(songTitle, songArtist, payloadJson) }
+        }.start()
+    }
+
     @JavascriptInterface
     fun setThemeCache(json: String) {
         Prefs.activeThemeJson = json
@@ -495,6 +548,44 @@ class NativeBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun themeCache(): String = Prefs.activeThemeJson.orEmpty()
+
+    @JavascriptInterface
+    fun isGeckoBuild(): Boolean = false
+
+    @JavascriptInterface
+    fun storageAll(): String = SettingsStore.all()
+
+    @JavascriptInterface
+    fun storageGet(key: String): String = SettingsStore.get(key)
+
+    @JavascriptInterface
+    fun storageSet(key: String, value: String) {
+        SettingsStore.set(key, value)
+        if (key == "scene_id") OverlayService.refreshVisibility()
+    }
+
+    @JavascriptInterface
+    fun storageRemove(key: String) {
+        SettingsStore.remove(key)
+        if (key == "scene_id") OverlayService.refreshVisibility()
+    }
+
+    @JavascriptInterface
+    fun storageKeys(): String = SettingsStore.keys()
+
+    @JavascriptInterface
+    fun storageClear() = SettingsStore.clear()
+
+    @JavascriptInterface
+    fun storageImport(raw: String) = SettingsStore.importAll(raw)
+
+    @JavascriptInterface
+    fun uiStorage(): String = SettingsStore.all()
+
+    @JavascriptInterface
+    fun saveUiStorage(json: String) {
+        Prefs.uiStorageJson = json
+    }
 
     @JavascriptInterface
     fun pickCappellaImages(kind: String, callbackId: String) {
@@ -680,12 +771,36 @@ class NativeBridge(private val activity: MainActivity) {
     fun getAppFilter(kind: String): String = AppVisibility.get(activity, kind)
 
     @JavascriptInterface
-    fun setAppFilter(kind: String, enabled: Boolean, packages: String) {
-        AppVisibility.set(activity, kind, enabled, packages)
+    fun setAppFilter(kind: String, enabled: Boolean, packages: String, mode: String) {
+        AppVisibility.set(activity, kind, enabled, packages, mode)
+    }
+
+    @JavascriptInterface
+    fun hasUsageAccess(): Boolean = AppVisibility.hasUsageAccess(activity)
+
+    @JavascriptInterface
+    fun openUsageAccessSettings() {
+        AppVisibility.openUsageAccessSettings(activity)
     }
 
     @JavascriptInterface
     fun installMarketMod(url: String, sha256: String): String = ModMarketClient.install(activity, url, sha256)
+
+    private val installResults = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    @JavascriptInterface
+    fun consumeCallback(id: String): String = installResults.remove(id).orEmpty()
+
+    @JavascriptInterface
+    fun installMarketModAsync(url: String, sha256: String, callbackId: String) {
+        Thread {
+            val result = runCatching { ModMarketClient.install(activity, url, sha256) }
+                .getOrElse {
+                    org.json.JSONObject().put("ok", false).put("error", it.message ?: "安装失败").toString()
+                }
+            installResults[callbackId] = result
+        }.start()
+    }
 
     @JavascriptInterface
     fun setModEnabled(id: String, enabled: Boolean) {
@@ -696,18 +811,53 @@ class NativeBridge(private val activity: MainActivity) {
     fun modsPath(): String = ModStore.displayPath(activity)
 
     @JavascriptInterface
-    fun openModsFolder() {
-        val packageName = activity.packageName
-        val document = "primary:Android/data/$packageName/files/mods"
-        val tree = android.provider.DocumentsContract.buildTreeDocumentUri(
-            "com.android.externalstorage.documents",
-            document,
-        )
-        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-            setDataAndType(tree, "vnd.android.document/directory")
-            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    fun fsList(path: String): String = LiteFileManager.list(activity, path).toString()
+
+    @JavascriptInterface
+    fun fsCopy(src: String, dst: String, move: Boolean): String =
+        LiteFileManager.copy(activity, src, dst, move).toString()
+
+    @JavascriptInterface
+    fun fsExtractMod(zipPath: String): String =
+        LiteFileManager.extractMod(activity, zipPath).toString()
+
+    @JavascriptInterface
+    fun fsInspectModZip(zipPath: String): String =
+        LiteFileManager.inspectZip(zipPath).toString()
+
+    @JavascriptInterface
+    fun fsZipMod(src: String, dst: String): String =
+        LiteFileManager.zipMod(src, dst).toString()
+
+    @JavascriptInterface
+    fun fsDelete(path: String): String =
+        LiteFileManager.delete(path).toString()
+
+    @JavascriptInterface
+    fun fsHasAllFilesAccess(): Boolean = LiteFileManager.hasAllFilesAccess()
+
+    @JavascriptInterface
+    fun fsRequestAllFilesAccess() {
+        activity.runOnUiThread {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                val app = Uri.parse("package:${activity.packageName}")
+                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, app)
+                if (runCatching { activity.startActivity(intent) }.isFailure) {
+                    runCatching {
+                        activity.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }
+                }
+            } else {
+                androidx.core.app.ActivityCompat.requestPermissions(
+                    activity,
+                    arrayOf(
+                        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                        android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    ),
+                    9017,
+                )
+            }
         }
-        runCatching { activity.startActivity(intent) }
     }
 
     @JavascriptInterface

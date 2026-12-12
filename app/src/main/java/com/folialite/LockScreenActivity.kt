@@ -35,8 +35,6 @@ import org.json.JSONObject
 class LockScreenActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var exitButton: Button? = null
-    private var downX = 0f
-    private var downY = 0f
     private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -89,6 +87,29 @@ class LockScreenActivity : AppCompatActivity() {
             )
             .addPathHandler("/mods/", ModAssetHandler(ModStore.root(this)))
             .build()
+    }
+
+    private fun setExitButtonVisible(visible: Boolean) {
+        val button = exitButton ?: return
+        button.animate().cancel()
+        val offset = 6f * resources.displayMetrics.density
+        if (visible) {
+            button.visibility = View.VISIBLE
+            button.alpha = 0f
+            button.translationY = -offset
+            button.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220L)
+                .start()
+        } else {
+            button.animate()
+                .alpha(0f)
+                .translationY(-offset)
+                .setDuration(180L)
+                .withEndAction { button.visibility = View.GONE }
+                .start()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -152,9 +173,7 @@ class LockScreenActivity : AppCompatActivity() {
                     this@LockScreenActivity,
                     { finish() },
                     { visible ->
-                        runOnUiThread {
-                            exitButton?.visibility = if (visible) View.VISIBLE else View.GONE
-                        }
+                        runOnUiThread { setExitButtonVisible(visible) }
                     },
                 ),
                 "FoliaNative",
@@ -212,24 +231,6 @@ class LockScreenActivity : AppCompatActivity() {
         )
     }
 
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = ev.rawX
-                downY = ev.rawY
-            }
-            MotionEvent.ACTION_UP -> {
-                val dx = ev.rawX - downX
-                val dy = ev.rawY - downY
-                val threshold = 110 * resources.displayMetrics.density
-                if (dy < -threshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.2f) {
-                    finish()
-                }
-            }
-        }
-        return super.dispatchTouchEvent(ev)
-    }
-
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         // 上一次锁屏实例可能还停在旧背景；重新进入时重建页面，读取当前设置。
@@ -244,6 +245,13 @@ class LockScreenActivity : AppCompatActivity() {
         if (::web.isInitialized) {
             web.onResume()
             web.resumeTimers()
+            // The WebView can be frozen while the app is backgrounded. Pull a
+            // fresh native state/lyric snapshot after unlocking instead of
+            // leaving the last (possibly empty) frame on screen.
+            web.evaluateJavascript(
+                "window.__foliaOverlayRefresh && window.__foliaOverlayRefresh()",
+                null,
+            )
         }
     }
 

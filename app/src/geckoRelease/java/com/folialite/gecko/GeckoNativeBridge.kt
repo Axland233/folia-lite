@@ -1,0 +1,510 @@
+package com.folialite.gecko
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.app.Activity
+import android.view.WindowManager
+import com.folialite.AiClient
+import com.folialite.AiThemeStore
+import com.folialite.AppVisibility
+import com.folialite.CappellaStore
+import com.folialite.FontStore
+import com.folialite.LiteDownloadActivity
+import com.folialite.LockScreenService
+import com.folialite.ModMarketClient
+import com.folialite.ModStore
+import com.folialite.Prefs
+import com.folialite.RandomVisualizerStore
+import com.folialite.SpectrumStore
+import com.folialite.StateJson
+import com.folialite.UpdateChecker
+import com.folialite.VideoStore
+import com.folialite.lyrics.LyricRepo
+import com.folialite.media.MediaRepo
+import com.folialite.media.PlaybackQueue
+import com.folialite.overlay.AppFilterWatchService
+import com.folialite.overlay.OverlayService
+import com.folialite.remote.RemoteWindowService
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * The synchronous half of the Gecko PoC bridge.
+ *
+ * The WebUI calls window.FoliaNative.* synchronously. In GeckoView there is no
+ * addJavascriptInterface, so the page shim turns each call into window.prompt()
+ * with a JSON envelope; PromptDelegate handles it on the native side and
+ * confirms with the return value. This keeps the existing bridge.ts unchanged.
+ */
+class GeckoNativeBridge(private val context: Context) {
+    private val searchTokens = AtomicInteger(1)
+    private val searchResults = ConcurrentHashMap<Int, String>()
+
+    fun handle(payload: String): String {
+        val request = runCatching { JSONObject(payload) }.getOrNull() ?: return ""
+        val method = request.optString("method")
+        val args = request.optJSONArray("args") ?: JSONArray()
+        return runCatching {
+            when (method) {
+                "state" -> StateJson.build(context)
+                "lyric" -> LyricRepo.docJson()
+                "control" -> {
+                    MediaRepo.control(args.optString(0), args.optLong(1, -1))
+                    ""
+                }
+                "selectQueueItem" -> {
+                    PlaybackQueue.select(args.optString(0)) { _, _ -> }
+                    ""
+                }
+                "setPref" -> {
+                    when (args.optString(0)) {
+                        "offset" -> Prefs.lyricOffsetMs = args.optInt(1)
+                        "keepScreenOn" -> setKeepScreenOn(args.optBoolean(1))
+                    }
+                    ""
+                }
+                "setKeepScreenOn" -> {
+                    setKeepScreenOn(args.optBoolean(0))
+                    ""
+                }
+                "setStartInPlayer" -> {
+                    Prefs.startInPlayer = args.optBoolean(0)
+                    ""
+                }
+                "getQueue" -> PlaybackQueue.snapshot().toString()
+                "getSpectrumSettings" -> SpectrumStore.settingsJson(context)
+                "setSpectrumSettings" -> SpectrumStore.applyJson(context, args.optString(0))
+                "startSystemAudio" -> {
+                    (context as? GeckoWebUiActivity)?.startSystemAudio()
+                    ""
+                }
+                "startMicrophoneSpectrum" -> {
+                    (context as? GeckoWebUiActivity)?.startMicrophoneSpectrum()
+                    ""
+                }
+                "stopMicrophoneSpectrum", "stopSystemAudio" -> {
+                    (context as? GeckoWebUiActivity)?.stopSpectrum()
+                    ""
+                }
+                "setSpectrum" -> ""
+                "setPlaybackGestures" -> {
+                    Prefs.gestureDoubleTapPause = args.optBoolean(0)
+                    Prefs.gestureSwipeSwitch = args.optBoolean(1)
+                    ""
+                }
+                "setLockScreenVisualizer" -> {
+                    val enabled = args.optBoolean(0)
+                    Prefs.lockScreenVisualizer = enabled
+                    if (enabled) LockScreenService.start(context) else LockScreenService.stop(context)
+                    ""
+                }
+                "setOverlay" -> {
+                    val enabled = args.optBoolean(0)
+                    Prefs.overlayEnabled = enabled
+                    Prefs.overlayAllApps = args.optBoolean(1)
+                    Prefs.overlayOpacity = args.optDouble(2, 1.0).toFloat()
+                    if (!enabled) {
+                        OverlayService.stop(context)
+                        AppFilterWatchService.sync(context)
+                        "__FOLIA_TRUE__"
+                    } else if (!android.provider.Settings.canDrawOverlays(context)) {
+                        openPermission("overlay")
+                        "__FOLIA_FALSE__"
+                    } else {
+                        OverlayService.start(context)
+                        AppFilterWatchService.sync(context)
+                        "__FOLIA_TRUE__"
+                    }
+                }
+                "setOverlayOpacity" -> {
+                    Prefs.overlayOpacity = args.optDouble(0, 1.0).toFloat()
+                    OverlayService.refreshOpacity()
+                    ""
+                }
+                "setRemoteWindow" -> {
+                    val enabled = args.optBoolean(0)
+                    Prefs.remoteWindowEnabled = enabled
+                    if (enabled) {
+                        if (!android.provider.Settings.canDrawOverlays(context)) openPermission("overlay")
+                        else RemoteWindowService.start(context)
+                    } else {
+                        RemoteWindowService.stop(context)
+                    }
+                    AppFilterWatchService.sync(context)
+                    ""
+                }
+                "setRemoteWindowStyle" -> {
+                    Prefs.remoteWindowOpacity = args.optDouble(0, 1.0).toFloat()
+                    val color = args.optString(1)
+                    if (color.matches(Regex("#[0-9a-fA-F]{6}"))) Prefs.remoteWindowColor = color
+                    RemoteWindowService.refreshStyle(context)
+                    ""
+                }
+                "setRemoteWindowOptions" -> {
+                    applyRemoteOptions(args.optString(0))
+                    RemoteWindowService.refreshStyle(context)
+                    ""
+                }
+                "setRemoteWindowLocked" -> {
+                    Prefs.remoteWindowLocked = args.optBoolean(0)
+                    RemoteWindowService.applyLockState(context)
+                    ""
+                }
+                "setHudMode" -> {
+                    setHudMode(args.optBoolean(0))
+                    ""
+                }
+                "setSystemBarsVisible" -> {
+                    Prefs.alwaysShowSystemBars = args.optBoolean(0)
+                    setSystemBarsVisible(args.optBoolean(0))
+                    ""
+                }
+                "setUiScale" -> {
+                    Prefs.uiScale = args.optDouble(0, Prefs.uiScale.toDouble()).toFloat()
+                    ""
+                }
+                "setForceLandscape" -> {
+                    val enabled = args.optBoolean(0)
+                    val main = args.optBoolean(1)
+                    val overlay = args.optBoolean(2)
+                    val lock = args.optBoolean(3)
+                    Prefs.forceLandscape = enabled
+                    Prefs.forceLandscapeMain = main
+                    Prefs.forceLandscapeOverlay = overlay
+                    Prefs.forceLandscapeLock = lock
+                    val activity = context as? Activity
+                    activity?.runOnUiThread {
+                        activity.requestedOrientation = if (enabled && main) {
+                            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        } else {
+                            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                        }
+                    }
+                    ""
+                }
+                "setAiLyricMatch" -> {
+                    Prefs.aiLyricMatchEnabled = args.optBoolean(0)
+                    Prefs.aiLyricPackages = args.optString(1)
+                    ""
+                }
+                "setFixedWake" -> {
+                    Prefs.fixedWakeEnabled = args.optBoolean(0)
+                    if (args.optBoolean(0)) Prefs.fixedWakePackage = args.optString(1)
+                    ""
+                }
+                "setFrameRate" -> ""
+                "notifySettingsChanged" -> ""
+                "checkUpdate" -> if (UpdateChecker.check(args.optBoolean(0, false))) "__FOLIA_TRUE__" else "__FOLIA_FALSE__"
+                "ignoreUpdate" -> {
+                    UpdateChecker.ignore(args.optString(0))
+                    ""
+                }
+                "aiGenerate" -> {
+                    (context as? GeckoWebUiActivity)?.generateAi(args.optString(0), args.optString(1))
+                    ""
+                }
+                /*
+                 * 云缓存（与 Lite 完全对齐）：查 → 命中就应用，没命中才生成，生成完再推。
+                 * Gecko 没有 addJavascriptInterface，结果统一走 consumeCallback 轮询回去，
+                 * 所以这里只负责起线程算、算完 deliverCallback，页面自己来取。
+                 */
+                "aiCloudLookup" -> {
+                    val activity = context as? GeckoWebUiActivity
+                    val id = args.optString(3)
+                    val songTitle = args.optString(0)
+                    val songArtist = args.optString(1)
+                    val lyricText = args.optString(2)
+                    Thread {
+                        val payload = runCatching { com.folialite.AiCloudCache.lookup(songTitle, songArtist, lyricText) }
+                            .getOrElse { "{\"status\":\"unavailable\"}" }
+                        activity?.deliverCallback(id, payload)
+                    }.start()
+                    ""
+                }
+                "aiCloudUpload" -> {
+                    val songTitle = args.optString(0)
+                    val songArtist = args.optString(1)
+                    val payloadJson = args.optString(2)
+                    Thread {
+                        runCatching { com.folialite.AiCloudCache.upload(songTitle, songArtist, payloadJson) }
+                    }.start()
+                    ""
+                }
+                "aiCloudPing" -> {
+                    val activity = context as? GeckoWebUiActivity
+                    val id = args.optString(0)
+                    Thread {
+                        val payload = runCatching { com.folialite.AiCloudCache.ping() }
+                            .getOrElse { "{\"ok\":false,\"status\":0,\"ms\":0}" }
+                        activity?.deliverCallback(id, payload)
+                    }.start()
+                    ""
+                }
+                "aiSettings" -> AiClient.settingsJson()
+                "setAiSettings" -> {
+                    AiClient.saveSettings(args.optString(0), args.optString(1), args.optString(2))
+                    ""
+                }
+                "isGeckoBuild" -> "__FOLIA_TRUE__"
+                "storageAll" -> com.folialite.SettingsStore.all()
+                "storageGet" -> com.folialite.SettingsStore.get(args.optString(0))
+                "storageSet" -> {
+                    com.folialite.SettingsStore.set(args.optString(0), args.optString(1))
+                    ""
+                }
+                "storageRemove" -> {
+                    com.folialite.SettingsStore.remove(args.optString(0))
+                    ""
+                }
+                "storageKeys" -> com.folialite.SettingsStore.keys()
+                "storageClear" -> {
+                    com.folialite.SettingsStore.clear()
+                    ""
+                }
+                "storageImport" -> {
+                    com.folialite.SettingsStore.importAll(args.optString(0))
+                    ""
+                }
+                "uiStorage" -> com.folialite.SettingsStore.all()
+                "saveUiStorage" -> {
+                    val json = args.optString(0)
+                    val changed = json.isNotBlank() && json != Prefs.uiStorageJson
+                    Prefs.uiStorageJson = json
+                    if (changed) {
+                        runCatching { OverlayService.evaluateJs("location.reload()") }
+                        runCatching { com.folialite.LockScreenActivity.evaluateJs("location.reload()") }
+                        runCatching { RemoteWindowService.evaluateJs("location.reload()") }
+                    }
+                    ""
+                }
+                "themeCache" -> Prefs.activeThemeJson.orEmpty()
+                "setThemeCache" -> {
+                    Prefs.activeThemeJson = args.optString(0)
+                    ""
+                }
+                "cappellaAssets" -> CappellaStore.list(context, args.optString(0)).toString()
+                "videoAsset" -> VideoStore.currentJson(context)
+                "fontAsset" -> FontStore.currentJson(context)
+                "chooseRandomVisualizerMode" -> RandomVisualizerStore.choose(args.optString(0), args.optString(1), args.optString(2))
+                "cachedAiTheme" -> AiThemeStore.get(args.optString(0))
+                "saveAiTheme" -> {
+                    AiThemeStore.save(args.optString(0), args.optString(1))
+                    ""
+                }
+                "listMods" -> ModStore.listJson(context)
+                "modMarketCatalog" -> {
+                    ModMarketClient.prefetch(context)
+                    ModMarketClient.cachedCatalog(context)
+                }
+                "modMarketReadme" -> ModMarketClient.readme(context, args.optString(0))
+                "installMarketMod" -> {
+                    (context as? GeckoWebUiActivity)?.installMarketMod(
+                        args.optString(0),
+                        args.optString(1),
+                        args.optString(2),
+                    )
+                    ""
+                }
+                "removeMod" -> {
+                    ModStore.remove(context, args.optString(0))
+                    ""
+                }
+                "listApps" -> AppVisibility.listJson(context)
+                "getAppFilter" -> AppVisibility.get(context, args.optString(0))
+                "setAppFilter" -> {
+                    AppVisibility.set(context, args.optString(0), args.optBoolean(1), args.optString(2), args.optString(3, "allow"))
+                    ""
+                }
+                "hasUsageAccess" -> if (AppVisibility.hasUsageAccess(context)) "__FOLIA_TRUE__" else ""
+                "openUsageAccessSettings" -> {
+                    AppVisibility.openUsageAccessSettings(context)
+                    ""
+                }
+                "setModEnabled" -> {
+                    ModStore.setEnabled(context, args.optString(0), args.optBoolean(1))
+                    ""
+                }
+                "modsPath" -> ModStore.displayPath(context)
+                "resumeSystemPlayback" -> if (MediaRepo.resumeSystemPlayback()) "__FOLIA_TRUE__" else "__FOLIA_FALSE__"
+                "startPreview" -> LyricRepo.startPreview(args.optString(0)).toString()
+                "pollPreview" -> LyricRepo.pollPreview(args.optInt(0))
+                "startSearch" -> startSearch(args.optString(0)).toString()
+                "pollSearch" -> searchResults[args.optInt(0)] ?: "{\"done\":true,\"items\":[]}"
+                "applyLyric" -> {
+                    LyricRepo.applyCandidate(context, args.optString(0))
+                    ""
+                }
+                "clearMatch" -> {
+                    LyricRepo.clearManual(context)
+                    ""
+                }
+                "consumeCallback" -> (context as? GeckoWebUiActivity)?.consumeCallback(args.optString(0)) ?: ""
+                "pickFont" -> {
+                    (context as? GeckoWebUiActivity)?.pickFont(args.optString(0))
+                    ""
+                }
+                "pickVideo" -> {
+                    (context as? GeckoWebUiActivity)?.pickVideo(args.optString(0))
+                    ""
+                }
+                "pickModZip" -> {
+                    (context as? GeckoWebUiActivity)?.pickModZip(args.optString(0))
+                    ""
+                }
+                "pickCappellaImages" -> {
+                    (context as? GeckoWebUiActivity)?.pickCappellaImages(args.optString(0), args.optString(1))
+                    ""
+                }
+                "pickSpectrumAudio" -> {
+                    (context as? GeckoWebUiActivity)?.pickSpectrumAudio()
+                    ""
+                }
+                "copyText" -> {
+                    copyText(args.optString(0))
+                    ""
+                }
+                "openUrl" -> {
+                    openUrl(args.optString(0))
+                    ""
+                }
+                "openPermission" -> {
+                    openPermission(args.optString(0))
+                    ""
+                }
+                "openFullMode" -> {
+                    (context as? GeckoWebUiActivity)?.enterFullMode()
+                    ""
+                }
+                "openDownloadPage" -> {
+                    context.startActivity(
+                        Intent(context, LiteDownloadActivity::class.java)
+                            .putExtra("branch", "gecko"),
+                    )
+                    ""
+                }
+                "openModsFolder" -> {
+                    openModsFolder()
+                    ""
+                }
+                "exitApp" -> {
+                    (context as? Activity)?.moveTaskToBack(true)
+                    ""
+                }
+                else -> ""
+            }
+        }.getOrDefault("")
+    }
+
+    private fun applyRemoteOptions(raw: String) {
+        runCatching {
+            val value = JSONObject(raw)
+            Prefs.remoteWindowOpacity = value.optDouble("opacity", Prefs.remoteWindowOpacity.toDouble()).toFloat()
+            value.optString("color").takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }?.let { Prefs.remoteWindowColor = it }
+            Prefs.remoteWindowScale = value.optDouble("scale", Prefs.remoteWindowScale.toDouble()).toFloat()
+            value.optString("background").takeIf { it in setOf("default", "cover", "transparent") }
+                ?.let { Prefs.remoteWindowBackground = it }
+            if (value.has("expandCover")) Prefs.remoteExpandCover = value.optBoolean("expandCover")
+            if (value.has("textShade")) Prefs.remoteTextShade = value.optBoolean("textShade")
+            if (value.has("pairs")) Prefs.remoteLyricPairs = value.optInt("pairs", Prefs.remoteLyricPairs)
+            value.optJSONArray("rows")?.let { Prefs.remoteLyricRows = it.toString() }
+            value.optString("nextLine").takeIf { it in setOf("next", "translation", "romanization", "none") }
+                ?.let { Prefs.remoteNextLineMode = it }
+        }
+    }
+
+    private fun setHudMode(enabled: Boolean) {
+        val activity = context as? Activity ?: return
+        activity.runOnUiThread {
+            val attrs = activity.window.attributes
+            attrs.screenBrightness = if (enabled) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            activity.window.attributes = attrs
+            if (enabled) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else if (!Prefs.keepScreenOn) activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun setSystemBarsVisible(visible: Boolean) {
+        val activity = context as? Activity ?: return
+        activity.runOnUiThread {
+            if (visible) {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                activity.window.decorView.systemUiVisibility = 0
+            } else {
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            }
+        }
+    }
+
+    private fun setKeepScreenOn(enabled: Boolean) {
+        Prefs.keepScreenOn = enabled
+        val activity = context as? Activity ?: return
+        activity.runOnUiThread {
+            if (enabled) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun startSearch(query: String): Int {
+        val token = searchTokens.getAndIncrement()
+        searchResults[token] = "{\"done\":false,\"items\":[]}"
+        Thread {
+            val array = JSONArray()
+            LyricRepo.search(context, query).forEach { candidate ->
+                array.put(JSONObject().apply {
+                    put("id", candidate.id)
+                    put("source", candidate.source)
+                    put("title", candidate.title)
+                    put("artist", candidate.artist)
+                    put("album", candidate.album)
+                    put("duration", candidate.durationMs)
+                    put("wordLevel", candidate.wordLevel)
+                })
+            }
+            searchResults[token] = JSONObject().apply {
+                put("done", true)
+                put("items", array)
+            }.toString()
+        }.start()
+        return token
+    }
+
+    private fun openModsFolder() {
+        val document = "primary:Android/data/${context.packageName}/files/mods"
+        val tree = android.provider.DocumentsContract.buildTreeDocumentUri(
+            "com.android.externalstorage.documents",
+            document,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(tree, "vnd.android.document/directory")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    private fun copyText(text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText("Folia", text))
+    }
+
+    private fun openUrl(url: String) {
+        if (url.isBlank()) return
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    }
+
+    private fun openPermission(kind: String) {
+        val intent = when (kind) {
+            "notification" -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+            "usage" -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            else -> return
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+    }
+}

@@ -228,7 +228,8 @@ html.lite-remote body {
 .lite-lyric-match .fixed.inset-0 > div {
     width: 100% !important;
     max-width: min(1120px, calc(100vw - 24px)) !important;
-    max-height: min(760px, 80vh, calc(100vh - 24px)) !important;
+    height: min(760px, calc(100vh - 24px)) !important;
+    max-height: min(760px, calc(100vh - 24px)) !important;
 }
 
 @media (min-width: 1100px) {
@@ -241,12 +242,33 @@ html.lite-remote body {
     }
     .lite-lyric-match .fixed.inset-0 > div {
         max-width: min(1120px, calc(100vw - 80px)) !important;
-        max-height: min(760px, 80vh, calc(100vh - 64px)) !important;
+        height: min(760px, calc(100vh - 64px)) !important;
+        max-height: min(760px, calc(100vh - 64px)) !important;
     }
 }
 
 .lite-lyric-match form {
     flex-wrap: wrap;
+}
+
+/* GeckoView flexbox: the split pane and its result list need explicit
+   min-height:0, otherwise the list grows behind the footer and is clipped. */
+.lite-lyric-match .fixed.inset-0 > div {
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) auto !important;
+}
+.lite-lyric-match .fixed.inset-0 > div > .flex-1 {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+.lite-lyric-match [class*="w-[62%]"],
+.lite-lyric-match [class*="w-[38%]"] {
+    min-height: 0 !important;
+}
+.lite-lyric-match [class*="w-[62%]"] > .flex-1.overflow-y-auto {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
 }
 
 @media (max-width: 760px) {
@@ -310,6 +332,26 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; --lite-safe-top
 /* 界面缩放只作用于 UI 容器（面板、播放条、返回键、弹窗），不缩放歌词/可视化舞台。 */
 .lite-ui-zoom {
     zoom: var(--lite-ui-scale, 1);
+}
+
+/* 隐藏 UI 时整组界面淡出并轻微下沉，和原版一样有过渡，不直接消失。 */
+.lite-player .lite-chrome-item {
+    transition:
+        opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+    will-change: opacity, transform;
+}
+.lite-player .lite-panel {
+    transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.lite-player.lite-ui-hidden .lite-chrome-item {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+    pointer-events: none !important;
+}
+.lite-player.lite-ui-hidden .lite-panel {
+    opacity: 0;
+    pointer-events: none !important;
 }
 
 /* 歌词匹配窗口是固定尺寸的复杂布局，缩放后按钮会出界，保持 100%。 */

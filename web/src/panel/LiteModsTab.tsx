@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Boxes, FolderOpen, Upload } from 'lucide-react';
-import { listMods, modsPath, openModsFolder, pickModZip, removeMod, setModEnabled, type InstalledMod } from '../bridge';
+import { Boxes, FolderTree, Upload } from 'lucide-react';
+import { listMods, modsPath, pickModZip, removeMod, setModEnabled, type InstalledMod } from '../bridge';
 import { getLiteModRegistrations, loadLiteMods } from '../app/liteMods';
 import LiteModMarket from './LiteModMarket';
+import LiteFileManager from './LiteFileManager';
 
 /** 模组页只显示已安装模组；市场是单独页面。 */
 export default function LiteModsTab() {
     const [installed, setInstalled] = useState<InstalledMod[]>([]);
     const [marketOpen, setMarketOpen] = useState(false);
+    const [fileManagerOpen, setFileManagerOpen] = useState(false);
     const [importing, setImporting] = useState(false);
     const [notice, setNotice] = useState('');
     const [registrations, setRegistrations] = useState(getLiteModRegistrations());
@@ -26,6 +28,11 @@ export default function LiteModsTab() {
         document.body,
     );
 
+    if (fileManagerOpen) return createPortal(
+        <LiteFileManager onClose={() => { setFileManagerOpen(false); void refresh(); }} />,
+        document.body,
+    );
+
     return (
         <div className="flex h-full min-h-0 flex-col px-1 pb-3">
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -34,7 +41,7 @@ export default function LiteModsTab() {
                     <div className="text-[10px] text-[color:var(--st-t2)]">背景与歌词动画</div>
                 </div>
                 <div className="flex items-center gap-1">
-                    <button type="button" onClick={openModsFolder} aria-label="打开模组文件夹" className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] text-[color:var(--st-t2)]"><FolderOpen size={14} /></button>
+                    <button type="button" onClick={() => setFileManagerOpen(true)} className="inline-flex items-center gap-1 rounded-lg bg-[var(--st-fill)] px-2 py-1.5 text-[10px] text-[color:var(--st-t1)]"><FolderTree size={12} />文件管理</button>
                     <button type="button" onClick={() => setMarketOpen(true)} className="rounded-lg bg-[var(--st-fill)] px-2.5 py-1.5 text-[10px] text-[color:var(--st-t1)]">模组市场</button>
                 </div>
             </div>

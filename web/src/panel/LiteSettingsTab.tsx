@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignJustify, Captions, Check, Maximize2, Projector, Trash2, Type, WholeWord, Activity } from 'lucide-react';
+import { AlignJustify, Captions, Check, Maximize2, Projector, RotateCcw, Trash2, Type, WholeWord, Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { VisualizerBackgroundMode, VisualizerMode } from '@/types';
 import { Segmented } from '@/components/modal/settings/kit';
@@ -41,6 +41,7 @@ import { Toggle } from '@/components/modal/settings/kit/Toggle';
 import { panelMakesImages } from '@/components/panelTab/controls/panelPictures';
 import { createSafeObjectUrl } from '@/utils/blobGuards';
 import { clearLyricCache, hasNativeCappellaAssets, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
+import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, openFolia, openFullMode, openPermission, openUsageAccessSettings, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
 import { resolveLiteUiScale, previewLiteUiScale, clearLiteUiScalePreview } from '../app/useLiteUiScale';
 import { requestLiteUiScalePreview } from '../app/LiteUiScalePreview';
 import LiteFontSettings from './LiteFontSettings';
@@ -195,6 +196,12 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         if (peers.length > 0) return `找到 ${peers.length} 台：${peers.map(peer => peer.host).join('、')}，输入电脑上的配对码连接`;
         return '点「扫描」找同一 Wi-Fi 上开着「Folia 联动」的电脑';
     })();
+    useEffect(() => {
+        if (!foliaLink) return;
+        // 动感是联动的一部分，打开联动就自动打开；不额外要求用户再找一个开关。
+        setSmartBeatState(true);
+        setPref('smart_beat', true);
+    }, [foliaLink]);
     // 智能动感：开关与强度都存在原生（节拍时钟也在 Kotlin 里跑），这里只是把值回读出来。
     const [smartBeat, setSmartBeatState] = useState(Boolean(model.state.smartBeatEnabled));
     /*
@@ -226,6 +233,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [startInPlayer, setStartInPlayerState] = useState(Boolean(model.state.startInPlayer));
     const [showSystemBars, setShowSystemBars] = useState(Boolean(model.state.systemBarsAlwaysVisible));
     const [lockScreenVisualizer, setLockScreenVisualizerState] = useState(Boolean(model.state.lockScreenVisualizer));
+    const [gestureDoubleTapPause, setGestureDoubleTapPauseState] = useState(model.state.gestureDoubleTapPause !== false);
+    const [gestureSwipeSwitch, setGestureSwipeSwitchState] = useState(model.state.gestureSwipeSwitch !== false);
     const [remoteWindowEnabled, setRemoteWindowState] = useState(Boolean(model.state.remoteWindowEnabled));
     const [remoteOpacity, setRemoteOpacityState] = useState(Number(model.state.remoteWindowOpacity ?? 0.95));
     const [remoteColor, setRemoteColorState] = useState(model.state.remoteWindowColor || '#111114');
@@ -312,6 +321,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [fontOpen, setFontOpen] = useState(false);
     const [overlayOnlyApps, setOverlayOnlyApps] = useState(false);
     const [remoteOnlyApps, setRemoteOnlyApps] = useState(false);
+    const [overlayFilterMode, setOverlayFilterMode] = useState<'allow' | 'deny'>('allow');
+    const [remoteFilterMode, setRemoteFilterMode] = useState<'allow' | 'deny'>('allow');
+    const [usageAccess, setUsageAccess] = useState(true);
     const [appFilterKind, setAppFilterKind] = useState<'overlay' | 'remote' | null>(null);
     const [segmentationOpen, setSegmentationOpen] = useState(false);
     const [spectrumOpen, setSpectrumOpen] = useState(false);
@@ -338,6 +350,10 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     useEffect(() => {
         setLockScreenVisualizerState(Boolean(model.state.lockScreenVisualizer));
     }, [model.state.lockScreenVisualizer]);
+    useEffect(() => {
+        setGestureDoubleTapPauseState(model.state.gestureDoubleTapPause !== false);
+        setGestureSwipeSwitchState(model.state.gestureSwipeSwitch !== false);
+    }, [model.state.gestureDoubleTapPause, model.state.gestureSwipeSwitch]);
     useEffect(() => {
         setRemoteWindowState(Boolean(model.state.remoteWindowEnabled));
     }, [model.state.remoteWindowEnabled]);
@@ -415,8 +431,16 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     }, [model.state.overlayEnabled, model.state.overlayAllApps, model.state.overlayOpacity]);
 
     useEffect(() => {
-        setOverlayOnlyApps(getAppFilter('overlay').enabled);
-        setRemoteOnlyApps(getAppFilter('remote').enabled);
+        const overlay = getAppFilter('overlay');
+        const remote = getAppFilter('remote');
+        setOverlayOnlyApps(overlay.enabled);
+        setRemoteOnlyApps(remote.enabled);
+        setOverlayFilterMode(overlay.mode === 'deny' ? 'deny' : 'allow');
+        setRemoteFilterMode(remote.mode === 'deny' ? 'deny' : 'allow');
+        setUsageAccess(hasUsageAccess());
+        const refreshUsage = () => setUsageAccess(hasUsageAccess());
+        window.addEventListener('focus', refreshUsage);
+        return () => window.removeEventListener('focus', refreshUsage);
     }, []);
 
     const applyOverlay = (enabled: boolean, allApps: boolean, opacity: number) => {
@@ -624,6 +648,18 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         useVisualizerSettingsStore.getState().handleSetVisualizerMode(next);
     };
 
+    const resetStyleTuning = () => {
+        const store = useVisualizerSettingsStore.getState() as Record<string, unknown>;
+        const mode = styleEntry.mode;
+        const key = `handleReset${mode.charAt(0).toUpperCase()}${mode.slice(1)}Tuning`;
+        const reset = store[key];
+        if (typeof reset === 'function') (reset as () => void)();
+    };
+
+    const resetBackgroundTuning = () => {
+        backgroundEntry.resetSettings?.(backgroundActions);
+    };
+
     const changeBackground = (next: VisualizerBackgroundMode) => {
         useVisualizerSettingsStore.getState().handleSetVisualizerBackgroundMode(next);
     };
@@ -693,6 +729,15 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
                         <AlignJustify size={14} />
                         {t('ui.moreSettings')}
+                        {!modStyleRegistration && !modStylePending && (
+                            <button
+                                type="button"
+                                onClick={resetStyleTuning}
+                                className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
+                            >
+                                <RotateCcw size={11} /> 恢复默认
+                            </button>
+                        )}
                     </div>
                     {randomVisualizerEnabled && (
                         <div className="mb-2 border-b border-[var(--st-line)] pb-2">
@@ -738,6 +783,15 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
                         <AlignJustify size={14} />
                         {getVisualizerBackgroundModeLabel(resolvedBackgroundMode, translate)}
+                        {!modBackgroundRegistration && (
+                            <button
+                                type="button"
+                                onClick={resetBackgroundTuning}
+                                className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
+                            >
+                                <RotateCcw size={11} /> 恢复默认
+                            </button>
+                        )}
                     </div>
                     {modBackgroundRegistration
                         ? <LiteModSettingsPanel registration={modBackgroundRegistration} />
@@ -799,6 +853,24 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         onChange={value => {
                             setLockScreenVisualizerState(value);
                             setLockScreenVisualizer(value);
+                        }}
+                    />
+                </PanelRow>
+                <PanelRow label="双击暂停/播放" hint="播放页双击画面切换暂停；锁屏可视化同样生效">
+                    <Toggle
+                        checked={gestureDoubleTapPause}
+                        onChange={value => {
+                            setGestureDoubleTapPauseState(value);
+                            setPlaybackGestures(value, gestureSwipeSwitch);
+                        }}
+                    />
+                </PanelRow>
+                <PanelRow label="左右滑动切歌" hint="播放页左右滑动切换上一首/下一首；锁屏可视化同样生效">
+                    <Toggle
+                        checked={gestureSwipeSwitch}
+                        onChange={value => {
+                            setGestureSwipeSwitchState(value);
+                            setPlaybackGestures(gestureDoubleTapPause, value);
                         }}
                     />
                 </PanelRow>
@@ -909,11 +981,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         打开
                     </button>
                 </PanelRow>
-            </SettingsSection>
-
             {/* 智能动感：节拍表来自 Folia（它已经用模型分析并存好了），时钟在原生侧推进，
                 网页只把每帧两个包络值交给歌词动画。没开「Folia 专属遥控器」时没有数据。 */}
-            <SettingsSection title="智能动感">
                 <PanelRow label="随拍律动" hint="歌词动画跟着节拍呼吸、脉冲、摆镜；需要 Folia 侧也打开联动，且两端同签名">
                     <Toggle
                         checked={smartBeat}
@@ -949,19 +1018,27 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             envelope?: boolean;
                             frames?: number;
                             until?: number;
-                            vocals?: number;
-                            body?: number;
-                            sway?: number;
+                            clock?: boolean;
+                            live?: boolean;
+                            liveEnvelope?: number;
+                            pulse?: number;
+                            section?: number;
                         };
+                        // 画面真正读的是拍点包络（pulse）。它是谁给的，决定了「没效果」该往哪查：
+                        // 有 Folia 拍点表 → 数据齐了；只有实时帧 → 这首还没分析、走兜底；
+                        // 两样都没有 → 联动断了或没在放。
+                        const source = data.clock
+                            ? `Folia 拍点表 ${data.frames ?? 0} 帧 / ${Math.round(data.until ?? 0)} 秒`
+                            : data.live
+                                ? `实时包络兜底 · 能量 ${data.liveEnvelope ?? 0}`
+                                : '没有动感数据（Folia 未连接或没在播放）';
+                        const section = data.section !== undefined && data.section >= 0
+                            ? ` · 段落 ${Math.round(data.section * 100)}%`
+                            : '';
                         return (
-                            <PanelRow
-                                label="动感自检"
-                                hint={data.envelope
-                                    ? `曲线 ${data.frames ?? 0} 帧 · 覆盖 ${Math.round(data.until ?? 0)} 秒；三个值会随音乐变化`
-                                    : '原生没有给出包络：这首还没有可用的分析数据'}
-                            >
+                            <PanelRow label="动感自检" hint={`${source}${section}`}>
                                 <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
-                                    {`声 ${data.vocals ?? 0} · 体 ${data.body ?? 0} · 摆 ${data.sway ?? 0}`}
+                                    {`脉冲 ${data.pulse ?? 0}`}
                                 </span>
                             </PanelRow>
                         );
@@ -1015,10 +1092,27 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         }}
                     />
                 </PanelRow>
-                <PanelRow label="仅在指定应用显示" hint="勾选后只在这些应用里出现">
-                    <div className="flex items-center gap-2">
+                {!usageAccess && remoteOnlyApps && (
+                    <div className="mb-1 flex items-center justify-between rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[11px] text-[color:var(--st-t2)]">
+                        <span>需要「使用情况访问」才能识别前台应用</span>
+                        <button type="button" onClick={openUsageAccessSettings} className="rounded-lg bg-[var(--st-accent)] px-2 py-1 text-[10px] text-[color:var(--st-on-accent)]">去授权</button>
+                    </div>
+                )}
+                <PanelRow label={remoteFilterMode === 'deny' ? '黑名单应用' : '仅在指定应用显示'} hint={remoteFilterMode === 'deny' ? '这些应用里不显示妙控窗' : '白名单：只在这些应用里显示'}>
+                    <div className="flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const next = remoteFilterMode === 'deny' ? 'allow' : 'deny';
+                                setRemoteFilterMode(next);
+                                setAppFilter('remote', remoteOnlyApps, getAppFilter('remote').packages, next);
+                            }}
+                            className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
+                        >
+                            {remoteFilterMode === 'deny' ? '黑名单' : '白名单'}
+                        </button>
                         <button type="button" onClick={() => { setRemoteOnlyApps(true); setAppFilterKind('remote'); }} className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">选择应用</button>
-                        <Toggle checked={remoteOnlyApps} onChange={value => { setRemoteOnlyApps(value); setAppFilter('remote', value, getAppFilter('remote').packages); if (value) setAppFilterKind('remote'); }} />
+                        <Toggle checked={remoteOnlyApps} onChange={value => { setRemoteOnlyApps(value); setAppFilter('remote', value, getAppFilter('remote').packages, remoteFilterMode); if (value) setAppFilterKind('remote'); }} />
                     </div>
                 </PanelRow>
                 {remoteWindowEnabled && (
@@ -1183,7 +1277,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         checked={forceLandscape}
                         onChange={value => applyForceLandscape(
                             value,
-                            forceLandscapeMain,
+                            value
+                                ? (forceLandscapeMain || (!forceLandscapeOverlay && !forceLandscapeLock))
+                                : forceLandscapeMain,
                             forceLandscapeOverlay,
                             forceLandscapeLock,
                         )}
@@ -1259,10 +1355,27 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         onChange={value => applyOverlay(value, overlayAllApps, overlayOpacity)}
                     />
                 </PanelRow>
-                <PanelRow label="仅在指定应用显示" hint="勾选后只在这些应用里出现">
-                    <div className="flex items-center gap-2">
+                {!usageAccess && overlayOnlyApps && (
+                    <div className="mb-1 flex items-center justify-between rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[11px] text-[color:var(--st-t2)]">
+                        <span>需要「使用情况访问」才能识别前台应用</span>
+                        <button type="button" onClick={openUsageAccessSettings} className="rounded-lg bg-[var(--st-accent)] px-2 py-1 text-[10px] text-[color:var(--st-on-accent)]">去授权</button>
+                    </div>
+                )}
+                <PanelRow label={overlayFilterMode === 'deny' ? '黑名单应用' : '仅在指定应用显示'} hint={overlayFilterMode === 'deny' ? '这些应用里不显示悬浮窗' : '白名单：只在这些应用里显示'}>
+                    <div className="flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const next = overlayFilterMode === 'deny' ? 'allow' : 'deny';
+                                setOverlayFilterMode(next);
+                                setAppFilter('overlay', overlayOnlyApps, getAppFilter('overlay').packages, next);
+                            }}
+                            className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
+                        >
+                            {overlayFilterMode === 'deny' ? '黑名单' : '白名单'}
+                        </button>
                         <button type="button" onClick={() => { setOverlayOnlyApps(true); setAppFilterKind('overlay'); }} className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">选择应用</button>
-                        <Toggle checked={overlayOnlyApps} onChange={value => { setOverlayOnlyApps(value); setAppFilter('overlay', value, getAppFilter('overlay').packages); if (value) setAppFilterKind('overlay'); }} />
+                        <Toggle checked={overlayOnlyApps} onChange={value => { setOverlayOnlyApps(value); setAppFilter('overlay', value, getAppFilter('overlay').packages, overlayFilterMode); if (value) setAppFilterKind('overlay'); }} />
                     </div>
                 </PanelRow>
                 {overlayEnabled && (
@@ -1425,7 +1538,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
             </SettingsSection>
             {appFilterKind && createPortal(
                 <LiteAppFilter kind={appFilterKind} title={appFilterKind === 'overlay' ? '悬浮窗' : '妙控窗'} onClose={() => {
-                    setAppFilter(appFilterKind, true, getAppFilter(appFilterKind).packages);
+                    setAppFilter(appFilterKind, true, getAppFilter(appFilterKind).packages, getAppFilter(appFilterKind).mode ?? 'allow');
                     if (appFilterKind === 'overlay') setOverlayOnlyApps(getAppFilter('overlay').enabled);
                     else setRemoteOnlyApps(getAppFilter('remote').enabled);
                     setAppFilterKind(null);

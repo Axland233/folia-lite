@@ -6,6 +6,7 @@ import type { LyricMatchSearch, LyricMatchSongInfo } from '@/components/modal/ly
 import { registerLyricSource, registerLyricSourceAccess } from '@/utils/lyrics/lyricSources';
 import { toFoliaLyric, type LiteModel } from '../app/useLiteModel';
 import { applyLyric, fetchLyricPreview, startSearch, pollSearch, type LyricData as NativeLyricData, type SearchItem } from '../bridge';
+import { useAndroidBack } from '../app/androidBack';
 
 // src/panel/LiteLyricMatch.tsx
 // 手动匹配歌词：窗口用原版的 LyricMatchWindow（搜索框、来源页签、结果列表、右侧预览、保存/取消都在），
@@ -68,6 +69,8 @@ type Props = {
 };
 
 export default function LiteLyricMatch({ model, onClose }: Props) {
+    // 原版匹配窗口是整页弹窗：返回键先关它，别让原生直接退页。
+    useAndroidBack(true, onClose);
     const { t } = useTranslation();
     const songInfo = useMemo<LyricMatchSongInfo>(() => ({
         title: model.title,
@@ -108,6 +111,15 @@ export default function LiteLyricMatch({ model, onClose }: Props) {
         };
         poll();
     };
+
+    // 自动搜索不需要立刻弹输入法：GeckoView 的键盘会盖住结果列表。
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            const active = document.activeElement;
+            if (active instanceof HTMLInputElement) active.blur();
+        }, 120);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     // 打开的第一次就用歌名 + 歌手搜一次（和原版窗口一样，进来就有结果）。
     useEffect(() => {

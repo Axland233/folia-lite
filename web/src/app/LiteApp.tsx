@@ -18,6 +18,8 @@ import { useLiteRandomVisualizerMode } from './useLiteRandomVisualizerMode';
 import { useLiteUiScale } from './useLiteUiScale';
 import { useFoliaSync } from './useFoliaSync';
 import { useLiteFx } from './useLiteFx';
+import { installAndroidBack, useAndroidBack } from './androidBack';
+import { setSpectrumLink } from './spectrum';
 import { usePlayerBottomBarPositioningEntry } from '@/hooks/usePlayerBottomBarPositioningEntry';
 import { useLiteAssets } from './useLiteAssets';
 import { useLiteVideoBackground } from './liteVideoBackground';
@@ -25,9 +27,10 @@ import LitePermissionGate from './LitePermissionGate';
 import LiteStatusToast from './LiteStatusToast';
 import LiteUpdateDialog from './LiteUpdateDialog';
 import LiteRemotePage from '../pages/LiteRemotePage';
-import ThemeQuickEditorHost from '@/components/panelTab/ThemeQuickEditor';
+import LiteThemeEditorHost from '../panel/LiteThemeEditorHost';
 import LiteWallPage from '../pages/LiteWallPage';
 import LitePlayerPage from '../pages/LitePlayerPage';
+import LiteLyricMatch from '../panel/LiteLyricMatch';
 
 // src/app/LiteApp.tsx
 // 精简版的整页外壳：只有原版的两页——电台墙（lattice）和播放页（player）。
@@ -38,6 +41,7 @@ type Page = 'wall' | 'player';
 const START_PAGE: Page = new URLSearchParams(window.location.search).get('page') === 'stage' ? 'player' : 'wall';
 const LOCK_MODE = new URLSearchParams(window.location.search).get('lock') === '1';
 const REMOTE_MODE = new URLSearchParams(window.location.search).get('page') === 'remote';
+const MATCH_ONLY = new URLSearchParams(window.location.search).get('match') === '1';
 
 const readPageFromUrl = (): Page => (
     new URLSearchParams(window.location.search).get('page') === 'stage' ? 'player' : 'wall'
@@ -75,6 +79,8 @@ export default function LiteApp() {
         return () => clearLiteModLive(live as never);
     }, []);
     const [page, setPage] = useState<Page>(START_PAGE);
+    installAndroidBack();
+    useAndroidBack(page === 'player', () => setPage('wall'));
     const promptedUpdateRef = useRef('');
     const [updateDialog, setUpdateDialog] = useState<string | null>(null);
 
@@ -254,6 +260,10 @@ export default function LiteApp() {
         return <LiteRemotePage model={model} />;
     }
 
+    if (MATCH_ONLY) {
+        return <LiteLyricMatch model={model} onClose={() => {}} />;
+    }
+
     return (
         <div
             className={`lite-app fixed inset-0 overflow-hidden font-sans${LOCK_MODE ? ' lite-lock-app' : ''}`}
@@ -280,7 +290,7 @@ export default function LiteApp() {
                     onIgnore={ignoreCurrentUpdate}
                 />
             )}
-            <ThemeQuickEditorHost
+            <LiteThemeEditorHost
                 onSaveAiTheme={model.themeController.saveAiTheme}
                 onSaveCustomTheme={model.themeController.saveCustomTheme}
             />
