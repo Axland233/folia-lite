@@ -84,6 +84,21 @@ object LanLink {
     /** 电脑正在用的主题（强调色 + 关键词高亮色）；手机在电脑版下直接套用。 */
     @Volatile private var lanTheme: JSONObject? = null
 
+    /** 电脑上可选的歌词样式/背景 + 当前选中项，由模组 client 从 folium.visualizer 读出来。 */
+    @Volatile private var lanStyles: JSONObject? = null
+
+    fun stylesJson(): JSONObject? = lanStyles
+
+    /** 让电脑切歌词样式；id 来自 stylesJson 的 modes。 */
+    fun setStyle(id: String) {
+        if (id.isNotBlank()) command("setStyle", id)
+    }
+
+    /** 让电脑切背景；id 来自 stylesJson 的 backgrounds。 */
+    fun setBackground(id: String) {
+        if (id.isNotBlank()) command("setBackground", id)
+    }
+
     /** 电脑那边到底有没有歌词（状态里只带行数和这份歌词属于哪首）。 */
     @Volatile private var remoteLyricsLines = 0
     /** 状态里那份歌词的曲目 key；老模组不写这个字段时留空，按「有歌词就算」。 */
@@ -153,6 +168,7 @@ object LanLink {
         lastLyricsAttemptTrack = ""
         remoteLyricsLines = 0
         remoteLyricsKey = ""
+        lanStyles = null
         MediaRepo.setExternalActive(false)
         // 歌词解除远端锁定，回到本机匹配（否则断开后一直停在「等待电脑发送歌词」）。
         runCatching { com.folialite.lyrics.LyricRepo.onLanDisconnected() }
@@ -431,6 +447,8 @@ object LanLink {
         val positionMs = (json.optDouble("position", 0.0) * 1000).toLong()
         // 电脑的主题：手机在电脑版下直接套用（强调色、关键词高亮），不再自己生成。
         lanTheme = json.optJSONObject("theme")?.takeIf { it.length() > 0 }
+        // 电脑上的歌词样式/背景列表：手机联动设置里直接列出来，点一个发命令回去。
+        lanStyles = json.optJSONObject("styles")?.takeIf { it.length() > 0 }
         /*
          * 谁在放谁说了算：
          *   · 电脑真有歌 → 接管 MediaRepo（手机显示电脑的内容，系统会话暂停轮询）；

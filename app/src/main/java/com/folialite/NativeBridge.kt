@@ -339,6 +339,14 @@ class NativeBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun lanStatus(): String = com.folialite.lan.LanLink.statusJson()
 
+    /** 让电脑切歌词样式（id 来自 state().lan.styles.modes）。 */
+    @JavascriptInterface
+    fun lanSetStyle(id: String) = com.folialite.lan.LanLink.setStyle(id)
+
+    /** 让电脑切背景（id 来自 state().lan.styles.backgrounds）。 */
+    @JavascriptInterface
+    fun lanSetBackground(id: String) = com.folialite.lan.LanLink.setBackground(id)
+
     /** 局域网联动状态（给设置页显示「为什么不是专属模式」）。 */
     @JavascriptInterface
     fun getFoliaStatus(): String {        val s = com.folialite.media.FoliaClient.status(activity)

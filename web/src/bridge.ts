@@ -25,6 +25,21 @@ export type QueueData = {
 
 export type LanPeer = { host: string; port: number; name: string };
 
+/** 电脑上的一个歌词样式/背景选项。 */
+export type LanStyleItem = {
+    id: string;
+    label: string;
+    kind: 'builtin' | 'mod';
+};
+
+/** 电脑上全部可选的歌词样式/背景，以及当前选中的那一个（模组从 folium.visualizer 读出）。 */
+export type LanStyles = {
+    mode: string;
+    modes: LanStyleItem[];
+    background: string;
+    backgrounds: LanStyleItem[];
+};
+
 /** 局域网联动状态，原生 `StateJson.lanJson()` 原样给过来。 */
 export type LanState = {
     /** 联动总开关（关掉后完全不碰局域网）。 */
@@ -38,6 +53,8 @@ export type LanState = {
     name: string;
     error: string;
     peers: LanPeer[];
+    /** 电脑端能改的样式；老模组/没连上是 null。 */
+    styles?: LanStyles | null;
 };
 
 export type StateData = {
@@ -216,6 +233,8 @@ type NativeBridge = {
     lanConnect?: (code: string) => void;
     lanDisconnect?: () => string;
     lanStatus?: () => string;
+    lanSetStyle?: (id: string) => void;
+    lanSetBackground?: (id: string) => void;
     scanQrImage?: () => void;
     getFoliaFeatures?: (trackId: string) => string | null;
     getFoliaBeats?: (title: string, artist: string, album: string, durationMs: number) => string | null;
@@ -1337,6 +1356,24 @@ export function lanStatus(): string {
 export function scanQrImage() {
     try {
         bridge?.scanQrImage?.();
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 让电脑切歌词样式（id 来自 state().lan.styles.modes）。 */
+export function setLanStyle(id: string) {
+    try {
+        bridge?.lanSetStyle?.(id);
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 让电脑切背景（id 来自 state().lan.styles.backgrounds）。 */
+export function setLanBackground(id: string) {
+    try {
+        bridge?.lanSetBackground?.(id);
     } catch (_) {
         // ignore
     }

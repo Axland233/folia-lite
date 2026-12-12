@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignJustify, Captions, Check, Maximize2, Projector, RotateCcw, Trash2, Type, WholeWord, Activity } from 'lucide-react';
+import { AlignJustify, Captions, Check, Maximize2, Palette, Projector, RotateCcw, Trash2, Type, WholeWord, Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { VisualizerBackgroundMode, VisualizerMode } from '@/types';
 import { Segmented } from '@/components/modal/settings/kit';
@@ -44,6 +44,7 @@ import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, lanConnect, l
 import { resolveLiteUiScale, previewLiteUiScale, clearLiteUiScalePreview } from '../app/useLiteUiScale';
 import { requestLiteUiScalePreview } from '../app/LiteUiScalePreview';
 import LiteFontSettings from './LiteFontSettings';
+import LiteLanStylePicker from './LiteLanStylePicker';
 import LiteAppFilter from './LiteAppFilter';
 import LiteSegmentationEditor from './LiteSegmentationEditor';
 import LiteSpectrumSettings from './LiteSpectrumSettings';
@@ -195,6 +196,14 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         if (peers.length > 0) return `找到 ${peers.length} 台：${peers.map(peer => peer.host).join('、')}，输入电脑上的配对码连接`;
         return '点「扫描」找同一 Wi-Fi 上开着「Folia 联动」的电脑';
     })();
+    /** 电脑当前歌词样式/背景的名字，给联动设置那一行做提示。 */
+    const lanStyleHint = (() => {
+        const styles = lan?.styles;
+        if (!styles) return '电脑端模组版本太旧，更新「安卓遥控器」后可以在这里直接换';
+        const mode = styles.modes.find(item => item.id === styles.mode)?.label || styles.mode;
+        const background = styles.backgrounds.find(item => item.id === styles.background)?.label || styles.background;
+        return `歌词：${mode || '—'} · 背景：${background || '—'}`;
+    })();
     useEffect(() => {
         if (!foliaLink) return;
         // 动感是联动的一部分，打开联动就自动打开；不额外要求用户再找一个开关。
@@ -318,6 +327,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [overlayAllApps, setOverlayAllApps] = useState(Boolean(model.state.overlayAllApps));
     const [overlayOpacity, setOverlayOpacityState] = useState(model.state.overlayOpacity ?? 1);
     const [fontOpen, setFontOpen] = useState(false);
+    const [styleOpen, setStyleOpen] = useState(false);
     const [overlayOnlyApps, setOverlayOnlyApps] = useState(false);
     const [remoteOnlyApps, setRemoteOnlyApps] = useState(false);
     const [overlayFilterMode, setOverlayFilterMode] = useState<'allow' | 'deny'>('allow');
@@ -964,6 +974,18 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 </button>
                             </PanelRow>
                         )}
+                        {lanConnected && (
+                            <PanelRow label="电脑样式" hint={lanStyleHint}>
+                                <PanelIconButton
+                                    label="更改电脑样式"
+                                    onClick={() => {
+                                        if (lan?.styles) setStyleOpen(true);
+                                    }}
+                                >
+                                    <Palette size={15} />
+                                </PanelIconButton>
+                            </PanelRow>
+                        )}
                         {!lanConnected && (
                             <div className="mx-1 mb-1 rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[10px] leading-4 text-[color:var(--st-t2)]">
                                 电脑上要先装「安卓遥控器」模组：Folia 桌面版 → 设置 → 模组 → 模组市场，搜「安卓遥控器」安装。
@@ -1546,6 +1568,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 </PanelRow>
                 {fontOpen && <LiteFontSettings onClose={() => setFontOpen(false)} />}
             </SettingsSection>
+            {styleOpen && lan?.styles && (
+                <LiteLanStylePicker styles={lan.styles} onClose={() => setStyleOpen(false)} />
+            )}
             {appFilterKind && createPortal(
                 <LiteAppFilter kind={appFilterKind} title={appFilterKind === 'overlay' ? '悬浮窗' : '妙控窗'} onClose={() => {
                     setAppFilter(appFilterKind, true, getAppFilter(appFilterKind).packages, getAppFilter(appFilterKind).mode ?? 'allow');

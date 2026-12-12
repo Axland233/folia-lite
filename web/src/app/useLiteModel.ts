@@ -112,6 +112,7 @@ const sameLan = (x: StateData['lan'], y: StateData['lan']): boolean => {
         && x.port === y.port
         && x.name === y.name
         && x.error === y.error
+        && JSON.stringify(x.styles ?? null) === JSON.stringify(y.styles ?? null)
         && left.length === right.length
         && left.every((peer, index) => peer.host === right[index]?.host && peer.port === right[index]?.port);
 };
