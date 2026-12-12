@@ -52,6 +52,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!--
+              一个二维码两种归宿：电脑上的二维码就是
+              https://dl.folia-ce.cn/?h=<ip>&p=<port>&c=<配对码>&n=<名字>
+              装了 App 且链路验证通过 → 直接打开 App 自动配对；
+              没装 → 浏览器打开下载页。验证文件见 mod 目录 README（assetlinks.json）。
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="dl.folia-ce.cn" />
+            </intent-filter>
+            <!-- App Link 没验证通过时（或从某些扫码器打开）的兜底：folialite://pair?h=… -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="folialite" android:host="pair" />
+            </intent-filter>
         </activity>
 
         <activity

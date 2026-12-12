@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -79,7 +79,10 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.12.1")
+    // 相册扫码：只要解码器（纯 Java，不带相机界面）。相机扫码交给系统相机/App Link。
+    implementation("com.google.zxing:core:3.5.3")
 }
+
 
 
 

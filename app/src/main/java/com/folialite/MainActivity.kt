@@ -265,6 +265,45 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         applyKeepScreenOn()
+        // 扫码进来的（App Link / folialite://）：拿到主机地址和配对码就直接连电脑。
+        handleLinkIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLinkIntent(intent)
+    }
+
+    /**
+     * 解析「一个二维码两种归宿」的链接：
+     *
+     * `https://dl.folia-ce.cn/?h=<ip>&p=<port>&c=<配对码>[&n=<名字>]`
+     *   —— 装了 App 就是 App Link，直接进来配对；没装就是浏览器打开下载页。
+     * `folialite://pair?h=…&p=…&c=…`
+     *   —— 自定义 scheme，App Link 没验证通过时也能用。
+     *
+     * 参数里不放 token：二维码会被截图转发，放一次性配对码更安全（配对成功后电脑自己换码）。
+     */
+    private fun handleLinkIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        // 全量模式是单向的，别在这里改网络状态；先退出再扫码。
+        if (fullMode) return
+        if (!com.folialite.lan.LanLink.connectFromLinkText(data.toString())) return
+        // 让网页立刻反映「已选电脑版 / 连接中」，不等下一次 700ms 轮询。
+        evaluateJs("window.__foliaResume && window.__foliaResume()")
+    }
+
+    /** 从相册挑一张二维码图片来配对（相机扫码交给系统相机，不额外要相机权限）。 */
+    fun pickQrImage() {
+        runOnUiThread {
+            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            runCatching { startActivityForResult(intent, QR_PICK_REQUEST) }
+                .onFailure { evaluateJs("window.__foliaQueueToast && window.__foliaQueueToast('没有可用的相册')") }
+        }
     }
 
     override fun onResume() {
@@ -510,6 +549,21 @@ class MainActivity : AppCompatActivity() {
             }
             return
         }
+        if (requestCode == QR_PICK_REQUEST) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) {
+                // 解码几十毫秒到几百毫秒，放后台线程，别卡住界面。
+                Thread {
+                    val text = com.folialite.lan.QrImage.decode(applicationContext, uri)
+                    val ok = text != null && com.folialite.lan.LanLink.connectFromLinkText(text)
+                    evaluateJs(
+                        if (ok) "window.__foliaResume && window.__foliaResume()"
+                        else "window.__foliaQueueToast && window.__foliaQueueToast('这张图里没认出配对二维码')",
+                    )
+                }.start()
+            }
+            return
+        }
         if (requestCode != FILE_CHOOSER_REQUEST) return
         val callback = fileChooserCallback ?: return
         fileChooserCallback = null
@@ -689,6 +743,7 @@ class MainActivity : AppCompatActivity() {
         private const val BILIBILI_TOY_PREFIX = "https://www.bilibili.com/toy/"
 
         private const val FILE_CHOOSER_REQUEST = 4104
+        private const val QR_PICK_REQUEST = 4105
         private const val AUDIO_PERMISSION_REQUEST = 4105
         private const val SYSTEM_AUDIO_REQUEST = 4106
         private const val SPECTRUM_AUDIO_REQUEST = 4107

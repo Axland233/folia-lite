@@ -246,4 +246,30 @@ object Prefs {
     var remoteNextLineMode: String
         get() = sp.getString("remote_next_line_mode", "next") ?: "next"
         set(value) = sp.edit().putString("remote_next_line_mode", value).apply()
+
+    /**
+     * 联动目标：`device` 用同一台手机上的 Folia（原来的妙控窗），
+     * `lan` 用同一 Wi-Fi 上的桌面版 Folia（见 lan/LanLink）。
+     */
+    var lanTarget: String
+        get() = sp.getString("lan_target", "device") ?: "device"
+        set(value) = sp.edit().putString("lan_target", if (value == "lan") "lan" else "device").apply()
+
+    /** 上一次连上的电脑。换网络后重新扫描会覆盖。 */
+    var lanHost: String?
+        get() = sp.getString("lan_host", null)
+        set(value) = sp.edit().putString("lan_host", value).apply()
+
+    var lanPort: Int
+        get() = sp.getInt("lan_port", 45871)
+        set(value) = sp.edit().putInt("lan_port", value.coerceIn(1024, 65535)).apply()
+
+    /** 配对换来的凭证；清空就是取消配对。 */
+    var lanToken: String?
+        get() = sp.getString("lan_token", null)
+        set(value) = sp.edit().putString("lan_token", value).apply()
+
+    var lanName: String?
+        get() = sp.getString("lan_name", null)
+        set(value) = sp.edit().putString("lan_name", value).apply()
 }

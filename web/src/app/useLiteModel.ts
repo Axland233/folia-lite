@@ -96,6 +96,26 @@ export function toFoliaLyric(native: NativeLyricData | null, title: string, arti
     };
 }
 
+/**
+ * 局域网联动状态：目标、连没连上、扫到几台电脑。设置页靠它刷新，
+ * 所以必须进比较，否则扫描结果要等用户手动关掉设置页再打开才看得见。
+ */
+const sameLan = (x: StateData['lan'], y: StateData['lan']): boolean => {
+    if (x === y) return true;
+    if (!x || !y) return false;
+    const left = x.peers ?? [];
+    const right = y.peers ?? [];
+    return x.target === y.target
+        && x.connected === y.connected
+        && x.scanning === y.scanning
+        && x.host === y.host
+        && x.port === y.port
+        && x.name === y.name
+        && x.error === y.error
+        && left.length === right.length
+        && left.every((peer, index) => peer.host === right[index]?.host && peer.port === right[index]?.port);
+};
+
 /** 除了播放位置以外，会让界面重画的那几项。位置每 700ms 都在变，但它只喂时钟，不进 React。 */
 const sameState = (a: StateData, b: StateData): boolean => {
     if (a === b) return true;
@@ -156,6 +176,7 @@ const sameState = (a: StateData, b: StateData): boolean => {
         && sameQueue(a.queue, b.queue)
         && a.foliaRev === b.foliaRev
         && JSON.stringify(a.folia) === JSON.stringify(b.folia)
+        && sameLan(a.lan, b.lan)
         && a.forceLandscape === b.forceLandscape
         && a.forceLandscapeMain === b.forceLandscapeMain
         && a.forceLandscapeOverlay === b.forceLandscapeOverlay
@@ -239,15 +260,19 @@ export function useLiteModel(): LiteModel {
         // 每 700ms 把它序列化、解析一遍，就是之前发烫和操作慢半拍的来源。
         const previousState = stateRef.current;
         let next = readState(false);
-        const exclusive = next.folia?.exclusive ?? false;
+        // 「队列由对方提供」有两种：本机的 Folia（专属遥控器）和同一 Wi-Fi 上的电脑（局域网联动）。
+        // 两者的队列都在完整状态里，靠 foliaRev 判断要不要重拉；轻量轮询只带版本号。
+        const exclusiveLocal = next.folia?.exclusive ?? false;
+        const lanLinked = next.lan?.connected ?? false;
+        const linked = exclusiveLocal || lanLinked;
         const canReuseQueue = Boolean(
             previousState
-            && exclusive
-            && previousState.folia?.exclusive
+            && linked
+            && (previousState.folia?.exclusive || previousState.lan?.connected)
             && previousState.queue
             && next.foliaRev === previousState.foliaRev,
         );
-        if (exclusive && !canReuseQueue) {
+        if (linked && !canReuseQueue) {
             // 切歌、Folia 侧改了队列、封面异步解码完成：`foliaRev` 变了，取一次完整版。
             next = readState(true);
         } else if (canReuseQueue) {

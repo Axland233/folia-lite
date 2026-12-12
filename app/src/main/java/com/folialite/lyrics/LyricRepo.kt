@@ -121,8 +121,53 @@ object LyricRepo {
         notifyListeners()
     }
 
+    /** 电脑发来的歌词用这个 source 标记，用来判断「这份是远端锁定的，别被本地匹配盖掉」。 */
+    private const val REMOTE_SOURCE = "电脑"
+
+    /** 已经锁定为远端歌词的曲目 key（空 = 没有）。 */
+    @Volatile private var remoteKey = ""
+
+    /**
+     * 局域网联动：电脑把它正在显示的歌词整份发过来。
+     *
+     * 只对当前曲生效；命中后把这首歌锁给远端（[remoteKey]），本地在线匹配的迟到结果不再覆盖。
+     */
+    fun applyRemote(context: Context, trackKey: String, result: LyricDoc) {
+        val track = MediaRepo.current ?: return
+        if (track.key != trackKey) return
+        currentTrack = track
+        remoteKey = trackKey
+        matchedKey = trackKey
+        pendingTrack = track
+        pendingClear?.let { mainHandler.removeCallbacks(it) }
+        pendingClear = null
+        setDoc(context, result, trackKey, false)
+    }
+
+    /** 联动断开：解除远端锁定，回到自己按歌名/歌手匹配。 */
+    fun onLanDisconnected() {
+        remoteKey = ""
+        val track = MediaRepo.current ?: return
+        matchedKey = ""
+        matchAuto(track)
+    }
+
     private fun matchAuto(track: Track) {
         val ctx = appContext ?: return
+        // 局域网联动：歌词由电脑整份发过来（就是电脑屏幕上那份），比按歌名/歌手搜准，
+        // 所以这里不再自己匹配，先亮一个「等待电脑」的状态，等 applyRemote 送文档。
+        if (com.folialite.lan.LanLink.connected) {
+            lastMatchAt = SystemClock.elapsedRealtime()
+            pendingTrack = track
+            matchedKey = track.key
+            doc = null
+            manual = false
+            matching = true
+            status = "等待电脑发送歌词…"
+            revision++
+            notifyListeners()
+            return
+        }
         lastMatchAt = SystemClock.elapsedRealtime()
         pendingTrack = track
         matchedKey = track.key
@@ -509,6 +554,8 @@ object LyricRepo {
     ) {
         // 手动匹配是用户明确选的，不让自动结果覆盖。
         if (!manualMatch && manual) return
+        // 电脑发来的那份更准：本地在线匹配的迟到结果不许盖掉它。
+        if (!manualMatch && remoteKey == trackKey && result.source != REMOTE_SOURCE) return
         val clean = decodeDoc(result)
         // 空歌词/只有一行不能覆盖当前歌词，否则手动选择会把屏幕清空。
         if (clean.lines.size < 2) {

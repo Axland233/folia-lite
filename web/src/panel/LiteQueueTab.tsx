@@ -8,7 +8,8 @@ import { selectQueueItem, shuffleFoliaQueue } from '../bridge';
 // 专属遥控器模式下，队列由 Folia 的真实队列提供，「打乱」也直接下发给它。
 export default function LiteQueueTab({ model }: { model: LiteModel }) {
     const entries = model.state.queue?.entries ?? [];
-    const exclusive = model.state.folia?.exclusive === true;
+    // 专属遥控器（本机 Folia）和局域网联动（电脑）都有「真实队列」，都能直接下发给对方打乱。
+    const exclusive = model.state.folia?.exclusive === true || model.state.lan?.connected === true;
     // 打乱是跨进程动作，队列要几百毫秒才回来：这段时间里把按钮按住，
     // 免得连点几次把队列打乱三遍。
     const [shuffling, setShuffling] = useState(false);
@@ -40,7 +41,10 @@ export default function LiteQueueTab({ model }: { model: LiteModel }) {
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
                 {entries.map((entry, index) => {
-                    const active = entry.key === model.song?.id;
+                    // 当前曲：局域网联动的队列按 cursor 认（key 是电脑队列里的绝对位置，
+                    // 和本地 Track 的 key 不是一回事）；本机 Folia 队列仍按 key 认。
+                    const active = entry.key === model.song?.id
+                        || index === (model.state.queue?.cursor ?? -1);
                     return (
                         <button
                             key={`${entry.key}-${index}`}

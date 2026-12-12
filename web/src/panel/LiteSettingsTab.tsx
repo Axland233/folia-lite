@@ -40,7 +40,7 @@ import { Slider } from '@/components/modal/settings/kit/Slider';
 import { Toggle } from '@/components/modal/settings/kit/Toggle';
 import { panelMakesImages } from '@/components/panelTab/controls/panelPictures';
 import { createSafeObjectUrl } from '@/utils/blobGuards';
-import { clearLyricCache, hasNativeCappellaAssets, openFolia, openFullMode, openPermission, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
+import { clearLyricCache, hasNativeCappellaAssets, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
 import { resolveLiteUiScale, previewLiteUiScale, clearLiteUiScalePreview } from '../app/useLiteUiScale';
 import { requestLiteUiScalePreview } from '../app/LiteUiScalePreview';
 import LiteFontSettings from './LiteFontSettings';
@@ -176,6 +176,25 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [backgroundParamsOpen, setBackgroundParamsOpen] = useState(false);
     const [keepAwake, setKeepAwake] = useState(model.state.keepScreenOn);
     const [foliaLink, setFoliaLinkState] = useState(Boolean(model.state.folia?.switchOn));
+    /*
+     * 局域网联动（电脑版）：目标、扫描结果、配对码都是原生状态的一部分，这里只留一个受控输入框。
+     * 扫描是后台跑的，界面靠 state().lan 刷新——所以不要自己另存一份「找到了几台」。
+     */
+    const lan = model.state.lan;
+    const lanConnected = Boolean(lan?.connected);
+    const peers = lan?.peers ?? [];
+    const [lanTarget, setLanTarget] = useState<'device' | 'lan'>(lan?.target === 'lan' ? 'lan' : 'device');
+    const [lanCode, setLanCode] = useState('');
+    useEffect(() => {
+        setLanTarget(lan?.target === 'lan' ? 'lan' : 'device');
+    }, [lan?.target]);
+    const lanHint = (() => {
+        if (lanConnected) return `已连上 ${lan?.host}:${lan?.port}，播放控制走电脑`;
+        if (lan?.scanning) return '正在扫同一 Wi-Fi 上的电脑…';
+        if (lan?.error) return lan.error;
+        if (peers.length > 0) return `找到 ${peers.length} 台：${peers.map(peer => peer.host).join('、')}，输入电脑上的配对码连接`;
+        return '点「扫描」找同一 Wi-Fi 上开着「Folia 联动」的电脑';
+    })();
     // 智能动感：开关与强度都存在原生（节拍时钟也在 Kotlin 里跑），这里只是把值回读出来。
     const [smartBeat, setSmartBeatState] = useState(Boolean(model.state.smartBeatEnabled));
     /*
@@ -786,8 +805,87 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
             </SettingsSection>
 
             {/* Folia 联动：默认关，Lite 仍是通用遥控器。
-                两端同时打开 + 本机装了 Folia + 同签名，才会切到专属遥控器。 */}
+                「电脑版」= 同一 Wi-Fi 上的桌面版 Folia（数据从电脑来）；
+                「KT 版」= 同一台手机上的 Folia（妙控窗、专属遥控器原来的用法）。
+                只有数据来源不同，控制界面一律用原来那套。 */}
             <SettingsSection title="Folia 联动">
+                <PanelRow
+                    label="联动目标"
+                    hint={lanTarget === 'lan'
+                        ? '连同一 Wi-Fi 上的电脑版 Folia：手机上看它的歌词、进度和队列，控制也发回电脑'
+                        : '用同一台手机上的 Kotlin 版 Folia：妙控窗、专属遥控器原来的用法'}
+                >
+                    <Segmented
+                        value={lanTarget}
+                        options={[
+                            { value: 'lan', label: '电脑版' },
+                            { value: 'device', label: 'KT 版' },
+                        ]}
+                        onChange={value => {
+                            const next = value === 'lan' ? 'lan' : 'device';
+                            setLanTarget(next);
+                            setPref('lan_target', next);
+                        }}
+                    />
+                </PanelRow>
+                {lanTarget === 'lan' && (
+                    <>
+                        <PanelRow
+                            label="局域网"
+                            hint={lanHint}
+                        >
+                            <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
+                                {lanConnected ? (lan?.name || lan?.host) : (lan?.scanning ? '扫描中…' : '未连接')}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => lanScan()}
+                                className="ml-2 rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
+                            >
+                                {lan?.scanning ? '扫描中…' : '扫描'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => scanQrImage()}
+                                className="ml-2 rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
+                            >
+                                相册扫码
+                            </button>
+                        </PanelRow>
+                        {peers.length > 0 && !lanConnected && (
+                            <PanelRow label="配对码" hint="电脑「Folia 联动」设置页上的 6 位数字">
+                                <input
+                                    value={lanCode}
+                                    onChange={event => setLanCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                                    inputMode="numeric"
+                                    placeholder="123456"
+                                    className="h-8 w-24 rounded-lg border border-[var(--st-line)] bg-transparent px-2 text-center text-[13px] tracking-[0.2em]"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => lanConnect(lanCode)}
+                                    className="ml-2 rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
+                                >
+                                    连接
+                                </button>
+                            </PanelRow>
+                        )}
+                        {lanConnected && (
+                            <PanelRow label="已连接" hint={`${lan?.host}:${lan?.port} · 播放控制走电脑`}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        lanDisconnect();
+                                        setLanCode('');
+                                    }}
+                                    className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
+                                >
+                                    断开
+                                </button>
+                            </PanelRow>
+                        )}
+                    </>
+                )}
                 <PanelRow label="Folia 专属遥控器" hint="读取 Folia 的真实队列与智能动感特征，并精确定位点歌">
                     <Toggle
                         checked={foliaLink}

@@ -60,6 +60,95 @@ object MediaRepo {
 
     private val speedEstimator = PlaybackSpeedEstimator()
 
+    /* ------------------------------------------------------ 局域网联动（外部播放源） */
+
+    /*
+     * 局域网联动时「播放事实」来自另一台电脑（见 lan/LanLink）。这里留一个外部源：
+     * 打开后不再轮询系统会话，current / playing / 位置都由 applyExternal 写。
+     * 这样歌词匹配、悬浮窗、妙控窗、队列页都不用知道数据是从 Wi-Fi 来的。
+     */
+    @Volatile private var externalActive = false
+    @Volatile private var externalPositionMs = 0L
+    @Volatile private var externalAnchorAt = 0L
+    @Volatile private var externalPlaying = false
+
+    fun isExternal(): Boolean = externalActive
+
+    fun setExternalActive(active: Boolean) {
+        if (externalActive == active) return
+        externalActive = active
+        lastSessionQuery = 0L
+        if (active) {
+            notifyListeners()
+            return
+        }
+        // 断开：清掉外部留下的曲目，下一次轮询立刻回到系统媒体会话。
+        externalPlaying = false
+        externalPositionMs = 0L
+        current = null
+        previous = null
+        playing = false
+        buffering = false
+        positionMs = 0L
+        durationMs = 0L
+        playbackSpeed = 1f
+        lastState = null
+        lastTrackKey = ""
+        lastNotifySignature = ""
+        notifyListeners()
+        main.post { pollOnce() }
+    }
+
+    /**
+     * 外部源的封面晚到：只改封面，不动 key、不重触发匹配。
+     *
+     * 局域网联动时封面是手机自己按歌名/歌手去搜的（模组接口没有封面），回来时可能已经过了几秒；
+     * 这时候当前曲没变，只是补一张图。
+     */
+    fun updateExternalCover(key: String, url: String?) {
+        if (!externalActive || url.isNullOrBlank()) return
+        val track = current ?: return
+        if (track.key != key || track.coverUrl == url) return
+        current = track.copy(coverUrl = url)
+        notifyListeners()
+    }
+
+    /** 外部源推一帧：曲目、播放态、位置（毫秒）。同一首之内只补时长，不重建 Track。 */
+    fun applyExternal(track: Track?, playingNow: Boolean, positionMsValue: Long, durationMsValue: Long) {
+        if (!externalActive) return
+        externalPlaying = playingNow
+        externalPositionMs = positionMsValue.coerceAtLeast(0L)
+        externalAnchorAt = SystemClock.elapsedRealtime()
+        playing = playingNow
+        buffering = false
+        playbackSpeed = 1f
+        positionMs = externalPositionMs
+        if (track == null) {
+            if (current != null) {
+                previous = current
+                current = null
+                lastTrackKey = ""
+                durationMs = 0L
+                notifyListenersIfChanged("")
+            }
+            return
+        }
+        if (track.key != lastTrackKey || current == null) {
+            val old = current
+            if (old != null && old.key != track.key) previous = old
+            lastTrackKey = track.key
+            current = if (durationMsValue > 0) track.copy(durationMs = durationMsValue) else track
+            durationMs = current?.durationMs ?: 0L
+        } else {
+            val existing = current
+            if (existing != null && durationMsValue > 0 && existing.durationMs != durationMsValue) {
+                current = existing.copy(durationMs = durationMsValue)
+            }
+            durationMs = current?.durationMs ?: durationMsValue
+        }
+        notifyListenersIfChanged(track.key)
+    }
+
     private var context: Context? = null
     private var controller: MediaController? = null
     private var started = false
@@ -307,6 +396,13 @@ object MediaRepo {
      * 还准，暂停/缓冲时不补、并按曲长夹紧。
      */
     fun livePositionMs(): Long {
+        if (externalActive) {
+            var pos = externalPositionMs
+            if (externalPlaying) pos += SystemClock.elapsedRealtime() - externalAnchorAt
+            val limit = durationMs
+            if (limit > 0) pos = pos.coerceIn(0, limit)
+            return pos.coerceAtLeast(0)
+        }
         val state = lastState ?: return positionMs
         var pos = state.position
         if (state.state == PlaybackState.STATE_PLAYING) {
@@ -334,6 +430,8 @@ object MediaRepo {
     }
 
     private fun pollOnce() {
+        // 局域网联动：系统里放什么都不算数，这里一帧都不该覆盖外部源。
+        if (externalActive) return
         val ctx = context ?: return
         val manager = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             ?: return
@@ -586,6 +684,10 @@ object MediaRepo {
     }
 
     fun control(action: String, seekMs: Long = -1) {
+        if (externalActive) {
+            com.folialite.lan.LanLink.control(action, seekMs)
+            return
+        }
         val c = controller ?: return
         try {
             when (action) {

@@ -10,6 +10,7 @@ import com.folialite.media.PlaybackQueue
 import com.folialite.media.Track
 import com.folialite.overlay.ForegroundApps
 import com.folialite.overlay.OverlayService
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** 主界面拉取的一份状态 JSON（原生不往页面塞）。 */
@@ -72,6 +73,10 @@ object StateJson {
         cacheStats()
         // 队列也只取一次：现在播放的封面要从中复用，避免又走一次 Binder。
         val foliaQueue = if (exclusive && includeQueue) FoliaClient.queueSnapshot(context) else null
+        // 局域网联动：队列来自电脑，整份只在「完整状态」里下发（手机上打开队列页才要），
+        // 轻量轮询只带版本号，靠 foliaRev 变化触发一次重拉。
+        val lanActive = com.folialite.lan.LanLink.connected
+        val lanQueue = if (lanActive && includeQueue) com.folialite.lan.LanLink.queueSnapshot() else null
         val fromQueue = foliaQueue?.let { queue ->
             queue.optJSONArray("entries")
                 ?.optJSONObject(queue.optInt("cursor", -1))
@@ -87,7 +92,9 @@ object StateJson {
              * 网页再 JSON.parse 回来，纯属白烧 CPU——表现就是手机发烫、操作反馈慢半拍。
              * 网页发现 `foliaRev` 变了才会再要一次完整状态（见 web/app/useLiteModel）。
              */
-            if (includeQueue) {
+            if (lanQueue != null) {
+                put("queue", lanQueue)
+            } else if (includeQueue) {
                 // 专属模式下用 Folia 的真实队列；其余情况保持原来的推断队列，行为不变。
                 put("queue", foliaQueue ?: PlaybackQueue.snapshot())
             } else if (!exclusive) {
@@ -96,9 +103,14 @@ object StateJson {
                 put("queue", PlaybackQueue.snapshot())
             }
             put("folia", foliaJson(folia))
+            put("lan", lanJson())
             // 队列/播放态的变更序号：Provider 的 notifyChange 每次 +1，前端据此重拉队列
-            // （队列本身有原生缓存，不会每次 state() 都跨进程查）。
-            put("foliaRev", FoliaClient.revision())
+            // （队列本身有原生缓存，不会每次 state() 都跨进程查）。局域网联动时这个序号
+            // 来自电脑那边的队列版本。
+            put(
+                "foliaRev",
+                if (lanActive) com.folialite.lan.LanLink.revision() else FoliaClient.revision(),
+            )
             put("playing", MediaRepo.playing)
             put("buffering", MediaRepo.buffering)
             put("position", MediaRepo.livePositionMs())
@@ -175,5 +187,26 @@ object StateJson {
         put("version", status.version)
         put("label", status.label)
         put("error", status.error)
+    }
+
+    /**
+     * 局域网联动状态。
+     *
+     * `target` 是用户选的「哪块板」：`device` 用本机的 Folia（原来的妙控窗），`lan` 用同一 Wi-Fi
+     * 上的桌面版。扫描结果（`peers`）只在设置页用，条数不会多。
+     */
+    private fun lanJson(): JSONObject = JSONObject().apply {
+        put("target", Prefs.lanTarget)
+        put("connected", com.folialite.lan.LanLink.connected)
+        put("scanning", com.folialite.lan.LanLink.scanning)
+        put("host", Prefs.lanHost ?: "")
+        put("port", Prefs.lanPort)
+        put("name", Prefs.lanName ?: "")
+        put("error", com.folialite.lan.LanLink.error ?: "")
+        put("peers", JSONArray().apply {
+            com.folialite.lan.LanLink.peers.forEach { peer ->
+                put(JSONObject().put("host", peer.host).put("port", peer.port).put("name", peer.name))
+            }
+        })
     }
 }

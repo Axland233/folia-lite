@@ -23,6 +23,21 @@ export type QueueData = {
     error?: string;
 };
 
+export type LanPeer = { host: string; port: number; name: string };
+
+/** 局域网联动状态，原生 `StateJson.lanJson()` 原样给过来。 */
+export type LanState = {
+    /** `device` = 本机 Folia 妙控窗；`lan` = 同一 Wi-Fi 上的桌面版 Folia。 */
+    target: 'device' | 'lan';
+    connected: boolean;
+    scanning: boolean;
+    host: string;
+    port: number;
+    name: string;
+    error: string;
+    peers: LanPeer[];
+};
+
 export type StateData = {
     track: TrackData | null;
     previous: TrackData | null;
@@ -45,6 +60,11 @@ export type StateData = {
     };
     playing: boolean;
     buffering?: boolean;
+    /**
+     * 局域网联动状态：目标（device = 本机妙控窗 / lan = 同一 Wi-Fi 上的电脑）、
+     * 连接情况，以及上次扫描到的电脑。
+     */
+    lan?: LanState;
     position: number;
     speed?: number;
     /**
@@ -176,6 +196,11 @@ type NativeBridge = {
     setLockScreenChromeVisible?: (visible: boolean) => void;
     getFoliaStatus?: () => string;
     openFolia?: () => void;
+    lanScan?: () => string;
+    lanConnect?: (code: string) => void;
+    lanDisconnect?: () => string;
+    lanStatus?: () => string;
+    scanQrImage?: () => void;
     getFoliaFeatures?: (trackId: string) => string | null;
     getFoliaBeats?: (title: string, artist: string, album: string, durationMs: number) => string | null;
     chooseRandomVisualizerMode?: (songKey: string, modesJson: string, current: string) => string;
@@ -1045,6 +1070,52 @@ export function openFullMode() {
 export function openFolia() {
     try {
         bridge?.openFolia?.();
+    } catch (_) {
+        // ignore
+    }
+}
+
+/* ---------------------------------------------------------------- 局域网联动 */
+
+/** 扫同一 Wi-Fi 上的电脑；扫描在原生后台跑，结果从 state().lan 里读。 */
+export function lanScan(): string {
+    try {
+        return bridge?.lanScan?.() ?? '';
+    } catch (_) {
+        return '';
+    }
+}
+
+/** 用上次扫描到的电脑 + 6 位配对码连接。连没连上看 state().lan.connected。 */
+export function lanConnect(code: string) {
+    try {
+        bridge?.lanConnect?.(code);
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 断开并清掉配对。 */
+export function lanDisconnect(): string {
+    try {
+        return bridge?.lanDisconnect?.() ?? '';
+    } catch (_) {
+        return '';
+    }
+}
+
+export function lanStatus(): string {
+    try {
+        return bridge?.lanStatus?.() ?? '';
+    } catch (_) {
+        return '';
+    }
+}
+
+/** 从相册挑一张二维码图配对；连上与否看 state().lan.connected。 */
+export function scanQrImage() {
+    try {
+        bridge?.scanQrImage?.();
     } catch (_) {
         // ignore
     }

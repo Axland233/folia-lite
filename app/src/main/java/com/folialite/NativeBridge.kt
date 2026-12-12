@@ -66,6 +66,11 @@ class NativeBridge(private val activity: MainActivity) {
             "beat_strength" -> {
                 Prefs.beatStrength = value.toFloatOrNull() ?: Prefs.beatStrength
             }
+            "lan_target" -> {
+                // 切换「哪块板」：device = 本机 Folia 妙控窗，lan = 同一 Wi-Fi 上的电脑。
+                Prefs.lanTarget = value
+                com.folialite.lan.LanLink.restart()
+            }
             "downbeat_strength" -> {
                 Prefs.downbeatStrength = value.toFloatOrNull() ?: Prefs.downbeatStrength
             }
@@ -201,6 +206,10 @@ class NativeBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun getQueue(): String {
+        // 局域网联动优先：队列来自电脑，点歌也由电脑执行。
+        if (com.folialite.lan.LanLink.connected) {
+            com.folialite.lan.LanLink.queueSnapshot()?.let { return it.toString() }
+        }
         val status = com.folialite.media.FoliaClient.status(activity)
         if (status.exclusive) {
             com.folialite.media.FoliaClient.queueSnapshot(activity)?.let { return it.toString() }
@@ -210,6 +219,12 @@ class NativeBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun selectQueueItem(key: String) {
+        // 局域网联动：key 里带的是电脑队列的位置，直接让它播那一条。
+        if (com.folialite.lan.LanLink.connected) {
+            val ok = com.folialite.lan.LanLink.selectQueueItem(key)
+            dispatchQueueResult(ok, "电脑上没有这条队列")
+            return
+        }
         // 专属模式：一次精确定位（Provider select_track）；否则沿用原来的 prev/next 步进。
         val status = com.folialite.media.FoliaClient.status(activity)
         if (status.exclusive) {
@@ -230,6 +245,11 @@ class NativeBridge(private val activity: MainActivity) {
      */
     @JavascriptInterface
     fun shuffleFoliaQueue() {
+        if (com.folialite.lan.LanLink.connected) {
+            val ok = com.folialite.lan.LanLink.shuffle()
+            dispatchQueueResult(ok, "电脑没能打乱队列")
+            return
+        }
         val status = com.folialite.media.FoliaClient.status(activity)
         if (!status.exclusive) {
             dispatchQueueResult(false, "需要先打开「Folia 专属遥控器」")
@@ -269,7 +289,44 @@ class NativeBridge(private val activity: MainActivity) {
         runCatching { activity.startActivity(intent) }
     }
 
-    /** 联动状态（给设置页显示「为什么不是专属模式」）。 */
+    /**
+     * 扫描同一 Wi-Fi 上的电脑。
+     *
+     * 扫描本身是并发的（254 个地址、48 线程、每个 350ms），跑在后台；这里立刻返回当前状态，
+     * 界面靠 state() 里的 `lan.scanning` / `lan.peers` 自己刷新。
+     */
+    @JavascriptInterface
+    fun lanScan(): String {
+        com.folialite.lan.LanLink.scan()
+        return com.folialite.lan.LanLink.statusJson()
+    }
+
+    /** 从相册挑一张二维码图来配对；相机扫码交给系统相机与 App Link，不额外要相机权限。 */
+    @JavascriptInterface
+    fun scanQrImage() {
+        activity.pickQrImage()
+    }
+
+    /** 用最近一次扫描到的第一台电脑 + 6 位配对码连接（已配对过则不用再给码）。 */
+    @JavascriptInterface
+    fun lanConnect(code: String) {
+        Thread {
+            val message = com.folialite.lan.LanLink.connect(code)
+            com.folialite.lan.LanLink.reportError(message)
+        }.start()
+    }
+
+    /** 断开并清掉配对。 */
+    @JavascriptInterface
+    fun lanDisconnect(): String {
+        com.folialite.lan.LanLink.disconnect()
+        return com.folialite.lan.LanLink.statusJson()
+    }
+
+    @JavascriptInterface
+    fun lanStatus(): String = com.folialite.lan.LanLink.statusJson()
+
+    /** 局域网联动状态（给设置页显示「为什么不是专属模式」）。 */
     @JavascriptInterface
     fun getFoliaStatus(): String {        val s = com.folialite.media.FoliaClient.status(activity)
         return JSONObject().apply {

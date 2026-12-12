@@ -23,6 +23,9 @@ class App : Application() {
         if (Prefs.foliaLinkEnabled && FoliaClient.isInstalled(this)) {
             FoliaClient.syncObserver(this, true)
         }
+        // 局域网联动：目标是「电脑」时，启动就把外部播放源接上（连上之前不影响任何原有行为）。
+        com.folialite.lan.LanLink.attach(this)
+        com.folialite.lan.LanLink.startIfEnabled()
         UpdateChecker.check(false)
     }
 }
