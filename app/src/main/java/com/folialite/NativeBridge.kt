@@ -55,6 +55,8 @@ class NativeBridge(private val activity: MainActivity) {
                 com.folialite.media.FoliaClient.invalidateStatus()
                 // 队列/特征的变更通知只在开关打开时才有意义，跟着一起注册/注销。
                 com.folialite.media.FoliaClient.syncObserver(activity, value == "true")
+                // 总开关也管局域网联动。
+                com.folialite.lan.LanLink.restart()
             }
             // 智能动感：开关落在原生（决定要不要去 Folia 反查），强度由网页直接读 state 后
             // 交给原版表现层（`setBeatFxIntensities`），原生不需要再存一份。
@@ -65,6 +67,11 @@ class NativeBridge(private val activity: MainActivity) {
             }
             "beat_strength" -> {
                 Prefs.beatStrength = value.toFloatOrNull() ?: Prefs.beatStrength
+            }
+            "lan_enabled" -> {
+                // 联动总开关：关掉立刻停服务、交回系统媒体。
+                Prefs.lanEnabled = value == "true"
+                com.folialite.lan.LanLink.restart()
             }
             "lan_target" -> {
                 // 切换「哪块板」：device = 本机 Folia 妙控窗，lan = 同一 Wi-Fi 上的电脑。
@@ -721,6 +728,15 @@ class NativeBridge(private val activity: MainActivity) {
                         put("album", candidate.album)
                         put("duration", candidate.durationMs)
                         put("wordLevel", candidate.wordLevel)
+                        // 匹配窗口每行也带封面：搜索源自带的图优先（网易云/QQ/酷狗都直接给），
+                        // 没有就用已缓存的真图，最后才是本地占位图；
+                        // 同时后台去查前 20 首（下次打开就是真图）。
+                        put(
+                            "cover",
+                            candidate.cover.takeIf { it.isNotBlank() }
+                                ?: com.folialite.lan.CoverRepo.cachedCover(candidate.title, candidate.artist)
+                                ?: com.folialite.lan.CoverRepo.fallbackCover(candidate.title),
+                        )
                     },
                 )
             }

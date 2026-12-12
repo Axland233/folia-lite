@@ -9,7 +9,7 @@ import { useLatticeControlsStore } from '@/stores/useLatticeControlsStore';
 import { useLatticeSettingsStore } from '@/stores/useLatticeSettingsStore';
 import type { SongResult } from '@/types';
 import { getPlaybackSongKey } from '@/utils/appPlaybackGuards';
-import { control, exitApp, resumeSystemPlayback } from '../bridge';
+import { control, exitApp, lanConnect, lanScan, resumeSystemPlayback, scanQrImage, setPref } from '../bridge';
 import { useLiteFloatingControls } from '../app/useLiteFloatingControls';
 import type { LiteModel } from '../app/useLiteModel';
 import LiteEmptyWall from '../panel/LiteEmptyWall';
@@ -48,6 +48,10 @@ export default function LiteWallPage({ model, onOpenPlayer }: Props) {
     const { t } = useTranslation();
     const isCurrentSongPosterVisible = useLatticeControlsStore(state => state.isCurrentSongPosterVisible);
     const floating = useLiteFloatingControls(model, 'lattice', onOpenPlayer, locatePlayingSongOnWall);
+    const lan = model.state.lan;
+    // 总开关关掉（enabled=false）时，就算目标还停在「电脑版」，也要回到系统播放那张卡。
+    const lanMode = lan?.enabled === true && lan?.target === 'lan';
+    const lanConnected = Boolean(lan?.connected);
     const [resuming, setResuming] = useState(false);
     const [noTarget, setNoTarget] = useState(false);
     const [revealing, setRevealing] = useState(false);
@@ -127,6 +131,27 @@ export default function LiteWallPage({ model, onOpenPlayer }: Props) {
     const resumePlayback = () => {
         if (resuming) return;
         setNoTarget(false);
+        /*
+         * 电脑版：本机没有播放器可恢复（而且 MediaRepo 在电脑版下不轮询系统会话），
+         * 去唤起本机音乐 App 只会永远停在「正在唤起…」。这里改成「重新扫一次 / 拉一次状态」。
+         */
+        if (lanMode) {
+            setResuming(true);
+            lanScan();
+            model.refresh();
+            stopPolling();
+            let attempts = 0;
+            pollTimerRef.current = window.setInterval(() => {
+                attempts += 1;
+                model.refresh();
+                if (hasSongRef.current || attempts >= 8) {
+                    stopPolling();
+                    setResuming(false);
+                    if (!hasSongRef.current) setNoTarget(true);
+                }
+            }, 500);
+            return;
+        }
         const started = resumeSystemPlayback();
         if (!started) {
             setResuming(false);
@@ -219,6 +244,18 @@ export default function LiteWallPage({ model, onOpenPlayer }: Props) {
                     resuming={resuming}
                     noTarget={noTarget}
                     onResume={resumePlayback}
+                    lanMode={lanMode}
+                    lanConnected={lanConnected}
+                    lanScanning={Boolean(lan?.scanning)}
+                    lanError={lan?.error || ''}
+                    peers={lan?.peers?.length ?? 0}
+                    onScanQr={() => scanQrImage()}
+                    onConnectCode={code => lanConnect(code)}
+                    onDisableLink={() => {
+                        // 总开关就是「Folia 专属遥控器」，关掉后回到通用遥控器。
+                        setPref('folia_link', false);
+                        model.refresh();
+                    }}
                 />
             )}
 

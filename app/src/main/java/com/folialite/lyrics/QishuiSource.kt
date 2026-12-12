@@ -60,7 +60,7 @@ class QishuiSource : OnlineLyricSource {
                 ),
             )
         }
-        return out.sortedBy { score(it, query, durationMs) }
+        return out
     }
 
     override fun fetch(candidate: LyricCandidate): LyricDoc? {

@@ -880,6 +880,15 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 「KT 版」= 同一台手机上的 Folia（妙控窗、专属遥控器原来的用法）。
                 只有数据来源不同，控制界面一律用原来那套。 */}
             <SettingsSection title="Folia 联动">
+                <PanelRow label="Folia 专属遥控器" hint="联动的总开关：关掉后不连 Folia、也不连电脑，回到通用遥控器">
+                    <Toggle
+                        checked={foliaLink}
+                        onChange={value => {
+                            setFoliaLinkState(value);
+                            setPref('folia_link', value);
+                        }}
+                    />
+                </PanelRow>
                 <PanelRow
                     label="联动目标"
                     hint={lanTarget === 'lan'
@@ -899,7 +908,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         }}
                     />
                 </PanelRow>
-                {lanTarget === 'lan' && (
+                {foliaLink && lanTarget === 'lan' && (
                     <>
                         <PanelRow
                             label="局域网"
@@ -955,17 +964,17 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 </button>
                             </PanelRow>
                         )}
+                        {!lanConnected && (
+                            <div className="mx-1 mb-1 rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[10px] leading-4 text-[color:var(--st-t2)]">
+                                电脑上要先装「安卓遥控器」模组：Folia 桌面版 → 设置 → 模组 → 模组市场，搜「安卓遥控器」安装。
+                                装好后打开它的设置页，就能看到二维码和 6 位配对码。手机和电脑连同一个 Wi-Fi。
+                            </div>
+                        )}
                     </>
                 )}
-                <PanelRow label="Folia 专属遥控器" hint="读取 Folia 的真实队列与智能动感特征，并精确定位点歌">
-                    <Toggle
-                        checked={foliaLink}
-                        onChange={value => {
-                            setFoliaLinkState(value);
-                            setPref('folia_link', value);
-                        }}
-                    />
-                </PanelRow>
+                {/* 以下是 KT 版（同一台手机上的 Folia）专属：选电脑版时全部收起，免得看一堆用不上的开关。 */}
+                {foliaLink && lanTarget === 'device' && (
+                    <>
                 <PanelRow label="当前状态" hint={model.state.folia?.error || '需要两端同时开启，且安装包使用同一签名'}>
                     <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
                         {model.state.folia?.label ?? '未安装 Folia'}
@@ -1077,6 +1086,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 />
                             </div>
                         </PanelRow>
+                    </>
+                )}
                     </>
                 )}
             </SettingsSection>

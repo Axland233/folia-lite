@@ -22,6 +22,11 @@ export default function LiteAiTab({ controller, model }: Props) {
     const [cloudEnabled, setCloudEnabled] = useState(isCloudCacheEnabled);
     const [pingBusy, setPingBusy] = useState(false);
     const [pingText, setPingText] = useState('');
+    // 每次打开面板/改完设置都从原生读一次，避免「填过但界面不知道」。
+    const [hasKey, setHasKey] = useState(() => aiSettings()?.hasKey === true);
+    useEffect(() => {
+        setHasKey(aiSettings()?.hasKey === true);
+    }, [settingsOpen]);
 
     /* 云缓存开关：写 localStorage，useLiteTheme 每次查询前读一次，关掉就完全不碰网络。 */
     const changeCloudEnabled = (value: boolean) => {
@@ -191,6 +196,24 @@ export default function LiteAiTab({ controller, model }: Props) {
             </div>
 
             <GroupLine />
+            {/* 密钥状态：之前只在生成失败时才提「没填密钥」，用户明明填过也看不出到底存没存进去。 */}
+            <PanelRow
+                label="AI 密钥"
+                hint={hasKey ? '已保存，生成主题时会用它请求上游' : '还没填；云端没命中时无法现场生成'}
+            >
+                <div className="flex items-center gap-2">
+                    <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
+                        {hasKey ? '已保存' : '未填写'}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => setSettingsOpen(true)}
+                        className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
+                    >
+                        {hasKey ? '修改' : '填写'}
+                    </button>
+                </div>
+            </PanelRow>
             <PanelRow
                 label="当前主题"                hint={controller.hasTheme ? controller.cachedName || '已应用' : '暂无主题，沿用上次缓存 / 默认主题'}
             >

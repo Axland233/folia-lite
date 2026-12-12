@@ -178,6 +178,7 @@ const sameState = (a: StateData, b: StateData): boolean => {
         && sameQueue(a.queue, b.queue)
         && a.foliaRev === b.foliaRev
         && JSON.stringify(a.folia) === JSON.stringify(b.folia)
+        && JSON.stringify(a.lanTheme ?? null) === JSON.stringify(b.lanTheme ?? null)
         && sameLan(a.lan, b.lan)
         && a.forceLandscape === b.forceLandscape
         && a.forceLandscapeMain === b.forceLandscapeMain
@@ -380,12 +381,35 @@ export function useLiteModel(): LiteModel {
         () => lines.map(line => line.fullText).filter(Boolean).join('\n'),
         [lines],
     );
+    /*
+     * 电脑版：主题直接套用电脑那份（强调色 + 关键词高亮色），本机不再生成。
+     * 只要求至少有一个颜色，避免模组没给全时把界面刷白。
+     */
+    const remoteTheme = useMemo(() => {
+        const remote = state.lanTheme;
+        if (!remote) return null;
+        if (!remote.accentColor && !remote.primaryColor) return null;
+        const dark = {
+            name: remote.name || '电脑主题',
+            backgroundColor: remote.backgroundColor || '#0b0b10',
+            primaryColor: remote.primaryColor || '#f5f5f7',
+            secondaryColor: remote.secondaryColor || 'rgba(255,255,255,0.62)',
+            accentColor: remote.accentColor || '#8b7bff',
+            wordColors: Array.isArray(remote.wordColors) ? remote.wordColors : [],
+            fontStyle: 'sans',
+            isDaylight: false,
+            animationIntensity: 'normal',
+        } as Theme;
+        return { dark, light: { ...dark, isDaylight: true } };
+    }, [state.lanTheme]);
+
     const themeController = useLiteTheme(
         song,
         state.track?.cover ?? null,
         themeLyricsText,
         state.positionMs,
         song?.durationMs ?? 0,
+        remoteTheme as Parameters<typeof useLiteTheme>[5],
     );
 
     return {

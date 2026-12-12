@@ -27,6 +27,8 @@ export type LanPeer = { host: string; port: number; name: string };
 
 /** 局域网联动状态，原生 `StateJson.lanJson()` 原样给过来。 */
 export type LanState = {
+    /** 联动总开关（关掉后完全不碰局域网）。 */
+    enabled: boolean;
     /** `device` = 本机 Folia 妙控窗；`lan` = 同一 Wi-Fi 上的桌面版 Folia。 */
     target: 'device' | 'lan';
     connected: boolean;
@@ -68,7 +70,19 @@ export type StateData = {
     position: number;
     speed?: number;
     /**
-     * 队列/播放态的变更序号（原生 `FoliaClient.revision()`）。
+     * 电脑正在用的主题（电脑版下强制套用）：强调色、关键词高亮色。
+     * 老版本模组/没连上时是 null。
+     */
+    lanTheme?: {
+        name?: string;
+        accentColor?: string;
+        primaryColor?: string;
+        secondaryColor?: string;
+        backgroundColor?: string;
+        isDaylight?: boolean;
+        wordColors?: Array<{ word: string; color: string }>;
+    } | null;
+    /** 队列/播放态的变更序号（原生 `FoliaClient.revision()`）。
      *
      * 轮询里用它判断「队列那一坨要不要重新取」：队列条目带封面 base64，体量很大，
      * 每次都比一遍内容会让手机发烫；序号没变就直接复用上一份对象。
@@ -1338,6 +1352,8 @@ export function startSearch(query: string): number {
 }
 
 export type SearchItem = {
+    /** 封面（真图或本地占位图）。 */
+    cover?: string;
     id: string;
     source: string;
     title: string;

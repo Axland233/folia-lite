@@ -58,8 +58,11 @@ const toMatchSong = (item: SearchItem): SongResult => ({
     id: item.id,
     name: item.title,
     artists: [{ id: '0', name: item.artist }],
-    album: { id: '0', name: item.album },
+    // 原版匹配窗口取封面走 `album.coverUrl`（不是顶层 coverUrl）：只塞顶层的话
+    // 结果列表和右侧预览都还是音符占位图。
+    album: { id: '0', name: item.album, coverUrl: item.cover ?? undefined },
     durationMs: item.duration || 0,
+    coverUrl: item.cover ?? null,
     sourceRef: { kind: 'local', mediaId: item.id },
 } as unknown as SongResult);
 
@@ -148,10 +151,16 @@ export default function LiteLyricMatch({ model, onClose }: Props) {
         }
     }, [results, selectedResult]);
 
+    /** 切页签时清掉选中项：否则右侧预览还停在别的来源那一首，封面/歌词都对不上当前列表。 */
+    const changeSource = (next: LyricProviderSource) => {
+        setSource(next);
+        setSelectedResult(null);
+    };
+
     const search = useMemo<LyricMatchSearch>(() => ({
         songInfo,
         source,
-        setSource,
+        setSource: changeSource,
         sources: SOURCE_IDS,
         query,
         setQuery,
@@ -163,6 +172,13 @@ export default function LiteLyricMatch({ model, onClose }: Props) {
     }), [songInfo, source, query, results, isSearching, selectedResult]);
 
     const artist = model.song?.artists?.[0]?.name ?? '';
+    // 右侧预览跟着选中的搜索结果走：封面/歌名/歌手/专辑都用那一条的，
+    // 没选（还在搜）时才显示当前播放的封面。原版 OnlineSongLyricMatch 就是这么做的。
+    const previewCover = selectedResult?.album?.coverUrl ?? selectedResult?.coverUrl ?? model.coverUrl;
+    const previewArtist = selectedResult
+        ? (selectedResult.artists ?? []).map(item => item.name).filter(Boolean).join(' / ')
+        : artist;
+    const previewAlbum = selectedResult?.album?.name ?? model.song?.album?.name ?? '';
 
     return (
         <div className="lite-lyric-match">
@@ -172,10 +188,10 @@ export default function LiteLyricMatch({ model, onClose }: Props) {
                 onClose={onClose}
                 songLine={[model.title, artist].filter(Boolean).join(' — ')}
                 preview={{
-                    coverUrl: model.coverUrl,
-                    title: model.title,
-                    artist,
-                    album: model.song?.album?.name ?? '',
+                    coverUrl: previewCover,
+                    title: selectedResult?.name ?? model.title,
+                    artist: previewArtist,
+                    album: previewAlbum,
                 }}
                 savingLabel={t('localMusic.matching')}
                 onSave={async result => {

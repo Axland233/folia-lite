@@ -1,6 +1,7 @@
 package com.folialite.lyrics
 
 import android.content.Context
+import android.icu.text.Transliterator
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -121,6 +122,9 @@ object LyricRepo {
         manual = false
         status = reason
         matchedKey = ""
+        // 文档没了就不算「远端已套用」：否则 LanLink 的自愈重试会以为这首已经用上电脑歌词，
+        // 再也不去重拉，界面就永远停在「没有歌词」的音符上，只能重启 App。
+        remoteKey = ""
         revision++
         notifyListeners()
     }
@@ -128,24 +132,59 @@ object LyricRepo {
     /** 电脑发来的歌词用这个 source 标记，用来判断「这份是远端锁定的，别被本地匹配盖掉」。 */
     private const val REMOTE_SOURCE = "电脑"
 
+    /** 电脑版下等电脑发歌词最多等这么久，超时就自己匹配（否则切歌太快会一直空着）。 */
+    private const val REMOTE_LYRICS_WAIT_MS = 6_000L
+
+    /** 搜索看门狗：这么久还没结果就收掉「匹配中」，别让界面永远转。 */
+    private const val SEARCH_WATCHDOG_MS = 20_000L
+
+    /** 上游 AUTO_MATCH_MIN_SCORE：低于它的候选即使是唯一选择也不采用。 */
+    private const val AUTO_MATCH_MIN_SCORE = 75
+
+    /** 上游 AUTO_MATCH_SEARCH_LIMIT：每个来源最多看这么多首。 */
+    private const val AUTO_MATCH_SEARCH_LIMIT = 10
+
+    /** 上游 MAX_ALBUM_QUERY_LENGTH：搜索词里专辑最多这么长。 */
+    private const val MAX_ALBUM_QUERY_LENGTH = 48
+
     /** 已经锁定为远端歌词的曲目 key（空 = 没有）。 */
     @Volatile private var remoteKey = ""
+
+    /** 这一首是否**真的**已经在用电脑发来的歌词：光有 key 不算，文档被清掉之后要能重拉。 */
+    fun remoteApplied(trackKey: String): Boolean =
+        remoteKey == trackKey && doc != null
 
     /**
      * 局域网联动：电脑把它正在显示的歌词整份发过来。
      *
      * 只对当前曲生效；命中后把这首歌锁给远端（[remoteKey]），本地在线匹配的迟到结果不再覆盖。
+     * 返回是否真的套上了（调用方据此决定要不要回执/重试）。
      */
-    fun applyRemote(context: Context, trackKey: String, result: LyricDoc) {
-        val track = MediaRepo.current ?: return
-        if (track.key != trackKey) return
+    fun applyRemote(context: Context, trackKey: String, result: LyricDoc): Boolean {
+        val track = MediaRepo.current ?: return false
+        // 模组的 key 可能是空 ref / 平台 id，手机这边是「标题|歌手」兜底出来的：
+        // 同一首歌认不出来就当没过，绝不把别的歌的歌词贴上去。
+        if (track.key != trackKey && !sameSong(track, result)) return false
+        val actualKey = track.key
         currentTrack = track
-        remoteKey = trackKey
-        matchedKey = trackKey
+        remoteKey = actualKey
+        matchedKey = actualKey
         pendingTrack = track
         pendingClear?.let { mainHandler.removeCallbacks(it) }
         pendingClear = null
-        setDoc(context, result, trackKey, false)
+        val applied = setDoc(context, result, actualKey, false)
+        return applied && doc?.source == REMOTE_SOURCE
+    }
+
+    /** 标题 + 歌手（都去过空白/大小写）一致就当作同一首，用于宽掉模组 key 的差异。 */
+    private fun sameSong(track: Track, doc: LyricDoc): Boolean {
+        val title = track.title.trim()
+        val artist = track.artist.trim()
+        val docTitle = doc.title.trim()
+        val docArtist = doc.artist.trim()
+        if (title.isEmpty() || docTitle.isEmpty()) return false
+        if (!title.equals(docTitle, ignoreCase = true)) return false
+        return artist.isEmpty() || docArtist.isEmpty() || artist.equals(docArtist, ignoreCase = true)
     }
 
     /** 联动断开：解除远端锁定，回到自己按歌名/歌手匹配。 */
@@ -160,7 +199,11 @@ object LyricRepo {
         val ctx = appContext ?: return
         // 局域网联动：歌词由电脑整份发过来（就是电脑屏幕上那份），比按歌名/歌手搜准，
         // 所以这里不再自己匹配，先亮一个「等待电脑」的状态，等 applyRemote 送文档。
-        if (com.folialite.lan.LanLink.connected) {
+        // 只对「电脑发来的曲目」这样等：电脑没在放时手机自己的播放器要照常匹配。
+        // 电脑那边没有这首的歌词（状态里 lines<=1）时不要干等，直接自己匹配。
+        if (com.folialite.lan.LanLink.connected && track.key.startsWith("lan:") &&
+            com.folialite.lan.LanLink.hasRemoteLyricsFor(track.key)
+        ) {
             lastMatchAt = SystemClock.elapsedRealtime()
             pendingTrack = track
             matchedKey = track.key
@@ -170,8 +213,25 @@ object LyricRepo {
             status = "等待电脑发送歌词…"
             revision++
             notifyListeners()
+            // 别等下一轮自愈：让轮询线程立刻重拉一次（很多时候文档就躺在电脑上）。
+            com.folialite.lan.LanLink.requestLyricsNow()
+            // 电脑那边没有歌词（纯音乐、没匹配上）、或者切歌太快把推送吞了：6 秒还没等到就自己匹配。
+            val waitingKey = track.key
+            mainHandler.postDelayed({
+                if (remoteKey != waitingKey && MediaRepo.current?.key == waitingKey) {
+                    status = "匹配中…"
+                    notifyListeners()
+                    matchAutoLocal(track)
+                }
+            }, REMOTE_LYRICS_WAIT_MS)
             return
         }
+        matchAutoLocal(track)
+    }
+
+    /** 本机按歌名/歌手匹配（原来的逻辑）。局域网「等待电脑」超时后也走这里兜底。 */
+    private fun matchAutoLocal(track: Track) {
+        val ctx = appContext ?: return
         lastMatchAt = SystemClock.elapsedRealtime()
         pendingTrack = track
         matchedKey = track.key
@@ -211,6 +271,19 @@ object LyricRepo {
         doc = null
         revision++
         notifyListeners()
+        /*
+         * 看门狗：某个源一直不返回（或 AI 请求没完）时，状态会永远停在「匹配中」。
+         * 20 秒还没结果就改成「未找到歌词」，用户能看见、也能点重试，不再假装还在转。
+         */
+        val watchdogKey = track.key
+        mainHandler.postDelayed({
+            if (matching && doc == null && matchedKey == watchdogKey) {
+                matching = false
+                status = "未找到歌词，点重试或手动匹配"
+                revision++
+                notifyListeners()
+            }
+        }, SEARCH_WATCHDOG_MS)
         pool.execute {
             // 1. 本地缓存：逐字的直接用；逐行的先留着，继续找有没有逐字的在线歌词。
             // AI 平台不能在这里直接“匹配成功”，否则会先闪成功再等 AI。
@@ -221,8 +294,8 @@ object LyricRepo {
                 return@execute
             }
             // 3. 在线平台：用时长的先试；先拿到的逐字歌词直接胜出，逐行的留作兜底。
-            val query = "${track.title} ${track.artist}".trim()
-            val results = ArrayList(searchAll(query, track.durationMs))
+            val query = buildLyricSearchQuery(track.title, track.artist, track.album)
+            val results = ArrayList(searchAll(track, query))
 
             // AI 歌词匹配：只对用户勾选的视频/媒体平台生效，先让 AI 清洗标题再让 AI 从候选里挑。
             if (aiEligible) {
@@ -235,9 +308,9 @@ object LyricRepo {
                     return@execute
                 }
                 val searchTrack = cleaned.track ?: track
-                val aiQuery = "${searchTrack.title} ${searchTrack.artist}".trim()
+                val aiQuery = buildLyricSearchQuery(searchTrack.title, searchTrack.artist, searchTrack.album)
                 if (aiQuery.isNotBlank() && aiQuery != query) {
-                    results.addAll(searchAll(aiQuery, track.durationMs))
+                    results.addAll(searchAll(searchTrack, aiQuery))
                 }
                 val aiCandidate = aiChooseCandidate(searchTrack, results)
                 if (aiCandidate != null) {
@@ -264,28 +337,27 @@ object LyricRepo {
                 notifyListeners()
                 return@execute
             }
-            // 每个来源各取最像的两首：先按可信度（matchScore）排，逐字只在同分时优先。
-            // 以前逐字排在最前面，75 分的逐字会盖过 100 分的精确匹配，背景里就会出现错歌词。
+            /*
+             * 与上游 autoMatchBestLyric 一致：每个来源先按分数取最高的一首（上游 selectBestCandidate），
+             * 不可信（标题没对上、或歌手/专辑都没对上）或者低于 75 分，这个来源整个跳过；
+             * 然后所有来源的候选按分数排，同分时逐字优先。
+             */
             val sourceOrder = listOf("网易云音乐", "QQ 音乐", "酷狗音乐", "汽水音乐", "LRCLIB")
             val grouped = results.filter { it.title.isNotBlank() }.groupBy { it.source }
             val orderedSources = sourceOrder.filter { grouped.containsKey(it) } +
                 grouped.keys.filter { it !in sourceOrder }
-            val scored = orderedSources.flatMap { source ->
-                (grouped[source] ?: emptyList())
+            val scored = orderedSources.mapNotNull { source ->
+                val best = (grouped[source] ?: emptyList())
                     .map { it to matchScore(it, track) }
-                    .filter { it.second.reliable }
-                    .sortedWith(
-                        compareByDescending<Pair<LyricCandidate, MatchScore>> { it.second.score }
-                            .thenByDescending { it.first.wordLevel },
-                    )
-                    .take(2)
+                    .sortedByDescending { it.second.score }
+                    .firstOrNull()
+                    ?: return@mapNotNull null
+                if (best.second.reliable && best.second.score >= AUTO_MATCH_MIN_SCORE) best else null
             }.sortedWith(
                 compareByDescending<Pair<LyricCandidate, MatchScore>> { it.second.score }
                     .thenByDescending { it.first.wordLevel },
             )
-            // 有满分候选时只考虑满分的：只有可信度（标题/歌手/专辑/时长）全部对得上，才轮到逐字优先。
-            val perfect = scored.filter { it.second.score >= 100 }
-            val ranked = if (perfect.isNotEmpty()) perfect else scored
+            val ranked = scored
             if (ranked.isEmpty()) {
                 status = "未找到歌词"
                 matching = false
@@ -299,8 +371,8 @@ object LyricRepo {
             for ((candidate, match) in ranked) {
                 val result = fetchCandidate(ctx, candidate) ?: continue
                 if (result.lines.size < 2) continue
-                // 逐字结果只有在它属于最可信的一档时才直接采用；低分逐字先留着，继续找更高分的。
-                if (result.wordLevel && (match.score >= 100 || match.score == topScore)) {
+                // 逐字结果只有在它属于最高分那一档时才直接采用；低分逐字先留着，继续找更高分的。
+                if (result.wordLevel && match.score == topScore) {
                     setDoc(ctx, result, track.key, false)
                     return@execute
                 }
@@ -321,18 +393,58 @@ object LyricRepo {
         }
     }
 
-    private fun searchAll(query: String, durationMs: Long): List<LyricCandidate> {
-        val results = ArrayList<LyricCandidate>()
-        val tasks = listOf<OnlineLyricSource>(NeteaseSource(), QqSource(), KugouSource(), QishuiSource(), LrclibSource()).map { source ->
+    /**
+     * 搜索词构造，与上游 `utils/lyrics/searchQuery.ts` 一致：
+     * `标题 - 歌手 - 专辑`；标题里如果已经带「歌手 - 歌名」前缀，就去掉重复的歌手；
+     * 专辑太长时先摘掉目录注释（※…、「歌：」这类）再截到 48 字。
+     */
+    private fun normalizeArtistIdentity(value: String): String = normalize(value).replace(Regex("\\s+"), "")
+
+    private fun normalizeSongTitleForLyricSearch(title: String?, artist: String?): String {
+        val trimmedTitle = title?.trim().orEmpty()
+        val trimmedArtist = artist?.trim().orEmpty()
+        if (trimmedTitle.isEmpty() || trimmedArtist.isEmpty()) return trimmedTitle
+        val separator = Regex("^(.+?)\\s+-\\s+(.+)$").find(trimmedTitle) ?: return trimmedTitle
+        return if (normalizeArtistIdentity(separator.groupValues[1]) == normalizeArtistIdentity(trimmedArtist)) {
+            separator.groupValues[2].trim()
+        } else {
+            trimmedTitle
+        }
+    }
+
+    private fun normalizeAlbumForLyricSearch(album: String?): String? {
+        val trimmed = album?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        if (trimmed.length <= MAX_ALBUM_QUERY_LENGTH) return trimmed
+        val compact = trimmed
+            .replace(Regex("\\s*※.*$"), "")
+            .replace(Regex("\\s*(歌|歌唱|アーティスト|Artist)\\s*[:：]?\\s*.+$", RegexOption.IGNORE_CASE), "")
+            .trim()
+        return if (compact.length <= MAX_ALBUM_QUERY_LENGTH) compact else compact.take(MAX_ALBUM_QUERY_LENGTH).trim()
+    }
+
+    private fun buildLyricSearchQuery(title: String?, artist: String?, album: String?): String =
+        listOf(normalizeSongTitleForLyricSearch(title, artist), artist?.trim(), normalizeAlbumForLyricSearch(album))
+            .filter { !it.isNullOrBlank() }
+            .joinToString(" - ")
+
+    private fun searchAll(track: Track, query: String): List<LyricCandidate> {
+        val sources = listOf<OnlineLyricSource>(NeteaseSource(), QqSource(), KugouSource(), QishuiSource(), LrclibSource())
+        val perSource = ConcurrentHashMap<String, List<LyricCandidate>>()
+        val tasks = sources.map { source ->
             Thread {
                 runCatching {
-                    val found = source.search(query, durationMs)
-                    synchronized(results) { results.addAll(found) }
+                    // 上游每个来源先按分数排序、只留前 10 首（AUTO_MATCH_SEARCH_LIMIT）再挑最优。
+                    perSource[source.id] = source.search(query, track.durationMs)
+                        .map { it to matchScore(it, track).score }
+                        .sortedByDescending { it.second }
+                        .take(AUTO_MATCH_SEARCH_LIMIT)
+                        .map { it.first }
                 }
             }.also { it.start() }
         }
         tasks.forEach { it.join(20000) }
-        return synchronized(results) { results.toList() }
+        return perSource.values.flatten()
     }
 
     private fun aiLyricEligible(track: Track): Boolean {
@@ -417,71 +529,79 @@ object LyricRepo {
         return candidates.firstOrNull { it.id == id }
     }
 
-    private data class MatchScore(val score: Int, val reliable: Boolean)
-
-    // 移植上游 matchScore.ts：标题/歌手/专辑/时长加权，身份字段不匹配时最高只到 74 分，
-    // 低于 75 分不自动采用。这样不会再因为只搜到同名歌就把别人的歌词写进缓存。
-    private fun matchScore(candidate: LyricCandidate, track: Track): MatchScore {
-        val isQishui = candidate.source == "汽水音乐"
-        // 汽水的标题经常是「歌名 + 一堆副标题/版本说明」，整串算相似度会被拉得很低。
-        // 只要规范化后的歌名被目标标题整段包含，就按包含处理，不再让长标题把分数压死。
-        val normalizedTrackTitle = normalize(titleForMatch(track.title))
-        val normalizedCandidateTitle = normalize(titleForMatch(candidate.title))
-        val qishuiTitleContained = isQishui && normalizedCandidateTitle.isNotBlank() &&
-            normalizedTrackTitle.contains(normalizedCandidateTitle)
-        val rawTitleSim = titleSimilarity(track.title, candidate.title)
-        val titleSim = if (qishuiTitleContained) maxOf(rawTitleSim, 0.85) else rawTitleSim
-        val artistSim = if (track.artist.isBlank()) 1.0 else artistSimilarity(track.artist, candidate.artist)
-        val hasTargetAlbum = track.album.isNotBlank()
-        val hasSearchAlbum = candidate.album.isNotBlank()
-        val albumSim = if (hasTargetAlbum && hasSearchAlbum) titleSimilarity(track.album, candidate.album) else null
-        val albumScore = when {
-            albumSim != null -> albumSim * 30.0
-            !hasTargetAlbum -> 30.0
-            else -> 0.0
-        }
-        // 汽水的标题经常带副标题，但 35% 太容易把视频标题也当成歌词。
-        // 70% 只在歌名主体基本一致时才通过，减少看视频时误显示歌词。
-        val titleMatched = titleSim >= (if (isQishui) 0.70 else 0.65)
-        val artistMatched = track.artist.isBlank() || artistSim >= 0.5
-        val albumMatched = if (!hasTargetAlbum) null else if (!hasSearchAlbum) null else (albumSim ?: 0.0) >= 0.65
-        val identityReliable = artistMatched || albumMatched == true
-        var identity = titleSim * 45.0 + artistSim * 25.0 + albumScore
-        // 汽水的改版经常没有同一张专辑信息；标题和歌手都对上时别让专辑分把它压死。
-        if (isQishui && titleMatched && artistMatched) {
-            identity = maxOf(identity, 95.0)
-        }
-        if (!titleMatched || !identityReliable) identity = minOf(identity, 74.0)
-        val score = (identity * durationMultiplierFor(candidate, track.durationMs))
-            .roundToInt().coerceIn(0, 100)
-        // 汽水单独放宽：长标题里包含歌名、或标题/歌手至少一边对得上，就允许低于 75 分进候选。
-        // 只放宽汽水，其它源仍按原来的 75 分门槛，避免把翻唱/同名歌的歌词写进来。
-        val qishuiRelaxed = isQishui && candidate.title.isNotBlank() &&
-            track.artist.isNotBlank() && titleMatched && artistMatched && score >= 70
-        return MatchScore(score, (titleMatched && identityReliable && score >= 75) || qishuiRelaxed)
+    private data class MatchScore(
+        val score: Int,
+        val titleMatched: Boolean,
+        val artistMatched: Boolean,
+        val albumMatched: Boolean?,
+    ) {
+        /** 上游 isReliableCandidate：标题匹配，且歌手或专辑至少一个匹配。注意不含分数。 */
+        val reliable: Boolean get() = titleMatched && (artistMatched || albumMatched == true)
     }
 
-    private fun durationMultiplier(targetMs: Long, searchMs: Long): Double {
-        if (targetMs <= 0 || searchMs <= 0) return 0.9
-        return when (val diff = abs(targetMs - searchMs)) {
-            in 0..1000 -> 1.0
-            in 1001..3000 -> 0.95
-            in 3001..5000 -> 0.75
-            in 5001..10000 -> 0.35
-            else -> 0.1
+    /*
+     * 下面这一段是上游 src/utils/lyrics/matchScore.ts 的逐行移植（权重、阈值、相似度、
+     * 归一化都对齐），改之前先看上游那份，不要只改一边：
+     *   · 归一化：片假名→平假名→罗马字、繁体→简体、小写、去掉标点符号、空白压成一个空格；
+     *   · 相似度：相等 1；包含关系按长度比；否则字符集合的 Jaccard；
+     *   · 权重：标题 45 / 歌手 25 / 专辑 30，身份字段不匹配时总分封顶 74，再乘时长系数；
+     *   · 采用条件：reliable 且分数 ≥ 75（上游 AUTO_MATCH_MIN_SCORE）。
+     */
+    private val transliteratorLock = Any()
+    private val katakanaToHiragana = runCatching { Transliterator.getInstance("Katakana-Hiragana") }.getOrNull()
+    private val hiraganaToLatin = runCatching { Transliterator.getInstance("Hiragana-Latin") }.getOrNull()
+    private val traditionalToSimplified = runCatching { Transliterator.getInstance("Traditional-Simplified") }.getOrNull()
+
+    /** `normalizeLyricMatchText`：与上游同一套归一化。 */
+    private fun normalize(value: String): String {
+        var text = value
+        val hiragana = katakanaToHiragana
+        val latin = hiraganaToLatin
+        if (hiragana != null && latin != null) {
+            text = synchronized(transliteratorLock) {
+                runCatching { latin.transliterate(hiragana.transliterate(text)) }.getOrDefault(text)
+            }
         }
+        val simplified = traditionalToSimplified
+        if (simplified != null) {
+            text = synchronized(transliteratorLock) {
+                runCatching { simplified.transliterate(text) }.getOrDefault(text)
+            }
+        }
+        return text.lowercase()
+            .replace(Regex("[\\p{P}\\p{S}]"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
     }
 
-    /** 汽水的翻版/改版时长和原曲可以差出一分钟，时长惩罚只压到 0.85，别把唯一能对上的源筛掉。 */
-    private fun durationMultiplierFor(candidate: LyricCandidate, targetMs: Long): Double {
-        val normal = durationMultiplier(targetMs, candidate.durationMs)
-        return if (candidate.source == "汽水音乐") maxOf(0.85, normal) else normal
+    private val versionMarker = Regex(
+        "(instrumental|inst|off\\s*vocal|karaoke|remix|mix|version|ver\\.?|cover|live|edit|arrange|伴奏|カラオケ|インスト|リミックス|remaster|remastered)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** `normalizeTitleForMatch`：先摘掉 feat/版本说明，再走归一化。 */
+    private fun normalizeTitle(value: String): String {
+        val stripped = value
+            .replace(
+                Regex("[（(\\[【]\\s*(feat|featuring|ft)\\.?\\s+[^）)\\]】]+[）)\\]】]", RegexOption.IGNORE_CASE),
+                "",
+            )
+            .replace(Regex("\\b(feat|featuring|ft)\\.?\\s+.+$", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("[（(\\[【]([^）)\\]】]+)[）)\\]】]")) { match ->
+                if (versionMarker.containsMatchIn(match.groupValues[1])) match.value else ""
+            }
+        return normalize(stripped)
     }
 
-    private fun titleSimilarity(a: String, b: String): Double {
-        val n1 = normalize(titleForMatch(a))
-        val n2 = normalize(titleForMatch(b))
-        if (n1.isBlank() || n2.isBlank()) return 0.0
+    /** 上游 stringSimilarity：相等、包含、否则字符集合 Jaccard。 */
+    private fun similarity(
+        a: String,
+        b: String,
+        normalizer: (String) -> String = ::normalize,
+    ): Double {
+        val n1 = normalizer(a)
+        val n2 = normalizer(b)
+        if (n1.isEmpty() || n2.isEmpty()) return 0.0
         if (n1 == n2) return 1.0
         if (n1.contains(n2) || n2.contains(n1)) {
             return minOf(n1.length, n2.length).toDouble() / maxOf(n1.length, n2.length)
@@ -492,14 +612,15 @@ object LyricRepo {
         return if (union == 0) 0.0 else set1.intersect(set2).size.toDouble() / union
     }
 
+    /** 上游 calculateArtistSimilarity：按分隔符拆开逐个比，主歌手对上给 0.7 保底。 */
     private fun artistSimilarity(target: String, search: String): Double {
         fun artists(value: String): List<String> = value
-            .split(Regex("[,&、/]|feat\\.?|ft\\.?|featuring|和"))
+            .split(Regex("[,&、/]|feat\\.?|ft\\.?|featuring|与", RegexOption.IGNORE_CASE))
             .map(::normalize)
-            .filter { it.isNotBlank() }
+            .filter { it.isNotEmpty() }
         val targetArtists = artists(target)
         val searchArtists = artists(search)
-        if (targetArtists.isEmpty() || searchArtists.isEmpty()) return titleSimilarity(target, search)
+        if (targetArtists.isEmpty() || searchArtists.isEmpty()) return similarity(target, search)
         var matchCount = 0
         for (a1 in targetArtists) {
             if (searchArtists.any { a2 ->
@@ -516,23 +637,56 @@ object LyricRepo {
             }
         }
         val mainBonus = if (mainMatched) maxOf(tokenSim, 0.7) else tokenSim
-        return maxOf(mainBonus, titleSimilarity(target, search))
+        return maxOf(mainBonus, similarity(target, search))
     }
 
-    private val versionMarker = Regex(
-        "(instrumental|inst|off\\s*vocal|karaoke|remix|mix|version|ver\\.?|cover|live|edit|arrange|伴奏|カラオケ|インスト|リミックス|remaster)",
-        RegexOption.IGNORE_CASE,
-    )
+    /** 上游 normalizeLyricMatchDurationMs：把误写成毫秒×1000 的值掰回来。 */
+    private fun normalizeDuration(value: Long): Long {
+        if (value <= 0) return 0
+        return if (value > 12L * 60 * 60 * 1000) value / 1000 else value
+    }
 
-    private fun titleForMatch(value: String): String = value
-        .replace(Regex("[（(\\[【]\\s*(feat|featuring|ft)\\.?\\s+[^）)\\]】]+[）)\\]】]", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("\\b(feat|featuring|ft)\\.?\\s+.+$", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("[（(\\[【]([^）)\\]】]+)[）)\\]】]")) { match ->
-            if (versionMarker.containsMatchIn(match.groupValues[1])) match.value else ""
+    /** 上游 calculateDurationScore：1 / 0.95 / 0.75 / 0.35 / 0.1。 */
+    private fun durationMultiplier(targetMs: Long, searchMs: Long): Double {
+        if (targetMs <= 0 || searchMs <= 0) return 0.9
+        return when (val diff = abs(targetMs - searchMs)) {
+            in 0..1000 -> 1.0
+            in 1001..3000 -> 0.95
+            in 3001..5000 -> 0.75
+            in 5001..10000 -> 0.35
+            else -> 0.1
         }
+    }
 
-    private fun normalize(value: String) = value.lowercase()
-        .replace(Regex("[\\p{P}\\p{S}\\s]+"), "")
+    private fun matchScore(candidate: LyricCandidate, track: Track): MatchScore {
+        val targetDuration = normalizeDuration(track.durationMs)
+        val searchDuration = normalizeDuration(candidate.durationMs)
+        val titleSim = similarity(track.title, candidate.title, ::normalizeTitle)
+        val titleScore = titleSim * 45.0
+        val artistSim = if (track.artist.isBlank()) 1.0 else artistSimilarity(track.artist, candidate.artist)
+        val artistScore = artistSim * 25.0
+        val hasTargetAlbum = track.album.isNotBlank()
+        val hasSearchAlbum = candidate.album.isNotBlank()
+        val albumSim = if (hasTargetAlbum && hasSearchAlbum) {
+            similarity(track.album, candidate.album, ::normalizeTitle)
+        } else {
+            null
+        }
+        val albumScore = when {
+            albumSim != null -> albumSim * 30.0
+            !hasTargetAlbum -> 30.0
+            else -> 0.0
+        }
+        val titleMatched = titleSim >= 0.65
+        val artistMatched = track.artist.isBlank() || artistSim >= 0.5
+        val albumMatched = if (!hasTargetAlbum) null else if (!hasSearchAlbum) null else (albumSim ?: 0.0) >= 0.65
+        val identity = titleScore + artistScore + albumScore
+        val reliableIdentity = artistMatched || albumMatched == true
+        val capped = if (!titleMatched || !reliableIdentity) minOf(identity, 74.0) else identity
+        val score = (capped * durationMultiplier(targetDuration, searchDuration))
+            .roundToInt().coerceIn(0, 100)
+        return MatchScore(score, titleMatched, artistMatched, albumMatched)
+    }
 
     private fun fetchCandidate(ctx: Context, candidate: LyricCandidate): LyricDoc? {
         val primary = runCatching {
@@ -552,16 +706,17 @@ object LyricRepo {
         return primary ?: amll
     }
 
+    /** 返回是否真的把这份文档装上了（空歌词、被手动/远端锁挡掉都算没装上）。 */
     private fun setDoc(
         ctx: Context,
         result: LyricDoc,
         trackKey: String,
         manualMatch: Boolean,
-    ) {
-        // 手动匹配是用户明确选的，不让自动结果覆盖。
-        if (!manualMatch && manual) return
+    ): Boolean {
+        // 手动匹配是用户明确选的，不让自动结果覆盖；电脑屏幕上那份除外（联动时以电脑为准）。
+        if (!manualMatch && manual && result.source != REMOTE_SOURCE) return false
         // 电脑发来的那份更准：本地在线匹配的迟到结果不许盖掉它。
-        if (!manualMatch && remoteKey == trackKey && result.source != REMOTE_SOURCE) return
+        if (!manualMatch && remoteKey == trackKey && result.source != REMOTE_SOURCE) return false
         val clean = decodeDoc(result)
         // 空歌词/只有一行不能覆盖当前歌词，否则手动选择会把屏幕清空。
         if (clean.lines.size < 2) {
@@ -569,7 +724,7 @@ object LyricRepo {
             matching = false
             revision++
             notifyListeners()
-            return
+            return false
         }
         doc = clean
         manual = manualMatch
@@ -591,6 +746,7 @@ object LyricRepo {
             }.start()
         }
         notifyListeners()
+        return true
     }
 
     /** 统一还原 XML/HTML 实体，避免 &apos; 之类原样进入歌词。 */
@@ -614,14 +770,16 @@ object LyricRepo {
     fun search(context: Context, query: String): List<LyricCandidate> {
         val ctx = context.applicationContext
         val results = ArrayList<LyricCandidate>()
-        val duration = MediaRepo.current?.durationMs ?: 0
+        val track = MediaRepo.current
+        val duration = track?.durationMs ?: 0
+        // 与自动匹配同一套搜索词：标题 - 歌手 - 专辑（上游 searchQuery.ts）。
+        val effectiveQuery = query.ifBlank {
+            if (track == null) "" else buildLyricSearchQuery(track.title, track.artist, track.album)
+        }
         val tasks = listOf<OnlineLyricSource>(NeteaseSource(), QqSource(), KugouSource(), QishuiSource(), LrclibSource()).map { source ->
             Thread {
                 runCatching {
-                    val found = source.search(query.ifBlank {
-                        val track = MediaRepo.current
-                        if (track == null) "" else "${track.title} ${track.artist}"
-                    }, duration)
+                    val found = source.search(effectiveQuery, duration)
                     synchronized(results) { results.addAll(found) }
                 }
             }.also { it.start() }
@@ -630,7 +788,18 @@ object LyricRepo {
         synchronized(candidateCache) {
             results.forEach { candidateCache[it.id] = it }
         }
-        return results
+        // 匹配窗口按分数从高到低排：以前按各来源自己的粗糙排序拼在一起，
+        // 打开窗口第一屏常常是一首匹配率很低的版本。
+        // 匹配窗口要给每行显示封面：先按分数排，再后台把前 20 首的真封面查出来
+        // （不阻塞本次返回，下次打开窗口就是真图）。
+        if (track == null) return results
+        val sorted = results.sortedByDescending { matchScore(it, track).score }
+        Thread {
+            sorted.take(20).forEach { candidate ->
+                runCatching { com.folialite.lan.CoverRepo.lookup(candidate.title, candidate.artist) }
+            }
+        }.apply { isDaemon = true }.start()
+        return sorted
     }
 
     /**
@@ -790,7 +959,7 @@ object LyricRepo {
     private fun writeCache(ctx: Context, track: Track, result: LyricDoc) {
         runCatching {
             val json = JSONObject().apply {
-                put("version", 4)
+                put("version", 5)
                 put("trackTitle", track.title)
                 put("trackArtist", track.artist)
                 put("trackAlbum", track.album)
@@ -811,7 +980,7 @@ object LyricRepo {
         if (!file.exists()) return null
         val json = JSONObject(file.readText())
         // 旧版缓存没有歌曲身份；宁可删掉重拉，也不能把上一首/错匹配的歌词再放出来。
-        if (json.optInt("version") != 4 || !cacheMatchesTrack(json, track)) {
+        if (json.optInt("version") != 5 || !cacheMatchesTrack(json, track)) {
             file.delete()
             return null
         }

@@ -17,7 +17,10 @@ const STYLES: { value: Theme['fontStyle']; label: string }[] = [
     { value: 'mono', label: '等宽' },
 ];
 
-// 原版歌词字体的精简入口：内置字体样式 + 上传自定义字体文件。
+/** 「跟随系统」用 CSS 的 system-ui：WebView 会落到手机上真正的默认字体（MIUI/HyperOS 是系统字体）。 */
+const SYSTEM_FONT_FAMILY = 'system-ui';
+
+// 原版歌词字体的精简入口：内置字体样式 + 跟随系统 + 上传自定义字体文件。
 export default function LiteFontSettings({ onClose }: Props) {
     useAndroidBack(true, onClose);
     const fontStyle = useTypographySettingsStore(state => state.lyricsFontStyle);
@@ -27,10 +30,24 @@ export default function LiteFontSettings({ onClose }: Props) {
     const [error, setError] = useState('');
     const [uploading, setUploading] = useState(false);
 
-    const chooseStyle = (style: Theme['fontStyle']) => {
+    const followSystem = customFont?.source === 'system' && customFont.family === SYSTEM_FONT_FAMILY;
+
+    /** 切回内置样式/跟随系统：先把上传字体的激活标记和 @font-face 撤掉。 */
+    const clearActiveFont = () => {
         localStorage.removeItem('lite_native_font_active');
         removeNativeFont();
+    };
+
+    const chooseStyle = (style: Theme['fontStyle']) => {
+        clearActiveFont();
         setFontStyle(style);
+        onClose();
+    };
+
+    /** 跟随系统：主题里放 system-ui，歌词和字幕都按系统默认字体渲染。 */
+    const chooseSystem = () => {
+        clearActiveFont();
+        setCustomFont({ source: 'system', family: SYSTEM_FONT_FAMILY, label: '跟随系统' });
         onClose();
     };
 
@@ -49,7 +66,8 @@ export default function LiteFontSettings({ onClose }: Props) {
     };
 
     const clear = () => {
-        clearNativeFont();
+        // 只有当前真的是上传字体时才删原生字体文件；选中「跟随系统」时别把之前上传的那份删掉。
+        if (customFont?.family === 'FoliaLiteNativeFont') clearNativeFont();
         removeNativeFont();
         setCustomFont(null);
         onClose();
@@ -68,7 +86,20 @@ export default function LiteFontSettings({ onClose }: Props) {
                     </button>
                 </div>
 
-                <div className="mt-4 grid grid-cols-3 gap-2">
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                    <button
+                        type="button"
+                        onClick={chooseSystem}
+                        className={`h-16 rounded-xl border text-[12px] ${
+                            followSystem
+                                ? 'border-white/40 bg-white/15'
+                                : 'border-white/10 bg-white/5'
+                        }`}
+                        style={{ fontFamily: SYSTEM_FONT_FAMILY }}
+                    >
+                        Aa 字体
+                        <span className="mt-1 block text-[10px] text-white/45">跟随系统</span>
+                    </button>
                     {STYLES.map(style => (
                         <button
                             key={style.value}

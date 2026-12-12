@@ -5,6 +5,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 
+/** QQ 专辑图模板：`album.mid` 填进去就是 300×300（详情页会换更大的尺寸）。 */
+private const val QQ_COVER = "https://y.gtimg.cn/music/photo_new/T002R300x300M000%s.jpg"
+
 /**
  * 三个音乐平台的歌词搜索与下载，全部 Kotlin 原生实现
  * （原 Folia 的 netease / qq / kugou 搜索走的是渲染进程里的 TS，这里只保留接口形状）。
@@ -32,6 +35,9 @@ class NeteaseSource : OnlineLyricSource {
             if (id <= 0) continue
             val artists = song.optJSONArray("artists")
             val artist = buildArtist(artists)
+            // 搜索响应自带专辑图：直接带进候选，匹配窗口不用再花一次网络去猜。
+            val pic = song.optJSONObject("al")?.optString("picUrl").orEmpty()
+                .ifBlank { song.optJSONObject("album")?.optString("picUrl").orEmpty() }
             out.add(
                 LyricCandidate(
                     id = "netease:$id",
@@ -41,10 +47,11 @@ class NeteaseSource : OnlineLyricSource {
                     album = song.optJSONObject("album")?.optString("name").orEmpty(),
                     durationMs = song.optLong("duration"),
                     extra = id.toString(),
+                    cover = pic.replace("http:", "https:"),
                 ),
             )
         }
-        return out.sortedBy { score(it, query, durationMs) }
+        return out
     }
 
     override fun fetch(candidate: LyricCandidate): LyricDoc? {
@@ -102,7 +109,7 @@ class QqSource : OnlineLyricSource {
         // QQ 的 web 搜索接口现在对匿名请求经常回空；smartbox 仍会给歌曲 id/mid/歌名/歌手，
         // 歌词只需 mid，先用它；拿不到再退回原来的完整搜索。
         val smart = searchSmartbox(query)
-        if (smart.isNotEmpty()) return smart.sortedBy { score(it, query, durationMs) }
+        if (smart.isNotEmpty()) return smart
         val url = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&n=15&p=1" +
             "&w=${enc(query)}&new_json=1&cr=1&catZhida=0&t=0&flag_qc=0&aggr=1&lossless=0" +
             "&inCharset=utf8&outCharset=utf-8&platform=yqq.json"
@@ -122,19 +129,23 @@ class QqSource : OnlineLyricSource {
             val artist = if (singers == null) "" else (0 until singers.length())
                 .mapNotNull { singers.optJSONObject(it)?.optString("name") }
                 .joinToString("/")
+            val albumJson = song.optJSONObject("album")
+            val albumMid = albumJson?.optString("mid").orEmpty()
             out.add(
                 LyricCandidate(
                     id = "qq:$mid",
                     source = label,
                     title = song.optString("name").ifBlank { song.optString("title") },
                     artist = artist,
-                    album = song.optJSONObject("album")?.optString("name").orEmpty(),
+                    album = albumJson?.optString("name").orEmpty(),
                     durationMs = song.optLong("interval").times(1000),
                     extra = "$mid|${song.optString("id")}",
+                    // QQ 的专辑图只要 album.mid，300×300 的地址不用再搜一次。
+                    cover = if (albumMid.isBlank()) "" else QQ_COVER.format(albumMid),
                 ),
             )
         }
-        return out.sortedBy { score(it, query, durationMs) }
+        return out
     }
 
     private fun searchSmartbox(query: String): List<LyricCandidate> {
@@ -195,7 +206,9 @@ class KugouSource : OnlineLyricSource {
     override val label = "酷狗音乐"
 
     override fun search(query: String, durationMs: Long): List<LyricCandidate> {
-        val url = "http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=${enc(query)}" +
+        // 上游 buildKugouLyricSearchQuery：酷狗只吃「标题」，把「 - 歌手 - 专辑」那段去掉。
+        val keyword = query.split(Regex("\\s+-\\s+")).firstOrNull()?.trim().orEmpty().ifBlank { query }
+        val url = "http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=${enc(keyword)}" +
             "&page=1&pagesize=15&showtype=1"
         val text = Http.get(url) ?: return emptyList()
         val json = runCatching { JSONObject(text) }.getOrNull() ?: return emptyList()
@@ -205,6 +218,9 @@ class KugouSource : OnlineLyricSource {
             val song = info.optJSONObject(index) ?: continue
             val hash = song.optString("hash")
             if (hash.isBlank()) continue
+            val cover = song.optJSONObject("trans_param")?.optString("union_cover").orEmpty()
+                .ifBlank { song.optString("album_cover") }
+                .ifBlank { song.optString("imgurl") }
             out.add(
                 LyricCandidate(
                     id = "kugou:$hash",
@@ -214,10 +230,12 @@ class KugouSource : OnlineLyricSource {
                     album = song.optString("album_name"),
                     durationMs = song.optLong("duration").times(1000),
                     extra = hash,
+                    // 酷狗搜索自带 `union_cover`（`{size}` 模板），换 240 就是匹配窗口缩略图。
+                    cover = cover.replace("{size}", "240").replace("http:", "https:"),
                 ),
             )
         }
-        return out.sortedBy { score(it, query, durationMs) }
+        return out
     }
 
     override fun fetch(candidate: LyricCandidate): LyricDoc? {
@@ -333,14 +351,3 @@ class LrclibSource : OnlineLyricSource {
 
 internal fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
 
-internal fun score(candidate: LyricCandidate, query: String, durationMs: Long): Int {
-    val needle = query.lowercase().replace(" ", "")
-    val hay = (candidate.title + candidate.artist).lowercase().replace(" ", "")
-    var score = 0
-    if (hay.contains(needle)) score -= 50
-    if (needle.contains(candidate.title.lowercase().replace(" ", ""))) score -= 30
-    if (durationMs > 0 && candidate.durationMs > 0) {
-        score += (kotlin.math.abs(durationMs - candidate.durationMs) / 1000).toInt()
-    }
-    return score
-}

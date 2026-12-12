@@ -1,6 +1,7 @@
 package com.folialite.lan
 
 import android.content.Context
+import android.os.SystemClock
 import com.folialite.Prefs
 import com.folialite.media.MediaRepo
 import com.folialite.media.Track
@@ -35,7 +36,15 @@ object LanLink {
     private const val SCAN_THREADS = 48
     /** 扫描时从 [Prefs.lanPort] 往后覆盖几个端口：模组端口被占用时会自己往后挪。 */
     private const val PORT_WINDOW = 5
+    /** 一份队列最多为多少行去搜真封面：再多也翻不到底，还会把搜索接口打到限流。 */
+    private const val MAX_COVER_LOOKUPS = 400
+    /** 连续多少帧没有曲目才认为电脑真的停了（700ms 一帧 → 约 2 秒）。 */
+    private const val NO_TRACK_FALLBACK_POLLS = 3
+    /** 电脑有歌词但手机没套上时，隔多久重拉一次。 */
+    private const val LYRICS_RETRY_MS = 5_000L
     private const val REQUEST_TIMEOUT_MS = 2_500
+    /** 整份逐字歌词可能上百 KB：给它比状态轮询更长的读超时，慢 Wi-Fi 下别一超时就当没有。 */
+    private const val LYRICS_TIMEOUT_MS = 6_000
 
     data class Peer(val host: String, val port: Int, val name: String)
 
@@ -72,6 +81,39 @@ object LanLink {
     @Volatile private var queueRev = 0
     @Volatile private var queueJson: JSONObject? = null
 
+    /** 电脑正在用的主题（强调色 + 关键词高亮色）；手机在电脑版下直接套用。 */
+    @Volatile private var lanTheme: JSONObject? = null
+
+    /** 电脑那边到底有没有歌词（状态里只带行数和这份歌词属于哪首）。 */
+    @Volatile private var remoteLyricsLines = 0
+    /** 状态里那份歌词的曲目 key；老模组不写这个字段时留空，按「有歌词就算」。 */
+    @Volatile private var remoteLyricsKey = ""
+
+    /**
+     * 电脑那边有没有**当前这首**的歌词。
+     *
+     * 只看行数不行：切歌瞬间状态里还是上一首的歌词（行数 > 1），手机就会一直等一份永远不来的
+     * 文档；带上 key 才能分清「电脑有这首的歌词」和「电脑还停在上一首」。
+     */
+    fun hasRemoteLyricsFor(trackKey: String): Boolean {
+        if (remoteLyricsLines <= 1) return false
+        val lyricsKey = remoteLyricsKey.trim()
+        if (lyricsKey.isEmpty()) return true
+        return trackKey == "lan:$lyricsKey"
+    }
+
+    /**
+     * 「现在就重拉一次歌词」：轮询线程在 700ms 内会看到版本号被清掉，立刻去取。
+     * 歌词被清空/本地匹配抢跑时，不用干等 5 秒的自愈间隔。
+     */
+    fun requestLyricsNow() {
+        lastLyricsRev = -1
+        lastLyricsFetchAt = 0L
+        lastLyricsAttemptTrack = ""
+    }
+
+    fun themeJson(): JSONObject? = lanTheme
+
     fun revision(): Int = queueRev
 
     fun queueSnapshot(): JSONObject? = queueJson
@@ -79,12 +121,21 @@ object LanLink {
     /* ------------------------------------------------------------ 开关 */
 
     fun startIfEnabled() {
-        if (Prefs.lanTarget == "lan") start()
+        if (Prefs.foliaLinkEnabled && Prefs.lanTarget == "lan") start()
     }
 
     fun start() {
+        // 总开关关着就什么都不做（设置里关掉后连重启都不用，下一次 start 自己就不起）。
+        if (!Prefs.foliaLinkEnabled) {
+            stop()
+            return
+        }
         if (running.getAndSet(true)) return
-        MediaRepo.setExternalActive(true)
+        /*
+         * 不要一开就抢占 MediaRepo：电脑没在放（或者还没连上）的时候，手机自己的播放器
+         * （网易云、QQ 音乐…）还得能读。接管是 applyState 里「电脑真有歌」时才发生的，
+         * 电脑没歌就回退系统媒体，两边都能用。
+         */
         val token = generation.incrementAndGet()
         pollExecutor.execute { pollLoop(token) }
     }
@@ -94,9 +145,14 @@ object LanLink {
         generation.incrementAndGet()
         connected = false
         queueJson = null
+        queueRows = emptyList()
+        queueCoverGeneration += 1
         lastLyricsRev = -1
         lastQueueRev = -1
         appliedLyricsTrack = ""
+        lastLyricsAttemptTrack = ""
+        remoteLyricsLines = 0
+        remoteLyricsKey = ""
         MediaRepo.setExternalActive(false)
         // 歌词解除远端锁定，回到本机匹配（否则断开后一直停在「等待电脑发送歌词」）。
         runCatching { com.folialite.lyrics.LyricRepo.onLanDisconnected() }
@@ -105,7 +161,7 @@ object LanLink {
     /** 换目标/换连接时用：先停再起，旧线程靠 generation 自己退出。 */
     fun restart() {
         stop()
-        if (Prefs.lanTarget == "lan") start()
+        if (Prefs.foliaLinkEnabled && Prefs.lanTarget == "lan") start()
     }
 
     /* ------------------------------------------------------------ 扫描 */
@@ -342,6 +398,7 @@ object LanLink {
             lastQueueRev = -1
             lastLyricsRev = -1
             appliedLyricsTrack = ""
+            lastLyricsAttemptTrack = ""
         }
         connected = true
         applyState(json)
@@ -372,6 +429,29 @@ object LanLink {
         }
         val playing = json.optBoolean("playing", false)
         val positionMs = (json.optDouble("position", 0.0) * 1000).toLong()
+        // 电脑的主题：手机在电脑版下直接套用（强调色、关键词高亮），不再自己生成。
+        lanTheme = json.optJSONObject("theme")?.takeIf { it.length() > 0 }
+        /*
+         * 谁在放谁说了算：
+         *   · 电脑真有歌 → 接管 MediaRepo（手机显示电脑的内容，系统会话暂停轮询）；
+         *   · 电脑没歌 / 还没连上 → 交回系统媒体，手机自己的播放器（网易云、QQ 音乐…）照样能读。
+         * 以前是一开电脑版就永久接管，结果电脑没在放时手机上放网易云也读不出来。
+         */
+        val hasTrack = track != null && track.title.isNotBlank()
+        /*
+         * 切歌瞬间电脑可能有一两帧没带曲目：别立刻交回系统媒体，否则 current 被清空、
+         * 歌词反复重置成「匹配中」。连续几帧都没有曲目才算电脑真的停了。
+         */
+        if (hasTrack) {
+            noTrackPolls = 0
+            if (!MediaRepo.isExternal()) MediaRepo.setExternalActive(true)
+        } else if (MediaRepo.isExternal()) {
+            noTrackPolls += 1
+            if (noTrackPolls >= NO_TRACK_FALLBACK_POLLS) {
+                MediaRepo.setExternalActive(false)
+                return
+            }
+        }
         MediaRepo.applyExternal(
             track.takeIf { it != null && it.title.isNotBlank() },
             playing,
@@ -393,18 +473,39 @@ object LanLink {
         val lyrics = json.optJSONObject("lyrics")
         val lyricsVersion = lyrics?.optInt("rev", -1) ?: -1
         val lyricsLines = lyrics?.optInt("lines", 0) ?: 0
+        remoteLyricsLines = lyricsLines
+        remoteLyricsKey = lyrics?.optString("key").orEmpty()
         val currentKey = track?.key.orEmpty()
-        // 换歌（哪怕版本号没变）也要重新取一次歌词；失败就把版本号清掉，下一次轮询重试。
-        val lyricStale = lyricsLines > 1 && (lyricsVersion != lastLyricsRev || appliedLyricsTrack != currentKey)
-        if (lyricStale) {
+        // 电脑那边这份歌词是不是当前这首的：不是就别拿它当「有歌词」，也别为它反复拉。
+        val remoteHasCurrent = hasRemoteLyricsFor(currentKey)
+        // 换歌（哪怕版本号没变）也要重新取一次歌词；同一首没套上时靠下面的 5 秒自愈，不每帧重拉。
+        val lyricStale = remoteHasCurrent &&
+            (lyricsVersion != lastLyricsRev ||
+                (appliedLyricsTrack != currentKey && lastLyricsAttemptTrack != currentKey))
+        /*
+         * 自愈：电脑明明有这首的歌词，手机却没在用（本地匹配抢跑、歌词被清空后没重拉、
+         * 或某次拉取失败之后再没重试），表现就是「一直匹配中 / 只剩音符，重启 App 才有」。
+         * 只要发现没套上，就每 5 秒重拉一次。
+         */
+        val nowMs = SystemClock.elapsedRealtime()
+        val notApplied = currentKey.isNotBlank() && remoteHasCurrent &&
+            !com.folialite.lyrics.LyricRepo.remoteApplied(currentKey) &&
+            nowMs - lastLyricsFetchAt > LYRICS_RETRY_MS
+        if (lyricStale || notApplied) {
             lastLyricsRev = lyricsVersion
+            lastLyricsFetchAt = nowMs
+            lastLyricsAttemptTrack = currentKey
             if (!fetchLyrics()) lastLyricsRev = -1
         }
     }
 
     @Volatile private var lastLyricsRev = -1
+    /** 上次尝试拉歌词的时间；见自愈重试。 */
+    @Volatile private var lastLyricsFetchAt = 0L
     /** 已经成功套用过电脑歌词的曲目 key：换歌后必须重新取，不能只看版本号。 */
     @Volatile private var appliedLyricsTrack = ""
+    /** 这一首已经为它尝试过一次拉取：失败后交给 5 秒自愈，别每 700ms 重拉一整份歌词。 */
+    @Volatile private var lastLyricsAttemptTrack = ""
 
     /**
      * 取电脑上正在显示的歌词，交给 [com.folialite.lyrics.LyricRepo]。
@@ -416,9 +517,12 @@ object LanLink {
         val host = Prefs.lanHost ?: return false
         val token = Prefs.lanToken ?: return false
         val context = appContext ?: return false
-        val answer = request("http://$host:${Prefs.lanPort}/api/lyrics", "GET", null, token, REQUEST_TIMEOUT_MS)
+        val answer = request("http://$host:${Prefs.lanPort}/api/lyrics", "GET", null, token, LYRICS_TIMEOUT_MS)
         val json = answer.second?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return false
-        val trackKey = "lan:" + json.optString("key")
+        // 老模组可能不写 key：退回「标题|歌手」，和状态里的兜底 key 保持同一种形状。
+        val rawKey = json.optString("key").trim()
+            .ifBlank { "${json.optString("title")}|${json.optString("artist")}" }
+        val trackKey = "lan:$rawKey"
         val items = json.optJSONArray("lines") ?: return false
         if (items.length() < 2) return false
         val lines = ArrayList<com.folialite.lyrics.LyricLine>(items.length())
@@ -456,17 +560,54 @@ object LanLink {
             lines = lines,
         )
         com.folialite.lyrics.LyricRepo.applyRemote(context, trackKey, doc)
-        appliedLyricsTrack = trackKey
+        // 只有真的套上了才记「这首已经用远端歌词」：否则自愈重试会误以为成功，
+        // 界面就一直停在空歌词上。
+        if (com.folialite.lyrics.LyricRepo.remoteApplied(MediaRepo.current?.key ?: trackKey)) {
+            appliedLyricsTrack = MediaRepo.current?.key ?: trackKey
+        }
+        // 回执：电脑等这个握手，没收到会重推（切歌太快时丢的那份靠它补）。
+        ack("lyrics", json.optInt("rev", 0))
         return true
     }
 
+    /** 告诉电脑「这份我收到了」。失败无所谓，电脑超时会自己重推。 */
+    private fun ack(kind: String, rev: Int) {
+        if (rev <= 0) return
+        val host = Prefs.lanHost ?: return
+        val token = Prefs.lanToken ?: return
+        val body = JSONObject().put("kind", kind).put("rev", rev).toString()
+        commandExecutor.execute {
+            runCatching {
+                request("http://$host:${Prefs.lanPort}/api/ack", "POST", body, token, REQUEST_TIMEOUT_MS)
+            }
+        }
+    }
+
     @Volatile private var lastQueueRev = -1
+    /** 连续多少帧电脑没给曲目；见 applyState 里的防抖。 */
+    @Volatile private var noTrackPolls = 0
+
+    /** 队列里一行：绝对位置 + 歌名/歌手 + 当前封面（占位或真图）。 */
+    private class QueueRow(val absolute: Int, val title: String, val artist: String) {
+        @Volatile var cover: String = ""
+        /** 已经拿到真封面（不是占位图）。 */
+        @Volatile var resolved: Boolean = false
+    }
+
+    @Volatile private var queueRows: List<QueueRow> = emptyList()
+    @Volatile private var queueCursor = 0
+    private val queueLock = Any()
+    /** 换一次队列就 +1，老的补封面线程看到代次变了就自己退出。 */
+    @Volatile private var queueCoverGeneration = 0
 
     /**
      * 取完整队列。
      *
      * 跑在轮询线程上，一次几百条、几十 KB；只在版本号变化时发生，所以切歌/改队列才有这一下。
      * 大列表直接放在状态里的话，700ms 一次轮询要反复搬运，手机就烫了。
+     *
+     * 封面：先全部给本地占位图（列表不留灰块），再开一条低优先级线程按 4 首/秒 逐行补真图，
+     * 每拿到 6 张重建一次队列 JSON——手机上看到的就是「先有图、慢慢变真」。
      */
     private fun fetchQueue(): Boolean {
         val host = Prefs.lanHost ?: return false
@@ -476,32 +617,91 @@ object LanLink {
         val items = json.optJSONArray("items") ?: JSONArray()
         if (items.length() == 0) return false
         val current = json.optInt("index", -1)
-        val entries = JSONArray()
+        val rows = ArrayList<QueueRow>(items.length())
         var cursor = 0
         for (position in 0 until items.length()) {
             val item = items.optJSONObject(position) ?: continue
             val absolute = item.optInt("index", position)
             if (absolute == current) cursor = position
             val title = item.optString("title")
+            val row = QueueRow(absolute, title, item.optString("artist"))
+            // 先塞占位图：队列立即可画，不用等联网。
+            val cached = CoverRepo.cachedCover(title, row.artist)
+            row.cover = cached ?: CoverRepo.fallbackCover(title)
+            row.resolved = cached != null
+            rows.add(row)
+        }
+        synchronized(queueLock) {
+            queueRows = rows
+            queueCursor = cursor
+            rebuildQueueJsonLocked()
+        }
+        startQueueCoverLoader(rows)
+        ack("queue", json.optInt("rev", 0))
+        return true
+    }
+
+    /** 按队列行重新拼 queueJson；调用方持 [queueLock] 或本身就是唯一写者。 */
+    private fun rebuildQueueJsonLocked() {
+        val entries = JSONArray()
+        queueRows.forEach { row ->
             entries.put(
                 JSONObject().apply {
                     // key 里带的是电脑队列里的绝对位置，点歌时原样发回去。
-                    put("key", "lan:$absolute")
-                    put("title", title)
-                    put("artist", item.optString("artist"))
+                    put("key", "lan:${row.absolute}")
+                    put("title", row.title)
+                    put("artist", row.artist)
                     put("album", "")
                     put("duration", 0L)
                     put("packageName", "lan")
-                    // 电脑不提供逐条封面，给一张本地生成的兜底图：队列里不会出现灰块。
-                    put("cover", CoverRepo.fallbackCover(title))
+                    put("cover", row.cover)
                 },
             )
         }
         queueJson = JSONObject()
             .put("entries", entries)
-            .put("cursor", cursor)
+            .put("cursor", queueCursor)
         queueRev += 1
-        return true
+    }
+
+    /**
+     * 逐行补真封面。
+     *
+     * 限速 4 首/秒、每份队列最多查 [MAX_COVER_LOOKUPS] 首：QQ 的搜索接口被短时间打几百次会限流，
+     * 而且再长的队列用户也翻不到底。换队列/断开时代次变了就停，不留下野线程。
+     */
+    private fun startQueueCoverLoader(rows: List<QueueRow>) {
+        val generation = ++queueCoverGeneration
+        Thread {
+            var resolved = 0
+            var checked = 0
+            var dirty = false
+            for (row in rows) {
+                if (generation != queueCoverGeneration || !running.get()) return@Thread
+                if (row.resolved) continue
+                if (checked >= MAX_COVER_LOOKUPS) break
+                checked += 1
+                val url = runCatching { CoverRepo.lookup(row.title, row.artist) }.getOrNull()
+                if (url != null && generation == queueCoverGeneration) {
+                    row.cover = url
+                    row.resolved = true
+                    resolved += 1
+                    dirty = true
+                }
+                // 攒几首再推一次，避免每秒几十次状态重绘。
+                if (dirty && resolved % 6 == 0) {
+                    synchronized(queueLock) { if (generation == queueCoverGeneration) rebuildQueueJsonLocked() }
+                    dirty = false
+                }
+                sleep(250L)
+            }
+            if (dirty && generation == queueCoverGeneration) {
+                synchronized(queueLock) { if (generation == queueCoverGeneration) rebuildQueueJsonLocked() }
+            }
+        }.apply {
+            name = "lan-queue-covers"
+            isDaemon = true
+        }.start()
     }
 
     /* ------------------------------------------------------------ 控制 */

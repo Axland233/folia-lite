@@ -276,6 +276,10 @@ object Prefs {
      * 联动目标：`device` 用同一台手机上的 Folia（原来的妙控窗），
      * `lan` 用同一 Wi-Fi 上的桌面版 Folia（见 lan/LanLink）。
      */
+    /** 联动总开关：关掉后完全不碰局域网（也不接管 MediaRepo），回到通用遥控器。 */
+    var lanEnabled: Boolean
+        get() = sp.getBoolean("lan_enabled", true)
+        set(value) = sp.edit().putBoolean("lan_enabled", value).apply()
     var lanTarget: String
         get() = sp.getString("lan_target", "device") ?: "device"
         set(value) = sp.edit().putString("lan_target", if (value == "lan") "lan" else "device").apply()

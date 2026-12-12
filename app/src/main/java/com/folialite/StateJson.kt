@@ -104,6 +104,8 @@ object StateJson {
             }
             put("folia", foliaJson(folia))
             put("lan", lanJson())
+            // 电脑正在用的主题：电脑版下手机直接套用，不再自己生成。
+            put("lanTheme", com.folialite.lan.LanLink.themeJson() ?: JSONObject.NULL)
             // 队列/播放态的变更序号：Provider 的 notifyChange 每次 +1，前端据此重拉队列
             // （队列本身有原生缓存，不会每次 state() 都跨进程查）。局域网联动时这个序号
             // 来自电脑那边的队列版本。
@@ -199,6 +201,7 @@ object StateJson {
      * 上的桌面版。扫描结果（`peers`）只在设置页用，条数不会多。
      */
     private fun lanJson(): JSONObject = JSONObject().apply {
+        put("enabled", Prefs.foliaLinkEnabled)
         put("target", Prefs.lanTarget)
         put("connected", com.folialite.lan.LanLink.connected)
         put("scanning", com.folialite.lan.LanLink.scanning)

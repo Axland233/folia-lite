@@ -685,7 +685,8 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; --lite-safe-top
 }
 
 
-/* 匹配窗口右栏只留歌词预览：大封面、歌名/歌手/专辑不再占地方，预览铺满整栏。 */
+/* 匹配窗口右栏：手机宽度只留歌词预览（大封面、歌名/歌手/专辑不占地方，预览铺满整栏）；
+   平板/桌面宽度空间够，把所选结果的封面和歌名也显示出来，和原版匹配窗口一致。 */
 .lite-lyric-match [data-ponder='lyric-match'] > div:nth-child(2) > div:nth-child(2) > div:first-child {
     display: none !important;
 }
@@ -693,6 +694,11 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; --lite-safe-top
     height: auto !important;
     flex: 1 1 auto !important;
     margin-top: 0 !important;
+}
+@media (min-width: 761px) {
+    .lite-lyric-match [data-ponder='lyric-match'] > div:nth-child(2) > div:nth-child(2) > div:first-child {
+        display: flex !important;
+    }
 }
 
 /* 手机宽度：原版是左右两栏（62/38），在 393 宽下右栏只有 ~130px，徽标会竖排、预览被挤没。
