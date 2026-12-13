@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignJustify, Captions, Check, Languages, Maximize2, Projector, RotateCcw, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
+import { AlignJustify, Captions, Check, ChevronRight, Languages, Maximize2, Projector, RotateCcw, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { VisualizerBackgroundMode, VisualizerMode } from '@/types';
 import { Segmented } from '@/components/modal/settings/kit';
@@ -959,14 +959,30 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 </div>
             )}
 
-                <PanelRow label={t('lite.settings.subtitles')} hint={t('lite.settings.subtitlesHint')}>
+                <PanelRow
+                    label={(
+                        <span className="inline-flex items-center gap-1.5">
+                            <Captions size={15} className="text-[color:var(--st-t2)]" />
+                            {t('lite.settings.subtitles')}
+                        </span>
+                    )}
+                    hint={t('lite.settings.subtitlesHint')}
+                >
                     <PanelIconButton label={t('lite.settings.subtitlesOpen')} onClick={onOpenSubtitleSettings}>
-                        <Captions size={15} />
+                        <ChevronRight size={15} />
                     </PanelIconButton>
                 </PanelRow>
-                <PanelRow label={t('lite.settings.hud')} hint={t('lite.settings.hudHint')}>
+                <PanelRow
+                    label={(
+                        <span className="inline-flex items-center gap-1.5">
+                            <Projector size={15} className="text-[color:var(--st-t2)]" />
+                            {t('lite.settings.hud')}
+                        </span>
+                    )}
+                    hint={t('lite.settings.hudHint')}
+                >
                     <PanelIconButton label={t('lite.settings.hudOpen')} onClick={onStartHud}>
-                        <Projector size={15} />
+                        <ChevronRight size={15} />
                     </PanelIconButton>
                 </PanelRow>
 
