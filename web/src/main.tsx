@@ -94,8 +94,11 @@ const root = createRoot(document.getElementById('root')!);
 const params = new URLSearchParams(window.location.search);
 const overlayMode = params.get('mode') === 'overlay';
 // 任何界面渲染异常都不该把整页卸成黑屏：至少留一个重新加载按钮。
+// 贴在别的 App 上的窗口（悬浮窗/妙控窗/锁屏）例外：不画错误页，只弹系统 Toast 再悄悄重载。
+const remoteMode = params.get('page') === 'remote';
+const lockMode = params.get('lock') === '1';
 root.render(
-    <LiteFatalBoundary>
+    <LiteFatalBoundary quiet={overlayMode || remoteMode || lockMode}>
         {overlayMode ? <LiteOverlayApp /> : <LiteApp />}
     </LiteFatalBoundary>,
 );

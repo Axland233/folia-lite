@@ -1,4 +1,4 @@
-package com.folialite.remote
+﻿package com.folialite.remote
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -46,7 +46,11 @@ class RemoteWindowService : Service() {
     private var webView: WebView? = null
     private var visibilityAnimator: android.animation.ValueAnimator? = null
     private val appFilterListener: () -> Unit = {
-        handler.post { updateFilterVisibility() }
+        handler.post {
+            updateFilterVisibility()
+            // 黑白名单可能刚变：合并与否也跟着重算。
+            syncOverlayMerge(this)
+        }
     }
     /** Last answer of the foreground-app filter; the tick only animates when it changes. */
     private var lastAllowed: Boolean? = null
@@ -89,7 +93,11 @@ class RemoteWindowService : Service() {
         }
     }
 
+    /** 合并进悬浮窗舞台时自己不再画：窗口直接 GONE（GONE 的窗口也不参与遮挡）。 */
+    @Volatile private var mergedIntoOverlay = false
+
     private fun animateWindowVisible(show: Boolean) {
+        if (mergedIntoOverlay && show) return
         val view = webView ?: return
         val target = if (show) 1f else 0f
         if (show) {
@@ -301,6 +309,8 @@ class RemoteWindowService : Service() {
         unlockParams = null
         clampWindow()
         updateUnlockPosition()
+        // 锁定/解锁会改变「要不要并进悬浮窗舞台」，立刻同步一次。
+        syncOverlayMerge(this)
         if (DEBUG_LOCK) {
             val text = "妙控窗锁定=${if (locked) "开" else "关"} · flags=0x${Integer.toHexString(params.flags)} " +
                 "· alpha=${String.format("%.2f", params.alpha)}" +
@@ -310,6 +320,19 @@ class RemoteWindowService : Service() {
         }
     }
 
+    /** 舞台把妙控窗画出来了就收自己的窗口（GONE 的窗口不参与遮挡），否则恢复按名单显示。 */
+    private fun applyMerged(merge: Boolean) {
+        val view = webView ?: return
+        if (mergedIntoOverlay == merge) return
+        mergedIntoOverlay = merge
+        if (merge) {
+            visibilityAnimator?.cancel()
+            view.animate().cancel()
+            view.visibility = android.view.View.GONE
+        } else {
+            updateFilterVisibility(force = true)
+        }
+    }
     private fun reattachWindow(view: WebView, params: WindowManager.LayoutParams) {
         if (!view.isAttachedToWindow) {
             runCatching { windowManager.addView(view, params) }
@@ -552,6 +575,42 @@ class RemoteWindowService : Service() {
 
         fun refreshVisibility() {
             instance?.appFilterListener?.invoke()
+        }
+
+        /*
+         * 合并渲染：悬浮窗（全屏可视化舞台）刚好在显示、且妙控窗处于锁定状态、并且按妙控窗自己的
+         * 黑白名单这一刻也该显示时，不另开小窗，而是把妙控窗画进舞台那个窗口里。
+         *
+         * 两个窗口都用 TYPE_APPLICATION_OVERLAY，Android 12 起按「同一 UID 的系统警报窗口组合
+         * 不透明度」判断是否放行穿透；两个窗口叠在一起时怎么调 alpha 都容易超上限，锁定时就永远
+         * 点不动下面的桌面。合成一个窗口只剩舞台自己的不透明度，锁定穿透就正常了。
+         * 两边的黑白名单是独立的，所以只有「两边都要显示」时才合并。
+         */
+        fun syncOverlayMerge(context: Context) {
+            val overlayVisible = com.folialite.overlay.OverlayService.isVisibleNow()
+            val remoteAllowed = !Prefs.remoteOnlyApps || com.folialite.AppVisibility.isAllowed(
+                com.folialite.AppVisibility.REMOTE,
+                com.folialite.overlay.ForegroundApps.currentPackage(context),
+            )
+            val merge = overlayVisible && Prefs.remoteWindowEnabled && Prefs.remoteWindowLocked && remoteAllowed
+            com.folialite.overlay.OverlayService.pushRemoteCard(mergePayload(context, merge))
+            instance?.handler?.post { instance?.applyMerged(merge) }
+        }
+
+        private fun mergePayload(context: Context, merge: Boolean): String {
+            val metrics = context.resources.displayMetrics
+            val density = metrics.density
+            val baseWidth = minOf(metrics.widthPixels * 0.9f, 760f * density)
+            // 锁定态的小窗宽度（和 applyLockState 里一致：0.75 倍）。
+            val widthPx = baseWidth * Prefs.remoteWindowScale * 0.75f
+            val xPx = Prefs.remoteWindowX.takeIf { it != Int.MIN_VALUE } ?: 0
+            val yPx = Prefs.remoteWindowY.takeIf { it != Int.MIN_VALUE } ?: (28 * density).toInt()
+            return org.json.JSONObject()
+                .put("visible", merge)
+                .put("width", (widthPx / density).toInt())
+                .put("x", (xPx / density).toInt())
+                .put("y", (yPx / density).toInt())
+                .toString()
         }
 
         /** 全局帧率上限变化时，把新值推给妙控窗页面。 */

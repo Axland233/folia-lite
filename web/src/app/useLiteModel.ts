@@ -344,6 +344,8 @@ export function useLiteModel(): LiteModel {
             if (!loading) {
                 const nextLoading = beginStatusLoading(
                     aiPicking ? lt('toast.aiPicking', 'AI 正在为你挑选歌词') : lt('toast.matching', '正在匹配最优歌词'),
+                    // 上游把「加载提示」改成按频道管理，第二参数必填；少传会 destructure undefined 直接崩。
+                    { channel: 'best-lyric-match' },
                 );
                 lyricLoadingRef.current = nextLoading;
                 // beginStatusLoading 有 300ms 延迟且可能被别的 toast 顶掉；AI 匹配要马上可见。

@@ -717,6 +717,15 @@ class NativeBridge(private val activity: MainActivity) {
         clipboard.setPrimaryClip(ClipData.newPlainText("Folia-Lite", text))
     }
 
+    /** 系统级 Toast：悬浮窗/妙控窗里出错时用这个提示，别在别人的 App 上画自己的错误页。 */
+    @JavascriptInterface
+    fun toast(text: String) {
+        val message = text.take(120)
+        activity.runOnUiThread {
+            android.widget.Toast.makeText(activity, message, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     /** 电台墙空卡：让系统恢复上次播放，返回是否真的找到了可恢复的会话 / 发出了播放键。 */
     @JavascriptInterface
     fun resumeSystemPlayback(): Boolean = MediaRepo.resumeSystemPlayback()

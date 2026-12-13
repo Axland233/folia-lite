@@ -513,6 +513,8 @@ class OverlayService : Service() {
         )
         if (show == visible) return
         visible = show
+        // 妙控窗锁定且两个窗口都在显示时，把妙控窗并到这个窗口里画（见 RemoteWindowService.syncOverlayMerge）。
+        com.folialite.remote.RemoteWindowService.syncOverlayMerge(this)
         animator?.cancel()
         val target = if (show) Prefs.overlayOpacity else 0f
         if (show) {
@@ -600,6 +602,14 @@ class OverlayService : Service() {
             instance?.handler?.post {
                 instance?.webView?.evaluateJavascript(script, null)
             }
+        }
+
+        /** 舞台当前是不是真的在显示（淡入淡出算一次切换，setVisible 里会同步合并状态）。 */
+        fun isVisibleNow(): Boolean = instance?.visible == true
+
+        /** 把「妙控窗要不要并到舞台上画」推给页面。 */
+        fun pushRemoteCard(payloadJson: String) {
+            evaluateJs("window.__foliaRemoteCard && window.__foliaRemoteCard($payloadJson);")
         }
 
         fun refreshOrientation(context: Context) {

@@ -29,6 +29,15 @@ class OverlayBridge(
     @JavascriptInterface
     fun lyric(): String = LyricRepo.docJson()
 
+    /** 系统级 Toast：悬浮窗/妙控窗里出错时用这个提示，别在别人的 App 上画自己的错误页。 */
+    @JavascriptInterface
+    fun toast(text: String) {
+        val message = text.take(120)
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     // ── 智能动感 / 实时频谱 ──────────────────────────────────────────────
     // 和主界面 NativeBridge 完全相同的出口；数据都在进程级单例里，桥只是转发。
 

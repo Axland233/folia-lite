@@ -283,6 +283,8 @@ type NativeBridge = {
     setOverlayOpacity?: (opacity: number) => void;
     clearLyricCache?: () => void;
     copyText?: (text: string) => void;
+    /** 系统级 Toast：贴在别的 App 上的窗口出错时用来提示，不画自己的错误页。 */
+    toast?: (text: string) => void;
     resumeSystemPlayback?: () => boolean;
     setHudMode?: (enabled: boolean) => void;
     openPermission?: (kind: string) => void;

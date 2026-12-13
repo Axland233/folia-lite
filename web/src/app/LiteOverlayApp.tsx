@@ -65,7 +65,15 @@ export default function LiteOverlayApp() {
     useLiteModRegistry(mods);
     const modVisualizer = mods.find(item => item.kind === 'visualizer' && item.mode === mode);
     const modBackground = mods.find(item => item.kind === 'background' && item.mode === background.mode);
-    const effectiveBackground = modBackground ? { ...background, mode: undefined, transparent: true } : background;
+    /*
+     * 悬浮窗是贴在其他 App 上的一层，绝对不能有自己的底色。
+     * 「调谐」这类自己画满屏背景的样式，会按 theme.backgroundColor 铺一层不透明底（它只有收到
+     * background.transparent 才肯让出来），所以这里无条件打开 transparent；模组背景本来就走
+     * 透明舞台，保持原样。锁屏页要有自己的背景，不能开。
+     */
+    const effectiveBackground = modBackground
+        ? { ...background, mode: undefined, transparent: true }
+        : LOCK_SCREEN_MODE ? background : { ...background, transparent: true };
     const typography = useTypographySettingsStore(useShallow(state => ({
         lyricsFontScale: state.lyricsFontScale,
         subtitleFontScale: state.subtitleFontScale,
@@ -83,6 +91,24 @@ export default function LiteOverlayApp() {
     const [displayTheme, setDisplayTheme] = useState(model.theme);
     const [outgoingTheme, setOutgoingTheme] = useState<typeof model.theme | null>(null);
     const [stageVisible, setStageVisible] = useState(true);
+    // 锁定态的妙控窗由原生决定「要不要并到舞台上」（两边黑白名单独立），这里只负责画。
+    const [remoteCard, setRemoteCard] = useState<{ visible: boolean; width: number; x: number; y: number } | null>(null);
+    useEffect(() => {
+        const host = window as unknown as { __foliaRemoteCard?: (payload: unknown) => void };
+        host.__foliaRemoteCard = payload => {
+            const value = payload as { visible?: boolean; width?: number; x?: number; y?: number } | null;
+            if (!value || typeof value !== 'object') return;
+            setRemoteCard({
+                visible: Boolean(value.visible),
+                width: Math.max(120, Number(value.width) || 240),
+                x: Number(value.x) || 0,
+                y: Math.max(0, Number(value.y) || 28),
+            });
+        };
+        return () => {
+            delete host.__foliaRemoteCard;
+        };
+    }, []);
     const displayThemeRef = useRef(displayTheme);
     displayThemeRef.current = displayTheme;
     useEffect(() => {
@@ -223,6 +249,40 @@ export default function LiteOverlayApp() {
                     </>
                 )}
             </PlayerBottomBarLayoutContext.Provider>
+            {remoteCard?.visible && !LOCK_SCREEN_MODE && (
+                /*
+                 * 锁定状态的妙控窗并到舞台上画：两个 overlay 窗口叠加时，Android 12+ 按「同一 UID
+                 * 的系统警报窗口组合不透明度」算遮挡，锁定时怎么调都超过上限、触摸穿不过去。
+                 * 合成一张卡以后只剩舞台自己的透明度（跟随悬浮窗设置）。
+                 */
+                <div
+                    className="pointer-events-none absolute z-20"
+                    style={{
+                        left: `calc(50% + ${remoteCard.x}px)`,
+                        bottom: remoteCard.y,
+                        width: remoteCard.width,
+                        height: Math.round(remoteCard.width * 176 / 594),
+                        transform: 'translateX(-50%)',
+                        overflow: 'hidden',
+                    }}
+                    data-lite-merged-remote=""
+                >
+                    <iframe
+                        title="remote-card"
+                        src={`${window.location.pathname}?page=remote`}
+                        scrolling="no"
+                        style={{
+                            width: 594,
+                            height: 176,
+                            border: 0,
+                            background: 'transparent',
+                            transform: `scale(${remoteCard.width / 594})`,
+                            transformOrigin: 'top left',
+                            pointerEvents: 'none',
+                        }}
+                    />
+                </div>
+            )}
         </div>
     );
 }
