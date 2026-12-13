@@ -65,8 +65,6 @@ export type LanState = {
     /** 电脑音量 0..1 和静音（联动设置里的音量条回显）。 */
     volume?: number;
     muted?: boolean;
-    /** 电脑 UI 的当前语言（en / zh-CN / zh-TW / in / vi），手机连上后跟着切。 */
-    locale?: string;
 };
 
 export type StateData = {

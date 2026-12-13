@@ -47,7 +47,7 @@ export default function LiteModsTab() {
                 </div>
             </div>
             <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-[var(--st-fill)] px-2 py-1.5 text-[9px] text-[color:var(--st-t2)]">
-                <span className="truncate" title={modsPath()}>{modsPath() || '模组目录'}</span>
+                <span className="truncate" title={modsPath()}>{modsPath() || lt('settings.modDirectory', '模组目录')}</span>
                 <button
                     type="button"
                     disabled={importing}

@@ -6,7 +6,6 @@ import { useSleepTimer } from '@/hooks/useSleepTimer';
 import { resolveTextOnAccent } from '@/components/app/presentation/buildAppStyle';
 import { selectSleepTimerSnapshot, useSleepTimerStore } from '@/stores/useSleepTimerStore';
 import { control, checkForUpdate, exitLockScreen, ignoreUpdate, notifySettingsChanged, reloadOverlay, setFrameRate } from '../bridge';
-import { applyLiteLanguage, normalizeLiteLanguage, readLiteLanguagePreference } from '../i18n/liteLanguage';
 import { subscribeLiteModSettings } from './liteModSettings';
 import { useVisualizerSettingsStore } from '@/stores/useVisualizerSettingsStore';
 import { usePlayerChromeSettingsStore } from '@/stores/usePlayerChromeSettingsStore';
@@ -59,15 +58,6 @@ export default function LiteApp() {
         i18n.on('languageChanged', handler);
         return () => i18n.off('languageChanged', handler);
     }, [i18n]);
-    /*
-     * 语言：默认跟系统；连上电脑后跟电脑上 Folia 的当前语言。
-     * 用户在设置里手动选了语言就不覆盖（readLiteLanguagePreference 会返回具体语言）。
-     */
-    useEffect(() => {
-        if (readLiteLanguagePreference() !== 'system') return;
-        const host = model.state.lan?.connected ? normalizeLiteLanguage(model.state.lan.locale) : null;
-        applyLiteLanguage(host ?? 'system');
-    }, [model.state.lan?.connected, model.state.lan?.locale]);
     // 模组「操作台」开在设置面板那一层，那里没有舞台 props；这里从应用外壳发布一份
     // 「当前这首歌」的活数据，模组调 folium.playback.getState() / folium.lyrics.getLines()
     // 才能拿到正在播放的歌曲、进度和歌词（以前只挂在舞台上，打开面板时舞台不在就拿到空）。

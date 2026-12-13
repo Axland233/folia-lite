@@ -95,7 +95,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                         <div className="rounded-xl bg-white/5 p-3">
                             <div className="flex items-center justify-between gap-2">
                                 <div className="min-w-0">
-                                    <div className="truncate text-white/80">{settings.fileName || '还没有选择音频文件'}</div>
+                                    <div className="truncate text-white/80">{settings.fileName || lt('settings.spectrum.noFile', '还没有选择音频文件')}</div>
                                     <div className="mt-0.5 text-[10px] text-white/40">{lt("auto.c50f5661d9", "音频只用于分析，不会外放")}</div>
                                 </div>
                                 <button type="button" onClick={() => pickSpectrumAudio()} className="shrink-0 rounded-lg bg-white/15 px-3 py-1.5 text-[11px] text-white/85">{lt("auto.21a6f5a8d9", "选择文件")}</button>
@@ -141,7 +141,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                         </div>
                     </div>
 
-                    <div className="rounded-lg bg-white/5 px-3 py-2 text-[11px] text-white/55">{lt("auto.bf0ac89783", "状态：")}{state === 'running' ? (message || '运行中') : state === 'error' ? message : state === 'starting' ? (message || '启动中…') : lt("auto.75dddf524e", "已停止")}
+                    <div className="rounded-lg bg-white/5 px-3 py-2 text-[11px] text-white/55">{lt("auto.bf0ac89783", "状态：")}{state === 'running' ? (message || lt('settings.spectrum.running', '运行中')) : state === 'error' ? message : state === 'starting' ? (message || lt('settings.spectrum.starting', '启动中…')) : lt("auto.75dddf524e", "已停止")}
                     </div>
                 </div>
             </div>

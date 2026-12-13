@@ -60,7 +60,7 @@ export default function LiteQueueTab({ model }: { model: LiteModel }) {
                                 <span className="h-9 w-9 shrink-0 rounded-lg bg-[var(--st-fill2)]" />
                             )}
                             <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[12px] text-[color:var(--st-t1)]">{entry.title || '未知歌曲'}</span>
+                                <span className="block truncate text-[12px] text-[color:var(--st-t1)]">{entry.title || lt('settings.unknownSong', '未知歌曲')}</span>
                                 <span className="block truncate text-[10px] text-[color:var(--st-t3)]">{entry.artist}</span>
                             </span>
                             {active && <span className="shrink-0 text-[10px] text-[color:var(--st-t2)]">{lt("auto.99854c7cb9", "正在播放")}</span>}

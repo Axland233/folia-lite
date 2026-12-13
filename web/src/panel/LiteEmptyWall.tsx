@@ -59,12 +59,12 @@ export default function LiteEmptyWall({
     }, [connecting]);
 
     const lanStatus = (() => {
-        if (lanScanning) return '正在扫描同一 Wi-Fi 上的电脑…';
-        if (connecting || resuming) return '正在连接电脑…';
+        if (lanScanning) return lt('settings.empty.scanning', '正在扫描同一 Wi-Fi 上的电脑…');
+        if (connecting || resuming) return lt('settings.empty.connecting', '正在连接电脑…');
         if (lanError) return lanError;
-        if (lanConnected) return '电脑连上了，但它那边没有在播放';
-        if (peers > 0) return '找到了电脑，输入它上面显示的 6 位配对码';
-        return '点上面重新扫描电脑';
+        if (lanConnected) return lt('settings.empty.connectedIdle', '电脑连上了，但它那边没有在播放');
+        if (peers > 0) return lt('settings.empty.peersFound', '找到了电脑，输入它上面显示的 6 位配对码');
+        return lt('settings.empty.rescan', '点上面重新扫描电脑');
     })();
     const status = lanMode
         ? lanStatus

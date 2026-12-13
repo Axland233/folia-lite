@@ -213,7 +213,6 @@ object StateJson {
         put("styles", com.folialite.lan.LanLink.stylesJson() ?: JSONObject.NULL)
         put("volume", com.folialite.lan.LanLink.volume().toDouble())
         put("muted", com.folialite.lan.LanLink.muted())
-        put("locale", com.folialite.lan.LanLink.locale())
         put("peers", JSONArray().apply {
             com.folialite.lan.LanLink.peers.forEach { peer ->
                 put(JSONObject().put("host", peer.host).put("port", peer.port).put("name", peer.name))

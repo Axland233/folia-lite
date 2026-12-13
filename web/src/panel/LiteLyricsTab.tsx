@@ -24,7 +24,8 @@ export default function LiteLyricsTab({ model }: Props) {
     const { t } = useTranslation();
     const [matchOpen, setMatchOpen] = useState(false);
 
-    const sourceLabel = model.nativeLyric.source || t('localMusic.statusNone');
+    const rawSource = model.nativeLyric.source;
+    const sourceLabel = rawSource === '电脑' ? t('lite.link.lan') : (rawSource || t('localMusic.statusNone'));
     const manual = model.nativeLyric.manual;
     const matching = model.nativeLyric.matching;
 

@@ -60,7 +60,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                 setFailed(true);
                 setGroups([{
                     id: QQ_GROUP,
-                    name: 'Folia 交流群',
+                    name: lt('settings.groupName', 'Folia 交流群'),
                     count: 0,
                     capacity: 1000,
                     full: false,
@@ -267,7 +267,7 @@ export default function LiteAboutTab({ model }: Props) {
 
             <PanelRow
                 label={lt("auto.82df136430", "QQ 群")}
-                hint={copied ? lt("auto.6850eda441", "已复制群号") : `${QQ_GROUP}（点右边复制）`}
+                hint={copied ? lt("auto.6850eda441", "已复制群号") : `${QQ_GROUP}${lt('settings.copyGroupSuffix', '（点右边复制）')}`}
             >
                 <PanelIconButton label={copied ? lt("auto.e381a5763d", "已复制") : lt("auto.f596ae9e05", "复制群号")} onClick={copyGroup} filled={copied}>
                     {copied ? <Check size={15} /> : <Copy size={15} />}

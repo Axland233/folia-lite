@@ -1161,9 +1161,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 {/* 以下是 KT 版（同一台手机上的 Folia）专属：选电脑版时全部收起，免得看一堆用不上的开关。 */}
                 {foliaLink && lanTarget === 'device' && (
                     <>
-                <PanelRow label={lt("auto.045859e792", "当前状态")} hint={model.state.folia?.error || '需要两端同时开启，且安装包使用同一签名'}>
+                <PanelRow label={lt("auto.045859e792", "当前状态")} hint={model.state.folia?.error || lt('settings.linkNeedsBoth', '需要两端同时开启，且安装包使用同一签名')}>
                     <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
-                        {model.state.folia?.label ?? '未安装 Folia'}
+                        {model.state.folia?.label ?? lt('settings.foliaNotInstalled', '未安装 Folia')}
                     </span>
                 </PanelRow>
                 <PanelRow label={lt("auto.7a68345a03", "打开 Folia")} hint={lt("auto.a5584bb063", "跳到 Folia 主界面；没安装时点了不会有反应")}>
@@ -1754,7 +1754,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                     >
                                         <span className="w-5 shrink-0 text-center text-[11px] text-white/40">{index + 1}</span>
                                         <span className="min-w-0 flex-1">
-                                            <span className="block truncate text-[12px]">{entry.title || '未知歌曲'}</span>
+                                            <span className="block truncate text-[12px]">{entry.title || lt('settings.unknownSong', '未知歌曲')}</span>
                                             <span className="block truncate text-[10px] text-white/45">{entry.artist}</span>
                                         </span>
                                         {active && <span className="text-[10px] text-white/55">{lt("auto.99854c7cb9", "正在播放")}</span>}
