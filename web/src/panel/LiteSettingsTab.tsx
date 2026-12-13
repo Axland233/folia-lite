@@ -704,10 +704,6 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const remoteBackgroundOptions = remoteStyles
         ? remoteBackgroundItems.map(item => ({ value: item.id as VisualizerBackgroundMode, label: item.label }))
         : backgroundOptions;
-    const styleControlValue = remoteStyles
-        ? remoteMode
-        : (randomVisualizerEnabled ? RANDOM_VISUALIZER_CHOICE : visualizerMode);
-    const backgroundControlValue = remoteStyles ? remoteStyleBackground : resolvedBackgroundMode;
     const remoteStyleEntry = remoteStyles ? getVisualizerRegistryEntry(remoteMode) : null;
     /*
      * 参数面板要的是「整套」参数：电脑那边给的是它当前的完整 tuning，但老模组/新加键可能少项，
@@ -775,15 +771,11 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 />
             </PanelRow>
 
-                {remoteStyles ? (
-                    <PanelRow label={t('lite.link.scene')} hint={t('lite.link.sceneHint')} />
-                ) : (
-                    <SceneRow
-                        open={scenePickerOpen}
-                        onOpenChange={setScenePickerOpen}
-                        onOpenMore={() => setSceneSettingsOpen(true)}
-                    />
-                )}
+                <SceneRow
+                    open={scenePickerOpen}
+                    onOpenChange={setScenePickerOpen}
+                    onOpenMore={() => setSceneSettingsOpen(true)}
+                />
 
             <LyricPreviewProvider
                 clock={previewClock}
@@ -795,35 +787,18 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
             >
                 <div data-ponder="lyric-style">
                     <ModeStepperRow<VisualizerMode>
-                        value={styleControlValue}
-                        options={remoteStyleOptions}
-                        onSelect={next => (remoteStyles
-                            ? setLanStyle(next)
-                            : selectLyricStyleChoice(next, mode => changeStyle(mode)))}
-                        onStep={remoteStyles ? stepRemoteMode : stepStyle}
+                        value={randomVisualizerEnabled ? RANDOM_VISUALIZER_CHOICE : visualizerMode}
+                        options={styleOptions}
+                        onSelect={next => selectLyricStyleChoice(next, mode => changeStyle(mode))}
+                        onStep={stepStyle}
                         renderGlyph={drawLyricStyleChoiceGlyph}
                         renderPicture={drawLyricStyleChoice}
                         caption={t('ui.animationMode')}
                         moreLabel={t('ui.moreSettings')}
-                        onOpenMore={remoteStyles
-                            ? () => setRemoteStyleParamsOpen(open => !open)
-                            : () => setStyleParamsOpen(open => !open)}
-                        open={remoteStyles ? remoteStylePickerOpen : stylePickerOpen}
-                        onOpenChange={remoteStyles ? setRemoteStylePickerOpen : setStylePickerOpen}
-                        aside={remoteStyles ? (
-                            <QuickControlChip
-                                label={t(remoteIntensityKey)}
-                                title={`${t('ui.animationIntensity')}: ${t(remoteIntensityKey)}`}
-                                onClick={cycleRemoteIntensity}
-                            />
-                        ) : undefined}
-                        params={remoteStyles ? (
-                            remoteCurrentMode?.kind === 'builtin' && (remoteCurrentMode.tuningCount ?? 0) > 0 ? (
-                                <span className="rounded-lg bg-[var(--st-fill)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
-                                    {t('lite.common.params', { count: remoteCurrentMode.tuningCount })}
-                                </span>
-                            ) : null
-                        ) : (
+                        onOpenMore={() => setStyleParamsOpen(open => !open)}
+                        open={stylePickerOpen}
+                        onOpenChange={setStylePickerOpen}
+                        params={(
                             <>
                                 <button
                                     type="button"
@@ -837,23 +812,23 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         )}
                     />
                     <ModeStepperRow<VisualizerBackgroundMode>
-                        value={backgroundControlValue}
-                        options={remoteBackgroundOptions}
-                        onSelect={remoteStyles ? (next => setLanBackground(next)) : changeBackground}
-                        onStep={remoteStyles ? stepRemoteBackground : stepBackground}
+                        value={resolvedBackgroundMode}
+                        options={backgroundOptions}
+                        onSelect={changeBackground}
+                        onStep={stepBackground}
                         renderGlyph={mode => <BackgroundModeGlyph mode={mode} size={18} />}
                         renderPicture={(mode, state) => <BackgroundPicture mode={mode} {...state} />}
                         caption={t('options.visualizerBackgroundMode')}
                         moreLabel={t('ui.moreSettings')}
-                        onOpenMore={remoteStyles ? () => undefined : () => setBackgroundParamsOpen(open => !open)}
-                        open={remoteStyles ? remoteBackgroundPickerOpen : backgroundPickerOpen}
-                        onOpenChange={remoteStyles ? setRemoteBackgroundPickerOpen : setBackgroundPickerOpen}
-                        params={remoteStyles ? null : backgroundQuickControls}
+                        onOpenMore={() => setBackgroundParamsOpen(open => !open)}
+                        open={backgroundPickerOpen}
+                        onOpenChange={setBackgroundPickerOpen}
+                        params={backgroundQuickControls}
                     />
                 </div>
             </LyricPreviewProvider>
 
-            {!remoteStyles && styleParamsOpen && styleParamsAvailable && (
+            {styleParamsOpen && styleParamsAvailable && (
                 <div className="st-card mt-2 px-3 pb-2">
                     <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
                         <AlignJustify size={14} />
@@ -904,29 +879,6 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     ) : visualizerMode === 'cappella' && hasNativeCappellaAssets()
                         ? <LiteCappellaAssets />
                         : styleParamsProps && styleEntry.renderSettingsPanel?.(styleParamsProps)}
-                </div>
-            )}
-
-            {remoteStyles && remoteStyleParamsOpen && (
-                <div className="st-card mt-2 px-3 pb-2">
-                    <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
-                        <AlignJustify size={14} />
-                        {t('ui.moreSettings')}
-                        <button
-                            type="button"
-                            onClick={() => resetLanStyle()}
-                            className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
-                        >
-                            <RotateCcw size={11} /> {t('lite.common.reset')}
-                        </button>
-                    </div>
-                    {remoteCurrentMode?.kind === 'mod' ? (
-                        <div className="py-2 text-[11px] leading-4 text-[color:var(--st-t2)]">{lt("auto.6b0253998b", "模组样式自己的参数在电脑的模组设置里改；手机这边只能切换样式和动画强度。")}</div>
-                    ) : remoteStyleEntry?.renderSettingsPanel && remoteStyleParamsProps ? (
-                        remoteStyleEntry.renderSettingsPanel(remoteStyleParamsProps)
-                    ) : (
-                        <div className="py-2 text-[11px] text-[color:var(--st-t2)]">{lt("auto.2f28db05a0", "这个样式没有可调参数。")}</div>
-                    )}
                 </div>
             )}
 
@@ -1132,10 +1084,84 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 </button>
                             </PanelRow>
                         )}
-                        {lanConnected && (
-                            <div className="mx-1 mb-1 rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[10px] leading-4 text-[color:var(--st-t2)]">
-                                {t('lite.link.styleHint')}
-                            </div>
+                        {lanConnected && remoteStyles && (
+                            <>
+                                <div className="mx-1 mt-2 mb-1 rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[10px] leading-4 text-[color:var(--st-t2)]">
+                                    {t('lite.link.styleHint')}
+                                </div>
+                                <LyricPreviewProvider
+                                    clock={previewClock}
+                                    theme={theme}
+                                    isDaylight={false}
+                                    look={pictureLook}
+                                    background={backgroundConfig}
+                                    making={making}
+                                >
+                                    <div data-ponder="lan-lyric-style">
+                                        <ModeStepperRow<VisualizerMode>
+                                            value={remoteMode}
+                                            options={remoteStyleOptions}
+                                            onSelect={next => setLanStyle(next)}
+                                            onStep={stepRemoteMode}
+                                            renderGlyph={drawLyricStyleChoiceGlyph}
+                                            renderPicture={drawLyricStyleChoice}
+                                            caption={t('ui.animationMode')}
+                                            moreLabel={t('ui.moreSettings')}
+                                            onOpenMore={() => setRemoteStyleParamsOpen(open => !open)}
+                                            open={remoteStylePickerOpen}
+                                            onOpenChange={setRemoteStylePickerOpen}
+                                            aside={(
+                                                <QuickControlChip
+                                                    label={t(remoteIntensityKey)}
+                                                    title={`${t('ui.animationIntensity')}: ${t(remoteIntensityKey)}`}
+                                                    onClick={cycleRemoteIntensity}
+                                                />
+                                            )}
+                                            params={remoteCurrentMode?.kind === 'builtin' && (remoteCurrentMode.tuningCount ?? 0) > 0 ? (
+                                                <span className="rounded-lg bg-[var(--st-fill)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
+                                                    {t('lite.common.params', { count: remoteCurrentMode.tuningCount })}
+                                                </span>
+                                            ) : null}
+                                        />
+                                        <ModeStepperRow<VisualizerBackgroundMode>
+                                            value={remoteStyleBackground}
+                                            options={remoteBackgroundOptions}
+                                            onSelect={next => setLanBackground(next)}
+                                            onStep={stepRemoteBackground}
+                                            renderGlyph={mode => <BackgroundModeGlyph mode={mode} size={18} />}
+                                            renderPicture={(mode, state) => <BackgroundPicture mode={mode} {...state} />}
+                                            caption={t('options.visualizerBackgroundMode')}
+                                            moreLabel={t('ui.moreSettings')}
+                                            onOpenMore={() => undefined}
+                                            open={remoteBackgroundPickerOpen}
+                                            onOpenChange={setRemoteBackgroundPickerOpen}
+                                            params={null}
+                                        />
+                                    </div>
+                                </LyricPreviewProvider>
+                                {remoteStyleParamsOpen && (
+                                    <div className="st-card mt-2 px-3 pb-2">
+                                        <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
+                                            <AlignJustify size={14} />
+                                            {t('ui.moreSettings')}
+                                            <button
+                                                type="button"
+                                                onClick={() => resetLanStyle()}
+                                                className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
+                                            >
+                                                <RotateCcw size={11} /> {t('lite.common.reset')}
+                                            </button>
+                                        </div>
+                                        {remoteCurrentMode?.kind === 'mod' ? (
+                                            <div className="py-2 text-[11px] leading-4 text-[color:var(--st-t2)]">{lt("auto.6b0253998b", "模组样式自己的参数在电脑的模组设置里改；手机这边只能切换样式和动画强度。")}</div>
+                                        ) : remoteStyleEntry?.renderSettingsPanel && remoteStyleParamsProps ? (
+                                            remoteStyleEntry.renderSettingsPanel(remoteStyleParamsProps)
+                                        ) : (
+                                            <div className="py-2 text-[11px] text-[color:var(--st-t2)]">{lt("auto.2f28db05a0", "这个样式没有可调参数。")}</div>
+                                        )}
+                                    </div>
+                                )}
+                            </>
                         )}
                         {lanConnected && (
                             <PanelRow
