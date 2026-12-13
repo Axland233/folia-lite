@@ -25,24 +25,33 @@ export default function LiteLyricsTab({ model }: Props) {
     const [matchOpen, setMatchOpen] = useState(false);
 
     const rawSource = model.nativeLyric.source;
-    const sourceKey = rawSource.includes('汽水')
+    // 原生有时把「来源 · 逐字」拼成一条 status；拆掉后缀后再按语言映射来源名。
+    const sourceName = rawSource.split(' · ')[0];
+    const sourceKey = sourceName.includes('汽水')
         ? 'qishui'
-        : rawSource.includes('网易')
+        : sourceName.includes('网易')
             ? 'netease'
-            : /QQ/i.test(rawSource)
+            : /QQ/i.test(sourceName)
                 ? 'qq'
-                : rawSource.includes('酷狗')
+                : sourceName.includes('酷狗')
                     ? 'kugou'
-                    : /LRCLIB/i.test(rawSource)
+                    : /LRCLIB/i.test(sourceName)
                         ? 'lrclib'
                         : null;
-    const sourceLabel = rawSource === '电脑'
+    const sourceLabel = sourceName === '电脑'
         ? t('lite.link.lan')
-        : rawSource === '未找到歌词'
+        : sourceName === '未找到歌词'
             ? lt('toast.noLyrics', '未找到歌词')
             : sourceKey
                 ? t(`liteLyrics.${sourceKey}`)
-                : (rawSource || t('localMusic.statusNone'));
+                : (sourceName || t('localMusic.statusNone'));
+    const wordLevel = model.nativeLyric.wordLevel || rawSource.includes('逐字');
+    const hasTranslation = rawSource.includes('翻译')
+        || (model.nativeLyric.lines ?? []).some(line => Boolean(line.tr));
+    const formatBadges = [
+        wordLevel ? lt('lyric.wordByWord', '逐字') : '',
+        hasTranslation ? lt('lyric.hasTranslation', '翻译') : '',
+    ].filter(Boolean).join(' · ');
     const manual = model.nativeLyric.manual;
     const matching = model.nativeLyric.matching;
 
@@ -50,7 +59,7 @@ export default function LiteLyricsTab({ model }: Props) {
         <div>
             <PanelRow
                 label={t('localMusic.lyrics')}
-                hint={matching ? t('localMusic.matching') : `${sourceLabel}${manual ? lt("auto.7733eb541b", "· 手动") : ''}`}
+                hint={matching ? t('localMusic.matching') : `${sourceLabel}${formatBadges ? ` · ${formatBadges}` : ''}${manual ? lt("auto.7733eb541b", "· 手动") : ''}`}
             >
                 <PanelIconButton
                     size="s"
