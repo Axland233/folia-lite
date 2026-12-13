@@ -59,6 +59,7 @@ import { useLiteModRegistrations, useLiteModRegistry } from '../app/LiteModHost'
 import LiteModSettingsPanel from './LiteModSettingsPanel';
 import SceneRow from '@/components/scenes/settings/SceneRow';
 import SceneWindow from '@/components/scenes/settings/SceneWindow';
+import { LiteCollapse } from './LiteCollapse';
 
 import { lt } from '../i18n/liteT';
 // src/panel/LiteSettingsTab.tsx
@@ -116,7 +117,7 @@ const SettingsSection = ({ title, children }: {
             </PanelRow>
             {open && createPortal(
                 <div
-                    className="fixed inset-0 z-[300] flex items-center justify-center p-3"
+                    className="lite-modal-in fixed inset-0 z-[300] flex items-center justify-center p-3"
                     style={{ background: 'rgba(0,0,0,.58)', backdropFilter: 'blur(8px)' }}
                     onClick={() => setOpen(false)}
                 >
@@ -828,7 +829,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 </div>
             </LyricPreviewProvider>
 
-            {styleParamsOpen && styleParamsAvailable && (
+            <LiteCollapse open={styleParamsOpen && styleParamsAvailable}>
                 <div className="st-card mt-2 px-3 pb-2">
                     <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
                         <AlignJustify size={14} />
@@ -880,9 +881,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         ? <LiteCappellaAssets />
                         : styleParamsProps && styleEntry.renderSettingsPanel?.(styleParamsProps)}
                 </div>
-            )}
+            </LiteCollapse>
 
-            {backgroundParamsOpen && (modBackgroundRegistration || backgroundEntry.renderSettingsPanel) && (
+            <LiteCollapse open={backgroundParamsOpen && Boolean(modBackgroundRegistration || backgroundEntry.renderSettingsPanel)}>
                 <div className="st-card mt-2 px-3 pb-2">
                     <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
                         <AlignJustify size={14} />
@@ -909,7 +910,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         rangeInputClass: '',
                     })}
                 </div>
-            )}
+            </LiteCollapse>
 
                 <PanelRow
                     label={(
@@ -1107,7 +1108,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                             renderPicture={drawLyricStyleChoice}
                                             caption={t('ui.animationMode')}
                                             moreLabel={t('ui.moreSettings')}
-                                            onOpenMore={() => undefined}
+                                            onOpenMore={() => setRemoteStyleParamsOpen(open => !open)}
                                             open={remoteStylePickerOpen}
                                             onOpenChange={setRemoteStylePickerOpen}
                                             aside={(
@@ -1117,7 +1118,11 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                                     onClick={cycleRemoteIntensity}
                                                 />
                                             )}
-                                            params={null}
+                                            params={remoteCurrentMode?.kind === 'builtin' && (remoteCurrentMode.tuningCount ?? 0) > 0 ? (
+                                                <span className="rounded-lg bg-[var(--st-fill)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
+                                                    {t('lite.common.params', { count: remoteCurrentMode.tuningCount })}
+                                                </span>
+                                            ) : null}
                                         />
                                         <ModeStepperRow<VisualizerBackgroundMode>
                                             value={remoteStyleBackground}
@@ -1135,6 +1140,28 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                         />
                                     </div>
                                 </LyricPreviewProvider>
+                                <LiteCollapse open={remoteStyleParamsOpen}>
+                                    <div className="st-card mt-2 px-3 pb-2">
+                                        <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
+                                            <AlignJustify size={14} />
+                                            {t('ui.moreSettings')}
+                                            <button
+                                                type="button"
+                                                onClick={() => resetLanStyle()}
+                                                className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
+                                            >
+                                                <RotateCcw size={11} /> {t('lite.common.reset')}
+                                            </button>
+                                        </div>
+                                        {remoteCurrentMode?.kind === 'mod' ? (
+                                            <div className="py-2 text-[11px] leading-4 text-[color:var(--st-t2)]">{lt("auto.6b0253998b", "模组样式自己的参数在电脑的模组设置里改；手机这边只能切换样式和动画强度。")}</div>
+                                        ) : remoteStyleEntry?.renderSettingsPanel && remoteStyleParamsProps ? (
+                                            remoteStyleEntry.renderSettingsPanel(remoteStyleParamsProps)
+                                        ) : (
+                                            <div className="py-2 text-[11px] text-[color:var(--st-t2)]">{lt("auto.2f28db05a0", "这个样式没有可调参数。")}</div>
+                                        )}
+                                    </div>
+                                </LiteCollapse>
                             </>
                         )}
                         {lanConnected && (

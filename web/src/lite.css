@@ -756,3 +756,47 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; --lite-safe-top
     }
 }
 
+
+/* 统一的轻量打开/关闭动画：设置卡片、弹层和展开块共用，减少各面板各写一套。 */
+@keyframes lite-enter {
+    from { opacity: 0; transform: translateY(5px) scale(.996); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes lite-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+.lite-panel .st-card {
+    animation: lite-enter .18s cubic-bezier(.2, .8, .2, 1) both;
+}
+.lite-modal-in {
+    animation: lite-fade-in .16s ease-out both;
+}
+.lite-modal-in > div {
+    animation: lite-enter .2s cubic-bezier(.2, .8, .2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .lite-panel .st-card,
+    .lite-modal-in,
+    .lite-modal-in > div {
+        animation: none;
+    }
+}
+
+.lite-tab-enter {
+    animation: lite-enter .18s cubic-bezier(.2, .8, .2, 1) both;
+}
+/* 弹层、菜单、抽屉打开时统一淡入；关闭仍由各面板自己的 presence 或即时收起处理。 */
+.lite-app .fixed.inset-0 {
+    animation: lite-fade-in .16s ease-out both;
+}
+.lite-app .fixed.inset-0 > div {
+    animation: lite-enter .2s cubic-bezier(.2, .8, .2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .lite-tab-enter,
+    .lite-app .fixed.inset-0,
+    .lite-app .fixed.inset-0 > div {
+        animation: none;
+    }
+}

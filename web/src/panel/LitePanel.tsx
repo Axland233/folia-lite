@@ -102,22 +102,24 @@ export default function LitePanel({ model, isOpen, onToggle, onOpenSubtitleSetti
                     />
                 )}
             >
-                {tab === 'ai' && <LiteAiTab controller={model.themeController} model={model} />}
-                {tab === 'settings' && (
-                    <LiteErrorBoundary>
-                        <LiteSettingsTab
-                            model={model}
-                            onOpenSubtitleSettings={onOpenSubtitleSettings}
-                            onStartHud={onStartHud}
-                            onOpenSleepTimer={onOpenSleepTimer}
-                            onClosePanel={onClosePanel}
-                        />
-                    </LiteErrorBoundary>
-                )}
-                {tab === 'lyrics' && <LiteLyricsTab model={model} />}
-                {tab === 'queue' && <LiteQueueTab model={model} />}
-                {tab === 'about' && <LiteAboutTab model={model} />}
-                {tab === 'mods' && <LiteModsTab />}
+                <div key={tab} className="lite-tab-enter">
+                    {tab === 'ai' && <LiteAiTab controller={model.themeController} model={model} />}
+                    {tab === 'settings' && (
+                        <LiteErrorBoundary>
+                            <LiteSettingsTab
+                                model={model}
+                                onOpenSubtitleSettings={onOpenSubtitleSettings}
+                                onStartHud={onStartHud}
+                                onOpenSleepTimer={onOpenSleepTimer}
+                                onClosePanel={onClosePanel}
+                            />
+                        </LiteErrorBoundary>
+                    )}
+                    {tab === 'lyrics' && <LiteLyricsTab model={model} />}
+                    {tab === 'queue' && <LiteQueueTab model={model} />}
+                    {tab === 'about' && <LiteAboutTab model={model} />}
+                    {tab === 'mods' && <LiteModsTab />}
+                </div>
             </PanelShell>
         </div>
     );
