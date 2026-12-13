@@ -25,11 +25,24 @@ export default function LiteLyricsTab({ model }: Props) {
     const [matchOpen, setMatchOpen] = useState(false);
 
     const rawSource = model.nativeLyric.source;
+    const sourceKey = rawSource.includes('汽水')
+        ? 'qishui'
+        : rawSource.includes('网易')
+            ? 'netease'
+            : /QQ/i.test(rawSource)
+                ? 'qq'
+                : rawSource.includes('酷狗')
+                    ? 'kugou'
+                    : /LRCLIB/i.test(rawSource)
+                        ? 'lrclib'
+                        : null;
     const sourceLabel = rawSource === '电脑'
         ? t('lite.link.lan')
         : rawSource === '未找到歌词'
             ? lt('toast.noLyrics', '未找到歌词')
-            : (rawSource || t('localMusic.statusNone'));
+            : sourceKey
+                ? t(`liteLyrics.${sourceKey}`)
+                : (rawSource || t('localMusic.statusNone'));
     const manual = model.nativeLyric.manual;
     const matching = model.nativeLyric.matching;
 
