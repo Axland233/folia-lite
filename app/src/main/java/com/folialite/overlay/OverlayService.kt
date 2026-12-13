@@ -386,6 +386,18 @@ class OverlayService : Service() {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
+            /*
+             * Android 12 起，窗口的遮挡不透明度高于系统上限时，穿过它的触摸会被拦掉。
+             * 舞台是铺满全屏的系统警报窗口，窗口 alpha 必须压到上限；视觉上的透明度仍由
+             * container 的 alpha（设置里的「悬浮窗透明度」）控制。
+             */
+            if (Build.VERSION.SDK_INT >= 31) {
+                runCatching {
+                    val limit = (getSystemService(Context.INPUT_SERVICE) as android.hardware.input.InputManager)
+                        .maximumObscuringOpacityForTouch
+                    alpha = minOf(alpha, limit)
+                }
+            }
         }
         webView = view
         params = layout
@@ -516,8 +528,15 @@ class OverlayService : Service() {
         // 妙控窗锁定且两个窗口都在显示时，把妙控窗并到这个窗口里画（见 RemoteWindowService.syncOverlayMerge）。
         com.folialite.remote.RemoteWindowService.syncOverlayMerge(this)
         animator?.cancel()
+        /*
+         * 透明度和可见性要挂在窗口的根布局（container）上，不能只改里面的 WebView：
+         * 只改 WebView 时窗口本身仍然是「可见、不透明度 1」的全屏系统警报窗口，
+         * Android 12+ 会判定它遮住了整个屏幕，穿透触摸就被拦掉——没歌词隐藏的时候也一样。
+         */
+        val overlayRoot = rootView ?: view
         val target = if (show) Prefs.overlayOpacity else 0f
         if (show) {
+            overlayRoot.visibility = View.VISIBLE
             view.visibility = View.VISIBLE
             // 后台里 WebView 的渲染/定时器可能被冻结：显示前主动恢复，并让页面重新拉一次原生状态。
             runCatching {
@@ -531,10 +550,15 @@ class OverlayService : Service() {
                 view.postDelayed({ applyOverlayBottomInset() }, 60)
             }
         }
-        animator = ValueAnimator.ofFloat(view.alpha, target).apply {
+        animator = ValueAnimator.ofFloat(overlayRoot.alpha, target).apply {
             duration = 300L
-            addUpdateListener { view.alpha = it.animatedValue as Float }
-            doOnEnd { if (!visible) { view.visibility = View.INVISIBLE } }
+            addUpdateListener { overlayRoot.alpha = it.animatedValue as Float }
+            doOnEnd {
+                if (!visible) {
+                    overlayRoot.visibility = View.INVISIBLE
+                    view.visibility = View.INVISIBLE
+                }
+            }
             start()
         }
     }
@@ -585,7 +609,7 @@ class OverlayService : Service() {
 
         fun refreshOpacity() {
             instance?.let {
-                if (it.visible) it.webView?.alpha = Prefs.overlayOpacity
+                if (it.visible) it.rootView?.alpha = Prefs.overlayOpacity
             }
         }
 
