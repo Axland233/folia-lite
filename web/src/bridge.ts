@@ -1598,6 +1598,16 @@ export function modsPath(): string {
     }
 }
 
+export type FsFailure = {
+    ok: false;
+    /** 原生给的错误码（fs.error.* 的键），界面据此翻译；老包没有这个字段。 */
+    code?: string;
+    /** 原生中文兜底，code 缺失或没翻译时用。 */
+    error?: string;
+    /** 需要名字的错误（例如「目标已存在：X」）。 */
+    name?: string;
+};
+
 export type FsEntry = {
     name: string;
     path: string;
@@ -1612,6 +1622,7 @@ export type FsListing = {
     path: string;
     parent: string;
     entries: FsEntry[];
+    code?: string;
     error?: string;
 };
 
@@ -1620,51 +1631,51 @@ export function fsList(path: string): FsListing {
         const raw = bridge?.fsList?.(path) ?? '';
         const parsed = raw ? JSON.parse(raw) : null;
         if (!parsed || !parsed.ok) {
-            return { ok: false, path, parent: path, entries: [], error: parsed?.error || '读取失败' };
+            return { ok: false, path, parent: path, entries: [], code: parsed?.code, error: parsed?.error || '读取失败' };
         }
         return parsed as FsListing;
     } catch {
-        return { ok: false, path, parent: path, entries: [], error: '读取失败' };
+        return { ok: false, path, parent: path, entries: [], code: 'read_failed', error: '读取失败' };
     }
 }
 
-export function fsCopy(src: string, dst: string, move: boolean): { ok: boolean; error?: string; target?: string } {
+export function fsCopy(src: string, dst: string, move: boolean): { ok: boolean; code?: string; error?: string; name?: string; target?: string } {
     try {
-        return JSON.parse(bridge?.fsCopy?.(src, dst, move) ?? '{"ok":false,"error":"复制失败"}');
+        return JSON.parse(bridge?.fsCopy?.(src, dst, move) ?? '{"ok":false,"code":"copy_failed","error":"复制失败"}');
     } catch {
-        return { ok: false, error: '复制失败' };
+        return { ok: false, code: 'copy_failed', error: '复制失败' };
     }
 }
 
-export function fsExtractMod(zipPath: string): { ok: boolean; id?: string; error?: string } {
+export function fsExtractMod(zipPath: string): { ok: boolean; id?: string; code?: string; error?: string } {
     try {
-        return JSON.parse(bridge?.fsExtractMod?.(zipPath) ?? '{"ok":false,"error":"解压失败"}');
+        return JSON.parse(bridge?.fsExtractMod?.(zipPath) ?? '{"ok":false,"code":"extract_failed","error":"解压失败"}');
     } catch {
-        return { ok: false, error: '解压失败' };
+        return { ok: false, code: 'extract_failed', error: '解压失败' };
     }
 }
 
-export function fsInspectModZip(zipPath: string): { ok: boolean; id?: string; error?: string } {
+export function fsInspectModZip(zipPath: string): { ok: boolean; id?: string; code?: string; error?: string } {
     try {
-        return JSON.parse(bridge?.fsInspectModZip?.(zipPath) ?? '{"ok":false,"error":"不是有效模组"}');
+        return JSON.parse(bridge?.fsInspectModZip?.(zipPath) ?? '{"ok":false,"code":"invalid_zip","error":"不是有效模组"}');
     } catch {
-        return { ok: false, error: '不是有效模组' };
+        return { ok: false, code: 'invalid_zip', error: '不是有效模组' };
     }
 }
 
-export function fsZipMod(src: string, dst: string): { ok: boolean; target?: string; error?: string } {
+export function fsZipMod(src: string, dst: string): { ok: boolean; target?: string; code?: string; error?: string; name?: string } {
     try {
-        return JSON.parse(bridge?.fsZipMod?.(src, dst) ?? '{"ok":false,"error":"导出失败"}');
+        return JSON.parse(bridge?.fsZipMod?.(src, dst) ?? '{"ok":false,"code":"export_failed","error":"导出失败"}');
     } catch {
-        return { ok: false, error: '导出失败' };
+        return { ok: false, code: 'export_failed', error: '导出失败' };
     }
 }
 
-export function fsDelete(path: string): { ok: boolean; error?: string } {
+export function fsDelete(path: string): { ok: boolean; code?: string; error?: string } {
     try {
-        return JSON.parse(bridge?.fsDelete?.(path) ?? '{"ok":false,"error":"删除失败"}');
+        return JSON.parse(bridge?.fsDelete?.(path) ?? '{"ok":false,"code":"delete_failed","error":"删除失败"}');
     } catch {
-        return { ok: false, error: '删除失败' };
+        return { ok: false, code: 'delete_failed', error: '删除失败' };
     }
 }
 

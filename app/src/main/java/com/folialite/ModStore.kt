@@ -82,7 +82,7 @@ object ModStore {
                 ?: error("无法读取 zip")
         }.onFailure {
             temp.delete()
-            return JSONObject().put("ok", false).put("error", it.message ?: "导入失败")
+            return JSONObject().put("ok", false).put("code", "import_failed").put("error", it.message ?: "导入失败")
         }
 
         val staging = File(context.cacheDir, "mod-staging-${System.nanoTime()}").apply { mkdirs() }
@@ -112,7 +112,14 @@ object ModStore {
             source.copyRecursively(target, overwrite = true)
             JSONObject().put("ok", true).put("id", id)
         } catch (error: Exception) {
-            JSONObject().put("ok", false).put("error", error.message ?: "解压失败")
+            val message = error.message ?: "解压失败"
+            val code = when (message) {
+                "无法读取 zip" -> "zip_unreadable"
+                "mod.json 不存在" -> "manifest_missing"
+                "mod.json 缺少 id" -> "mod_json_no_id"
+                else -> "extract_failed"
+            }
+            JSONObject().put("ok", false).put("code", code).put("error", message)
         } finally {
             temp.delete()
             staging.deleteRecursively()

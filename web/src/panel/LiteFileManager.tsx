@@ -11,7 +11,7 @@ import {
 import { useAndroidBack } from '../app/androidBack';
 import { useLiteOverlayClose } from './useLiteOverlayClose';
 
-import { lt } from '../i18n/liteT';
+import { lt, ltp } from '../i18n/liteT';
 type Side = 'left' | 'right';
 
 // src/panel/LiteFileManager.tsx
@@ -20,6 +20,18 @@ type Side = 'left' | 'right';
 // move validate the source as a real mod before touching anything.
 
 const emptyListing = (path: string): FsListing => ({ ok: false, path, parent: path, entries: [] });
+
+/** 原生的失败：优先按 code 翻译，老包/未收录的 code 退回原生中文兜底。 */
+const fsErrorText = (result: { code?: string; error?: string; name?: string }, fallbackKey: string): string => {
+    if (result.code === 'dest_exists' && result.name) {
+        return ltp('fs.error.dest_exists', '目标已存在：{{name}}', { name: result.name });
+    }
+    if (result.code) {
+        return lt(`fs.error.${result.code}`, result.error || lt(fallbackKey, '操作失败'));
+    }
+    return result.error || lt(fallbackKey, '操作失败');
+};
+
 
 const formatSize = (size: number): string => {
     if (!size) return '';
@@ -36,7 +48,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
     const [right, setRight] = useState<FsListing>(emptyListing(''));
     const [active, setActive] = useState<Side>('left');
     const [menu, setMenu] = useState<{ side: Side; entry: FsEntry } | null>(null);
-    const [zipCheck, setZipCheck] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid'; error?: string }>({ status: 'idle' });
+    const [zipCheck, setZipCheck] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid'; code?: string; error?: string }>({ status: 'idle' });
     const zipCheckToken = useRef(0);
     const longPressTimer = useRef(0);
     const longPressFired = useRef(false);
@@ -50,7 +62,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
         if (side === 'left') setLeft(listing);
         else setRight(listing);
         setMenu(null);
-        if (!listing.ok && listing.error) setNotice(listing.error);
+        if (!listing.ok) setNotice(fsErrorText(listing, 'fs.error.read_failed'));
         setLoading(false);
     }, []);
 
@@ -109,10 +121,12 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
         }
         const result = fsCopy(menu.entry.path, target, move);
         if (!result.ok) {
-            setNotice(result.error || '操作失败');
+            setNotice(fsErrorText(result, 'fs.error.copy_failed'));
             return;
         }
-        setNotice(move ? `已移动到 ${result.target}` : `已复制到 ${result.target}`);
+        setNotice(move
+            ? ltp('fs.moved', '已移动到 {{path}}', { path: result.target ?? '' })
+            : ltp('fs.copied', '已复制到 {{path}}', { path: result.target ?? '' }));
         setMenu(null);
         reload();
     };
@@ -129,22 +143,22 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
         }
         const result = fsZipMod(menu.entry.path, target);
         if (!result.ok) {
-            setNotice(result.error || '导出失败');
+            setNotice(fsErrorText(result, 'fs.error.export_failed'));
             return;
         }
-        setNotice(`已导出：${result.target}`);
+        setNotice(ltp('fs.exported', '已导出：{{path}}', { path: result.target ?? '' }));
         setMenu(null);
     };
 
     const remove = () => {
         if (!menu) return;
-        if (!window.confirm(`删除「${menu.entry.name}」？`)) return;
+        if (!window.confirm(ltp('fs.confirmDelete', '删除「{{name}}」？', { name: menu.entry.name }))) return;
         const result = fsDelete(menu.entry.path);
         if (!result.ok) {
-            setNotice(result.error || '删除失败');
+            setNotice(fsErrorText(result, 'fs.error.delete_failed'));
             return;
         }
-        setNotice(`已删除：${menu.entry.name}`);
+        setNotice(ltp('fs.deleted', '已删除：{{name}}', { name: menu.entry.name }));
         setMenu(null);
         reload();
     };
@@ -155,15 +169,17 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
             return;
         }
         if (zipCheck.status !== 'valid') {
-            setNotice(zipCheck.status === 'checking' ? lt("auto.1a48d84fab", "正在检测压缩包…") : (zipCheck.error || '压缩包缺少 mod.json，不能解压'));
+            setNotice(zipCheck.status === 'checking'
+                ? lt("auto.1a48d84fab", "正在检测压缩包…")
+                : fsErrorText(zipCheck, 'fs.error.zip_no_manifest'));
             return;
         }
         const result = fsExtractMod(menu.entry.path);
         if (!result.ok) {
-            setNotice(result.error || '解压失败');
+            setNotice(fsErrorText(result, 'fs.error.extract_failed'));
             return;
         }
-        setNotice(`已解压模组：${result.id}`);
+        setNotice(ltp('fs.extracted', '已解压模组：{{id}}', { id: result.id ?? '' }));
         setMenu(null);
         void load('left', root);
     };
@@ -179,7 +195,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
         setZipCheck({ status: 'checking' });
         const result = fsInspectModZip(entry.path);
         if (token !== zipCheckToken.current) return;
-        setZipCheck(result.ok ? { status: 'valid' } : { status: 'invalid', error: result.error });
+        setZipCheck(result.ok ? { status: 'valid' } : { status: 'invalid', code: result.code, error: result.error });
     };
 
     const startPress = (side: Side, entry: FsEntry) => {
@@ -285,7 +301,16 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
     };
 
     return createPortal(
-        <div className={`lite-page fixed inset-0 z-[320] flex flex-col bg-[var(--st-bg,#111214)] text-[var(--st-t1)]${closing ? ' lite-page-out' : ''}`}>
+        <div
+            className={`lite-page fixed inset-0 z-[320] flex flex-col bg-[var(--st-bg,#111214)] text-[var(--st-t1)]${closing ? ' lite-page-out' : ''}`}
+            // 全屏页，四周要避开刘海/状态栏/手势区，否则顶栏会被状态栏压住、底部提示贴到导航条。
+            style={{
+                paddingTop: 'env(safe-area-inset-top)',
+                paddingRight: 'env(safe-area-inset-right)',
+                paddingBottom: 'env(safe-area-inset-bottom)',
+                paddingLeft: 'env(safe-area-inset-left)',
+            }}
+        >
             <div className="flex items-center gap-2 border-b border-[var(--st-line)] px-3 py-2">
                 <button type="button" onClick={close} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)]" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
                     <X size={16} />
@@ -319,7 +344,11 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
             <div className="px-3 pb-2 text-[8px] text-[color:var(--st-t3)]">{lt("auto.5781315333", "单击文件夹直接进入 · 长按文件或文件夹进行操作")}</div>
 
             {menu && (
-                <div className="fixed inset-0 z-[340] flex items-end justify-center bg-black/45 p-3" onClick={() => setMenu(null)}>
+                <div
+                    className="fixed inset-0 z-[340] flex items-end justify-center bg-black/45 px-3 pt-3"
+                    style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
+                    onClick={() => setMenu(null)}
+                >
                     <div
                         className="w-full max-w-[420px] overflow-hidden rounded-2xl bg-[var(--st-card)] shadow-2xl ring-1 ring-[var(--st-line)]"
                         onClick={event => event.stopPropagation()}
@@ -332,7 +361,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                             )}
                             {menu.entry.zip && (
                                 <div className={`mt-1 text-[9px] ${zipCheck.status === 'valid' ? 'text-emerald-300' : zipCheck.status === 'invalid' ? 'text-red-300' : 'text-[color:var(--st-t3)]'}`}>
-                                    {zipCheck.status === 'checking' ? lt("auto.068e7d5cf3", "正在检测 mod.json…") : zipCheck.status === 'valid' ? lt("auto.b96797d256", "有效模组压缩包") : zipCheck.status === 'invalid' ? (zipCheck.error || '缺少 mod.json') : ''}
+                                    {zipCheck.status === 'checking' ? lt("auto.068e7d5cf3", "正在检测 mod.json…") : zipCheck.status === 'valid' ? lt("auto.b96797d256", "有效模组压缩包") : zipCheck.status === 'invalid' ? fsErrorText(zipCheck, 'fs.error.zip_no_manifest') : ''}
                                 </div>
                             )}
                         </div>

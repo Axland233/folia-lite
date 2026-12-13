@@ -12,6 +12,9 @@ import java.io.File
  * Small file-manager backend for the Lite mods screen. The right pane may
  * browse the whole shared storage; the left pane is always the mods folder.
  * Only directories that contain a valid mod.json can be copied or moved.
+ *
+ * 失败一律回 `code`（给网页按当前语言翻译）+ `error`（中文兜底，日志和旧版用）；
+ * 需要名字的错误再带 `name`。原生这边不做 i18n。
  */
 object LiteFileManager {
     fun list(context: Context, rawPath: String?): JSONObject {
@@ -26,9 +29,9 @@ object LiteFileManager {
         } else {
             File(requested)
         }
-        if (!directory.exists()) return error("目录不存在")
-        if (!directory.isDirectory) return error("不是目录")
-        if (!directory.canRead()) return error("没有读取权限")
+        if (!directory.exists()) return error("no_dir", "目录不存在")
+        if (!directory.isDirectory) return error("not_dir", "不是目录")
+        if (!directory.canRead()) return error("no_read_permission", "没有读取权限")
         val entries = JSONArray()
         directory.listFiles()
             ?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))
@@ -53,15 +56,15 @@ object LiteFileManager {
     fun copy(context: Context, src: String, dst: String, move: Boolean): JSONObject {
         val source = File(src)
         val destination = File(dst)
-        if (!source.exists()) return error("源文件不存在")
-        if (!source.isDirectory) return error("只能复制模组文件夹")
-        if (!isModDir(source)) return error("不是有效模组：缺少 mod.json")
-        if (!destination.isDirectory) return error("目标不是目录")
+        if (!source.exists()) return error("no_source", "源文件不存在")
+        if (!source.isDirectory) return error("copy_dir_only", "只能复制模组文件夹")
+        if (!isModDir(source)) return error("not_mod", "不是有效模组：缺少 mod.json")
+        if (!destination.isDirectory) return error("dest_not_dir", "目标不是目录")
         if (destination.absolutePath.startsWith(source.absolutePath + File.separator)) {
-            return error("不能复制到自身内部")
+            return error("copy_into_self", "不能复制到自身内部")
         }
         val target = File(destination, source.name)
-        if (target.exists()) return error("目标已存在：${source.name}")
+        if (target.exists()) return error("dest_exists", "目标已存在：${source.name}", source.name)
         return try {
             if (move) {
                 if (!source.renameTo(target)) {
@@ -72,20 +75,20 @@ object LiteFileManager {
                 source.copyRecursively(target, overwrite = false)
             }
             JSONObject().put("ok", true).put("target", target.absolutePath)
-        } catch (error: Exception) {
+        } catch (failure: Exception) {
             runCatching { if (target.exists()) target.deleteRecursively() }
-            error(error.message ?: "复制失败")
+            error("copy_failed", failure.message ?: "复制失败")
         }
     }
 
     fun zipMod(src: String, dst: String): JSONObject {
         val source = File(src)
         val destination = File(dst)
-        if (!source.isDirectory || !isModDir(source)) return error("只能导出有效模组文件夹")
-        val parent = source.parentFile ?: return error("模组路径无效")
-        if (!destination.isDirectory) return error("目标不是目录")
+        if (!source.isDirectory || !isModDir(source)) return error("export_dir_only", "只能导出有效模组文件夹")
+        val parent = source.parentFile ?: return error("bad_mod_path", "模组路径无效")
+        if (!destination.isDirectory) return error("dest_not_dir", "目标不是目录")
         val target = File(destination, "${source.name}.zip")
-        if (target.exists()) return error("目标已存在：${target.name}")
+        if (target.exists()) return error("dest_exists", "目标已存在：${target.name}", target.name)
         return try {
             java.util.zip.ZipOutputStream(target.outputStream().buffered()).use { zip ->
                 source.walkTopDown().filter { it.isFile }.forEach { file ->
@@ -96,27 +99,27 @@ object LiteFileManager {
                 }
             }
             JSONObject().put("ok", true).put("target", target.absolutePath)
-        } catch (error: Exception) {
+        } catch (failure: Exception) {
             runCatching { target.delete() }
-            error(error.message ?: "导出失败")
+            error("export_failed", failure.message ?: "导出失败")
         }
     }
 
     fun delete(path: String): JSONObject {
         val file = File(path)
-        if (!file.exists()) return error("文件不存在")
+        if (!file.exists()) return error("no_file", "文件不存在")
         return try {
-            if (!file.deleteRecursively()) error("删除失败")
+            if (!file.deleteRecursively()) error("delete_failed", "删除失败")
             JSONObject().put("ok", true)
-        } catch (error: Exception) {
-            error(error.message ?: "删除失败")
+        } catch (failure: Exception) {
+            error("delete_failed", failure.message ?: "删除失败")
         }
     }
 
     fun inspectZip(zipPath: String): JSONObject {
         val zip = File(zipPath)
         if (!zip.isFile || !zip.extension.equals("zip", ignoreCase = true)) {
-            return error("请选择一个 zip 文件")
+            return error("pick_zip", "请选择一个 zip 文件")
         }
         return try {
             java.util.zip.ZipInputStream(zip.inputStream().buffered()).use { input ->
@@ -126,26 +129,26 @@ object LiteFileManager {
                     if (entry.name.substringAfterLast('/') != "mod.json") continue
                     val text = input.readBytes().toString(Charsets.UTF_8)
                     val id = JSONObject(text).optString("id")
-                    if (id.isBlank()) return error("mod.json 缺少 id")
+                    if (id.isBlank()) return error("mod_json_no_id", "mod.json 缺少 id")
                     return JSONObject().put("ok", true).put("id", id)
                 }
             }
-            error("压缩包缺少 mod.json")
-        } catch (exception: Exception) {
-            error(exception.message ?: "不是有效模组压缩包")
+            error("zip_no_manifest", "压缩包缺少 mod.json")
+        } catch (failure: Exception) {
+            error("invalid_zip", failure.message ?: "不是有效模组压缩包")
         }
     }
 
     fun extractMod(context: Context, zipPath: String): JSONObject {
         val zip = File(zipPath)
         if (!zip.isFile || !zip.extension.equals("zip", ignoreCase = true)) {
-            return error("请选择一个 zip 文件")
+            return error("pick_zip", "请选择一个 zip 文件")
         }
         val result = ModStore.importZip(context, Uri.fromFile(zip))
         return if (result.optBoolean("ok")) {
             JSONObject().put("ok", true).put("id", result.optString("id"))
         } else {
-            error(result.optString("error", "解压失败"))
+            error(result.optString("code", "extract_failed"), result.optString("error", "解压失败"))
         }
     }
 
@@ -166,6 +169,8 @@ object LiteFileManager {
         }
     }
 
-    private fun error(message: String): JSONObject =
-        JSONObject().put("ok", false).put("error", message)
+    private fun error(code: String, message: String, name: String? = null): JSONObject =
+        JSONObject().put("ok", false).put("code", code).put("error", message).apply {
+            if (name != null) put("name", name)
+        }
 }
