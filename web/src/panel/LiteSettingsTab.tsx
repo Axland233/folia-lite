@@ -121,7 +121,7 @@ const SettingsSection = ({ title, children }: {
                     onClick={() => setOpen(false)}
                 >
                     <div
-                        className="flex max-h-[calc(100vh-24px)] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border shadow-2xl"
+                        className="st-window relative flex max-h-[calc(100vh-24px)] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border shadow-2xl"
                         style={{
                             background: 'var(--st-win, #1a1a1d)',
                             borderColor: 'var(--st-line2, rgba(255,255,255,.14))',
