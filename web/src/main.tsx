@@ -32,9 +32,9 @@ import './app/spectrum';
 const sourceLabels: Record<LiteLanguage, Record<string, string>> = {
     'zh-CN': { all: '全部', netease: '网易云音乐', qq: 'QQ 音乐', kugou: '酷狗音乐', qishui: '汽水音乐', lrclib: 'LRCLIB' },
     'zh-TW': { all: '全部', netease: '網易雲音樂', qq: 'QQ 音樂', kugou: '酷狗音樂', qishui: '汽水音樂', lrclib: 'LRCLIB' },
-    en: { all: 'All', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Qishui Music', lrclib: 'LRCLIB' },
-    in: { all: 'Semua', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Qishui Music', lrclib: 'LRCLIB' },
-    vi: { all: 'Tất cả', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Qishui Music', lrclib: 'LRCLIB' },
+    en: { all: 'All', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Soda Music', lrclib: 'LRCLIB' },
+    in: { all: 'Semua', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Soda Music', lrclib: 'LRCLIB' },
+    vi: { all: 'Tất cả', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Soda Music', lrclib: 'LRCLIB' },
 };
 
 const withLite = (base: Record<string, unknown>, language: LiteLanguage) => ({
@@ -63,6 +63,16 @@ i18n.use(initReactI18next).init({
     interpolation: { escapeValue: false },
     returnNull: false,
 });
+
+/*
+ * 宿主的 i18n/config 也会在模块加载时 init 同一个 i18next 实例（默认按系统语言），
+ * 它的异步 init 有时会在我们之后落地，把语言又拉回系统语言，导致歌词来源名/「逐字」
+ * 这些走宿主 t() 的文案不跟精简版的语言。这里在 init / 页面 load 后再压一次。
+ */
+const enforceLiteLanguage = () => applyLiteLanguage(readLiteLanguagePreference());
+i18n.on('initialized', enforceLiteLanguage);
+window.setTimeout(enforceLiteLanguage, 0);
+window.addEventListener('load', enforceLiteLanguage, { once: true });
 
 // 帧率上限在 frameRateLimiter 模块求值时安装（每个 WebView 启动时按 localStorage 生效），
 // frameRateBoot 只补运行中的 storage 事件和原生广播。
