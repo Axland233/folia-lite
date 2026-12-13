@@ -13,6 +13,7 @@ import { control, exitApp, lanConnect, lanScan, resumeSystemPlayback, scanQrImag
 import { useLiteFloatingControls } from '../app/useLiteFloatingControls';
 import type { LiteModel } from '../app/useLiteModel';
 import LiteEmptyWall from '../panel/LiteEmptyWall';
+import LitePanel from '../panel/LitePanel';
 
 // src/pages/LiteWallPage.tsx
 // 精简版的电台墙：整面墙交给原版 Lattice（原版的两张卡、返回按钮、定位按钮、卡片控制条都在），
@@ -55,6 +56,7 @@ export default function LiteWallPage({ model, onOpenPlayer }: Props) {
     const [resuming, setResuming] = useState(false);
     const [noTarget, setNoTarget] = useState(false);
     const [revealing, setRevealing] = useState(false);
+    const [emptyPanelOpen, setEmptyPanelOpen] = useState(false);
 
     const songKey = model.song ? getPlaybackSongKey(model.song) : '';
     const [deck, setDeck] = useState<WallDeck>(() => ({
@@ -257,6 +259,28 @@ export default function LiteWallPage({ model, onOpenPlayer }: Props) {
                         model.refresh();
                     }}
                 />
+            )}
+
+            {!model.song && (
+                <>
+                    <div className="pointer-events-none absolute inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+52px)] z-10 px-4">
+                        <div className="h-0.5 overflow-hidden rounded-full bg-white/15">
+                            <div className="h-full w-0 rounded-full bg-white/45" />
+                        </div>
+                        <div className="mt-1 flex justify-between text-[10px] tabular-nums text-white/35">
+                            <span>0:00</span><span>--:--</span>
+                        </div>
+                    </div>
+                    <LitePanel
+                        model={model}
+                        isOpen={emptyPanelOpen}
+                        onToggle={() => setEmptyPanelOpen(open => !open)}
+                        onOpenSubtitleSettings={() => {}}
+                        onStartHud={() => {}}
+                        onOpenSleepTimer={() => {}}
+                        onClosePanel={() => setEmptyPanelOpen(false)}
+                    />
+                </>
             )}
 
             {isCurrentSongPosterVisible ? (
