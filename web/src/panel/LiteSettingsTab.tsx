@@ -229,44 +229,90 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         }
         const seen = new Set<string>();
         const next: { label: string }[] = [];
+        const add = (label: string) => {
+            const value = label.trim();
+            if (!value || value.length > 80 || seen.has(value) || !value.toLowerCase().includes(query)) return;
+            seen.add(value);
+            next.push({ label: value });
+        };
+        // 先放页面上真实存在的控件，i18n 只作兜底，避免搜出一堆提示文案。
         document.querySelectorAll<HTMLElement>('.lite-panel [role="group"]').forEach(row => {
-            const label = (row.innerText || '').split('\n')[0].trim();
-            if (!label || seen.has(label) || !label.toLowerCase().includes(query)) return;
-            seen.add(label);
-            next.push({ label });
+            add((row.innerText || '').split('\n')[0]);
         });
         document.querySelectorAll<HTMLElement>('.lite-panel [aria-label]').forEach(control => {
             const label = (control.getAttribute('aria-label') || '').trim();
-            if (label.length < 2 || seen.has(label) || !label.toLowerCase().includes(query)) return;
             if (/[+−-]\s*$/.test(label)) return;
             if (/^(close|open|back|more|previous|next|关闭|打开|返回|更多|上一个|下一个)$/i.test(label)) return;
-            seen.add(label);
-            next.push({ label });
+            add(label);
         });
-        setSettingResults(next.slice(0, 8));
-    }, [settingSearch]);
+        const i18nMatches: string[] = [];
+        const languages = ['en', 'zh-CN', 'zh-TW', 'in', 'vi'];
+        const walk = (value: unknown, prefix: string): void => {
+            if (!value || typeof value !== 'object') return;
+            for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+                const path = prefix ? `${prefix}.${key}` : key;
+                if (item && typeof item === 'object') {
+                    walk(item, path);
+                } else if (typeof item === 'string' && item.toLowerCase().includes(query)) {
+                    if (!/^(settings|lite|options|link|ui|localMusic)\./i.test(path)) return;
+                    if (/(toast|dialog|placeholder|status|error|success)/i.test(path)) return;
+                    const translated = String(i18n.t(path));
+                    if (translated && translated !== path && !i18nMatches.includes(translated)) i18nMatches.push(translated);
+                }
+            }
+        };
+        for (const language of languages) {
+            const bundle = i18n.getResourceBundle(language, 'translation');
+            if (bundle) walk(bundle, '');
+        }
+        i18nMatches.forEach(add);
+        setSettingResults(next.slice(0, 12));
+    }, [settingSearch, i18n]);
 
-    const jumpToSetting = (label: string) => {
+    const findSettingElement = (label: string): HTMLElement | null => {
         const rows = Array.from(document.querySelectorAll<HTMLElement>('.lite-panel [role="group"]'));
-        const row = rows.find(item => (item.innerText || '').split('\n')[0].trim() === label)
-            ?? Array.from(document.querySelectorAll<HTMLElement>('.lite-panel [aria-label]'))
-                .find(item => (item.getAttribute('aria-label') || '').trim() === label);
+        const row = rows.find(item => (item.innerText || '').split('\n')[0].trim() === label);
+        if (row) return row;
+        const control = Array.from(document.querySelectorAll<HTMLElement>('[aria-label]'))
+            .find(item => (item.getAttribute('aria-label') || '').trim() === label);
+        if (control) return control;
+        return Array.from(document.querySelectorAll<HTMLElement>('.lite-panel button, .lite-panel span, .lite-panel div'))
+            .find(item => item.children.length === 0 && (item.textContent || '').trim() === label) ?? null;
+    };
+
+    const flashSetting = (element: HTMLElement) => {
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        element.classList.add('lite-setting-flash');
+        window.setTimeout(() => element.classList.remove('lite-setting-flash'), 1200);
+    };
+
+    const jumpToSetting = async (label: string) => {
         setSettingSearch('');
         setSettingResults([]);
-        if (!row) return;
-        const openButton = Array.from(row.querySelectorAll('button')).find(button => (
+        let target = findSettingElement(label);
+        if (!target) {
+            // 设置分区是弹层：逐个打开，在弹层里继续找，找不到就关掉。
+            const sectionButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.lite-panel [role="group"] button'))
+                .filter(button => /^(open|打开|開啟|打开设置)$/i.test((button.textContent || '').trim()));
+            for (const button of sectionButtons) {
+                button.click();
+                await new Promise(resolve => window.setTimeout(resolve, 260));
+                target = findSettingElement(label);
+                if (target) break;
+                document.querySelector<HTMLElement>('.lite-modal-in')?.click();
+                await new Promise(resolve => window.setTimeout(resolve, 160));
+            }
+        }
+        if (!target) return;
+        const openButton = Array.from(target.querySelectorAll('button')).find(button => (
             /^(open|打开|開啟|打开设置)$/i.test((button.textContent || '').trim())
         ));
-        const popoverTrigger = row.matches('[aria-haspopup="true"]')
-            ? row
-            : row.querySelector<HTMLElement>('[aria-haspopup="true"]');
+        const popoverTrigger = target.matches('[aria-haspopup="true"]')
+            ? target
+            : target.querySelector<HTMLElement>('[aria-haspopup="true"]');
         if (openButton) openButton.click();
         else popoverTrigger?.click();
-        window.setTimeout(() => {
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            row.classList.add('lite-setting-flash');
-            window.setTimeout(() => row.classList.remove('lite-setting-flash'), 1200);
-        }, openButton ? 260 : 0);
+        window.setTimeout(() => flashSetting(target), openButton ? 260 : 0);
     };
 
     const lanHint = (() => {
