@@ -41,6 +41,11 @@ const { commandPinyinPlugin } = await import(
     pathToFileURL(path.join(folia, 'dev/pinyin/commandPinyinPlugin.mjs')).href
 );
 
+/** 繁体中文由宿主的 zh-CN 在构建期转换，和宿主自己的做法一致。 */
+const { traditionalLocalePlugin } = await import(
+    pathToFileURL(path.join(folia, 'dev/i18n/traditionalLocalePlugin.mjs')).href
+);
+
 /**
  * 原版仓库只读，Lite 需要的几处行为差异靠构建时改源码。Vite 8 的 normal transform 拿到的是
  * 已经过 TS/JSX 转换的代码（括号、缩进、引号都和源码不同），所以这里用容忍格式的正则。
@@ -382,17 +387,7 @@ export default defineConfig({
                 return { code: patched, map: null };
             },
         },
-        {
-            name: 'folia-lite-locale',
-            resolveId(id: string) {
-                if (id === 'virtual:folia-locale-zh-TW') return '\0folia-lite-locale';
-                return null;
-            },
-            load(id: string) {
-                if (id === '\0folia-lite-locale') return 'export default {};';
-                return null;
-            },
-        },
+        traditionalLocalePlugin(),
     ],
     resolve: {
         // 原版源码在 ../folia-major 里，有自己的一份 react；web 这边也装了一份。

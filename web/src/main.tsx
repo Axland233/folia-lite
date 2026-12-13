@@ -4,7 +4,13 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import en from '@/i18n/locales/en';
 import zhCN from '@/i18n/locales/zh-CN';
+import zhTW from 'virtual:folia-locale-zh-TW';
+import ind from '@/i18n/locales/in';
+import vi from '@/i18n/locales/vi';
+import { liteLocales, type LiteLanguage } from './i18n/liteLocales';
+import { applyLiteLanguage, readLiteLanguagePreference } from './i18n/liteLanguage';
 import './tw.css';
 import '@/components/modal/settings/kit/kit.css';
 import './lite.css';
@@ -20,26 +26,38 @@ import './app/spectrum';
 // 这里只装语言、全局样式和外壳；数据由 app/useLiteModel 从原生桥读。
 
 // Lite 自己注册的歌词来源名：原版匹配窗口的来源页签从这里取名字。
-const translation = {
-    ...zhCN,
-    options: {
-        ...(zhCN as any).options,
-        playerControlSlotAction_hud: 'HUD 投影',
-    },
-    liteLyrics: {
-        all: '全部',
-        netease: '网易云音乐',
-        qq: 'QQ 音乐',
-        kugou: '酷狗音乐',
-        qishui: '汽水音乐',
-        lrclib: 'LRCLIB',
-    },
+// 语言集合和宿主一致；上游组件的文案直接用宿主自己的 locale 文件。
+const sourceLabels: Record<LiteLanguage, Record<string, string>> = {
+    'zh-CN': { all: '全部', netease: '网易云音乐', qq: 'QQ 音乐', kugou: '酷狗音乐', qishui: '汽水音乐', lrclib: 'LRCLIB' },
+    'zh-TW': { all: '全部', netease: '網易雲音樂', qq: 'QQ 音樂', kugou: '酷狗音樂', qishui: '汽水音樂', lrclib: 'LRCLIB' },
+    en: { all: 'All', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Qishui Music', lrclib: 'LRCLIB' },
+    in: { all: 'Semua', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Qishui Music', lrclib: 'LRCLIB' },
+    vi: { all: 'Tất cả', netease: 'NetEase Cloud Music', qq: 'QQ Music', kugou: 'Kugou Music', qishui: 'Qishui Music', lrclib: 'LRCLIB' },
 };
 
+const withLite = (base: Record<string, unknown>, language: LiteLanguage) => ({
+    ...base,
+    options: {
+        ...(base as { options?: Record<string, unknown> }).options,
+        playerControlSlotAction_hud: 'HUD',
+    },
+    liteLyrics: sourceLabels[language],
+    lite: liteLocales[language],
+});
+
+const initialLanguage = applyLiteLanguage(readLiteLanguagePreference());
+
 i18n.use(initReactI18next).init({
-    lng: 'zh-CN',
+    lng: initialLanguage,
     fallbackLng: 'zh-CN',
-    resources: { 'zh-CN': { translation } },
+    supportedLngs: ['en', 'zh-CN', 'zh-TW', 'in', 'vi'],
+    resources: {
+        en: { translation: withLite(en, 'en') },
+        'zh-CN': { translation: withLite(zhCN, 'zh-CN') },
+        'zh-TW': { translation: withLite(zhTW as Record<string, unknown>, 'zh-TW') },
+        in: { translation: withLite(ind, 'in') },
+        vi: { translation: withLite(vi, 'vi') },
+    },
     interpolation: { escapeValue: false },
     returnNull: false,
 });

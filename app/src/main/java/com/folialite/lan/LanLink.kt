@@ -90,12 +90,16 @@ object LanLink {
     /** 电脑音量（0..1）和静音；联动设置里的音量条用它回显。 */
     @Volatile private var lanVolume: Float = 0f
     @Volatile private var lanMuted: Boolean = false
+    /** 电脑 UI 的语言：手机连上后跟着它切界面语言。 */
+    @Volatile private var lanLocale: String = ""
 
     fun stylesJson(): JSONObject? = lanStyles
 
     fun volume(): Float = lanVolume
 
     fun muted(): Boolean = lanMuted
+
+    fun locale(): String = lanLocale
 
     /** 调电脑音量（0..1）；和电脑上拖音量条一样。 */
     fun setVolume(value: Float) {
@@ -202,6 +206,7 @@ object LanLink {
         lanStyles = null
         lanVolume = 0f
         lanMuted = false
+        lanLocale = ""
         MediaRepo.setExternalActive(false)
         // 歌词解除远端锁定，回到本机匹配（否则断开后一直停在「等待电脑发送歌词」）。
         runCatching { com.folialite.lyrics.LyricRepo.onLanDisconnected() }
@@ -490,6 +495,7 @@ object LanLink {
         // 电脑音量/静音：联动设置里的音量条回显，拖一下把 volume 命令发回去。
         lanVolume = json.optDouble("volume", 0.0).toFloat().coerceIn(0f, 1f)
         lanMuted = json.optBoolean("muted", false)
+        lanLocale = json.optString("locale").take(16)
         /*
          * 谁在放谁说了算：
          *   · 电脑真有歌 → 接管 MediaRepo（手机显示电脑的内容，系统会话暂停轮询）；

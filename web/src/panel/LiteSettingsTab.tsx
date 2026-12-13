@@ -9,6 +9,8 @@ import { GroupLine } from '@/components/panelTab/shell/GroupLine';
 import { PanelIconButton } from '@/components/panelTab/shell/PanelIconButton';
 import { PanelRow } from '@/components/panelTab/shell/PanelRow';
 import { QuickControlChip } from '@/components/shared/QuickControlChip';
+import { Select } from '@/components/modal/settings/kit/Select';
+import { readLiteLanguagePreference, setLiteLanguagePreference, type LiteLanguagePreference } from '../i18n/liteLanguage';
 import ModeStepperRow from '@/components/panelTab/controls/ModeStepperRow';
 import type { VisualizerSettingsPanelProps } from '@/components/visualizer/definition';
 import type { VisualizerBackgroundActions } from '@/components/visualizer/backgrounds/definition';
@@ -169,7 +171,7 @@ const SettingsSection = ({ title, children }: {
 };
 
 export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStartHud, onOpenSleepTimer, onClosePanel }: Props) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const translate = (key: string) => t(key) as string;
     const [stylePickerOpen, setStylePickerOpen] = useState(false);
     const [backgroundPickerOpen, setBackgroundPickerOpen] = useState(false);
@@ -177,6 +179,15 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [remoteStylePickerOpen, setRemoteStylePickerOpen] = useState(false);
     const [remoteBackgroundPickerOpen, setRemoteBackgroundPickerOpen] = useState(false);
     const [remoteStyleParamsOpen, setRemoteStyleParamsOpen] = useState(false);
+    const [languagePref, setLanguagePref] = useState<LiteLanguagePreference>(readLiteLanguagePreference());
+    const languageKeyByCode: Record<string, string> = {
+        'zh-CN': 'zhCN',
+        'zh-TW': 'zhTW',
+        en: 'en',
+        in: 'in',
+        vi: 'vi',
+    };
+    const currentLanguageLabel = t(`lite.language.${languageKeyByCode[i18n.language] ?? 'en'}`);
     const [backgroundParamsOpen, setBackgroundParamsOpen] = useState(false);
     const [keepAwake, setKeepAwake] = useState(model.state.keepScreenOn);
     const [foliaLink, setFoliaLinkState] = useState(Boolean(model.state.folia?.switchOn));
@@ -202,11 +213,11 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         setLanTarget(lan?.target === 'lan' ? 'lan' : 'device');
     }, [lan?.target]);
     const lanHint = (() => {
-        if (lanConnected) return `已连上 ${lan?.host}:${lan?.port}，播放控制走电脑`;
-        if (lan?.scanning) return '正在扫同一 Wi-Fi 上的电脑…';
+        if (lanConnected) return t('lite.link.connectedHint');
+        if (lan?.scanning) return t('lite.link.scanningHint');
         if (lan?.error) return lan.error;
-        if (peers.length > 0) return `找到 ${peers.length} 台：${peers.map(peer => peer.host).join('、')}，输入电脑上的配对码连接`;
-        return '点「扫描」找同一 Wi-Fi 上开着「Folia 联动」的电脑';
+        if (peers.length > 0) return t('lite.link.peersFound', { count: peers.length, hosts: peers.map(peer => peer.host).join(', ') });
+        return t('lite.link.scanHint');
     })();
     useEffect(() => {
         if (!foliaLink) return;
@@ -740,7 +751,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     return (
         <div>
                 {remoteStyles ? (
-                    <PanelRow label="场景" hint="需在电脑上切换：模组接口还没有场景（上游 #1453）；手机这边先只同步歌词样式、背景和动画强度" />
+                    <PanelRow label={t('lite.link.scene')} hint={t('lite.link.sceneHint')} />
                 ) : (
                     <SceneRow
                         open={scenePickerOpen}
@@ -748,6 +759,24 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         onOpenMore={() => setSceneSettingsOpen(true)}
                     />
                 )}
+
+            <PanelRow label={t('lite.language.title')} hint={`${t('lite.language.hint')} ${t('lite.language.current', { language: currentLanguageLabel })}`}>
+                <Select
+                    value={languagePref}
+                    options={[
+                        { value: 'system', label: t('lite.language.system') },
+                        { value: 'zh-CN', label: t('lite.language.zhCN') },
+                        { value: 'zh-TW', label: t('lite.language.zhTW') },
+                        { value: 'en', label: t('lite.language.en') },
+                        { value: 'in', label: t('lite.language.in') },
+                        { value: 'vi', label: t('lite.language.vi') },
+                    ]}
+                    onChange={(next) => {
+                        setLanguagePref(next);
+                        setLiteLanguagePreference(next);
+                    }}
+                />
+            </PanelRow>
 
             <LyricPreviewProvider
                 clock={previewClock}
@@ -784,7 +813,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         params={remoteStyles ? (
                             remoteCurrentMode?.kind === 'builtin' && (remoteCurrentMode.tuningCount ?? 0) > 0 ? (
                                 <span className="rounded-lg bg-[var(--st-fill)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
-                                    {remoteCurrentMode.tuningCount} 项参数
+                                    {t('lite.common.params', { count: remoteCurrentMode.tuningCount })}
                                 </span>
                             ) : null
                         ) : (
@@ -829,7 +858,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 onClick={resetStyleTuning}
                                 className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
                             >
-                                <RotateCcw size={11} /> 恢复默认
+                                <RotateCcw size={11} /> {t('lite.common.reset')}
                             </button>
                         )}
                     </div>
@@ -882,7 +911,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             onClick={() => resetLanStyle()}
                             className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
                         >
-                            <RotateCcw size={11} /> 恢复默认
+                            <RotateCcw size={11} /> {t('lite.common.reset')}
                         </button>
                     </div>
                     {remoteCurrentMode?.kind === 'mod' ? (
@@ -908,7 +937,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 onClick={resetBackgroundTuning}
                                 className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
                             >
-                                <RotateCcw size={11} /> 恢复默认
+                                <RotateCcw size={11} /> {t('lite.common.reset')}
                             </button>
                         )}
                     </div>
@@ -999,8 +1028,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 「电脑版」= 同一 Wi-Fi 上的桌面版 Folia（数据从电脑来）；
                 「KT 版」= 同一台手机上的 Folia（妙控窗、专属遥控器原来的用法）。
                 只有数据来源不同，控制界面一律用原来那套。 */}
-            <SettingsSection title="Folia 联动">
-                <PanelRow label="Folia 专属遥控器" hint="联动的总开关：关掉后不连 Folia、也不连电脑，回到通用遥控器">
+            <SettingsSection title={t('lite.link.title')}>
+                <PanelRow label={t('lite.link.switch')} hint={t('lite.link.switchHint')}>
                     <Toggle
                         checked={foliaLink}
                         onChange={value => {
@@ -1010,16 +1039,16 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     />
                 </PanelRow>
                 <PanelRow
-                    label="联动目标"
+                    label={t('lite.link.target')}
                     hint={lanTarget === 'lan'
-                        ? '连同一 Wi-Fi 上的电脑版 Folia：手机上看它的歌词、进度和队列，控制也发回电脑'
-                        : '用同一台手机上的 Kotlin 版 Folia：妙控窗、专属遥控器原来的用法'}
+                        ? t('lite.link.targetHint')
+                        : t('lite.link.deviceHint')}
                 >
                     <Segmented
                         value={lanTarget}
                         options={[
-                            { value: 'lan', label: '电脑版' },
-                            { value: 'device', label: 'KT 版' },
+                            { value: 'lan', label: t('lite.link.lan') },
+                            { value: 'device', label: t('lite.link.device') },
                         ]}
                         onChange={value => {
                             const next = value === 'lan' ? 'lan' : 'device';
@@ -1031,29 +1060,29 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 {foliaLink && lanTarget === 'lan' && (
                     <>
                         <PanelRow
-                            label="局域网"
+                            label={t('lite.link.network')}
                             hint={lanHint}
                         >
                             <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
-                                {lanConnected ? (lan?.name || lan?.host) : (lan?.scanning ? '扫描中…' : '未连接')}
+                                {lanConnected ? (lan?.name || lan?.host) : (lan?.scanning ? t('lite.link.scanning') : t('lite.link.unpaired'))}
                             </span>
                             <button
                                 type="button"
                                 onClick={() => lanScan()}
                                 className="ml-2 rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
                             >
-                                {lan?.scanning ? '扫描中…' : '扫描'}
+                                {lan?.scanning ? t('lite.link.scanning') : t('lite.link.scan')}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => scanQrImage()}
                                 className="ml-2 rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
                             >
-                                相册扫码
+                                {t('lite.link.scanQr')}
                             </button>
                         </PanelRow>
                         {peers.length > 0 && !lanConnected && (
-                            <PanelRow label="配对码" hint="电脑「Folia 联动」设置页上的 6 位数字">
+                            <PanelRow label={t('lite.link.pairCode')} hint={t('lite.link.pairCodeHint')}>
                                 <input
                                     value={lanCode}
                                     onChange={event => setLanCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -1066,12 +1095,12 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                     onClick={() => lanConnect(lanCode)}
                                     className="ml-2 rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
                                 >
-                                    连接
+                                    {t('lite.link.connect')}
                                 </button>
                             </PanelRow>
                         )}
                         {lanConnected && (
-                            <PanelRow label="已连接" hint={`${lan?.host}:${lan?.port} · 播放控制走电脑`}>
+                            <PanelRow label={t('lite.link.connected')} hint={t('lite.link.connectedAt', { host: `${lan?.host}:${lan?.port}` })}>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -1080,25 +1109,23 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                     }}
                                     className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
                                 >
-                                    断开
+                                    {t('lite.link.disconnect')}
                                 </button>
                             </PanelRow>
                         )}
                         {lanConnected && (
                             <div className="mx-1 mb-1 rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[10px] leading-4 text-[color:var(--st-t2)]">
-                                电脑的歌词样式、背景和动画强度就在本页最上面的「歌词样式 / 背景类型」两行里直接改，
-                                和电脑播放页是同一套控件。「更多设置」里能调内置样式的参数、恢复默认；
-                                模组样式自己的参数要在电脑上改。
+                                {t('lite.link.styleHint')}
                             </div>
                         )}
                         {lanConnected && (
                             <PanelRow
-                                label="Folia 音量"
-                                hint={lan?.muted ? '电脑上的 Folia 已静音' : `${Math.round(lanVolumeDraft * 100)}%（电脑上 Folia 自己的音量，不是系统音量）`}
+                                label={t('lite.link.volume')}
+                                hint={lan?.muted ? t('lite.link.muted') : t('lite.link.volumeValue', { percent: Math.round(lanVolumeDraft * 100) })}
                             >
                                 <button
                                     type="button"
-                                    aria-label={lan?.muted ? '取消静音' : '静音'}
+                                    aria-label={lan?.muted ? t('lite.link.unmute') : t('lite.link.mute')}
                                     onClick={() => setLanMuted(!lan?.muted)}
                                     className="mr-1 rounded-lg p-1.5 text-[color:var(--st-t2)] hover:bg-[var(--st-fill)]"
                                 >
@@ -1123,8 +1150,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         )}
                         {!lanConnected && (
                             <div className="mx-1 mb-1 rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[10px] leading-4 text-[color:var(--st-t2)]">
-                                电脑上要先装「安卓遥控器」模组：Folia 桌面版 → 设置 → 模组 → 模组市场，搜「安卓遥控器」安装。
-                                装好后打开它的设置页，就能看到二维码和 6 位配对码。手机和电脑连同一个 Wi-Fi。
+                                {t('lite.link.guide')}
                             </div>
                         )}
                     </>

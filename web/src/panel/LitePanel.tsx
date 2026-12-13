@@ -50,13 +50,13 @@ export default function LitePanel({ model, isOpen, onToggle, onOpenSubtitleSetti
     };
 
     const tabs = [
-        { id: 'cover' as const, label: t('panel.cover'), icon: Disc },
+        { id: 'cover' as const, label: t('lite.tab.cover'), icon: Disc },
         { id: 'ai' as const, label: 'AI', icon: Sparkles },
-        { id: 'settings' as const, label: '设置', icon: Settings },
-        { id: 'lyrics' as const, label: t('localMusic.lyrics'), icon: FileText },
-        { id: 'queue' as const, label: '队列', icon: ListMusic },
-        { id: 'about' as const, label: '关于', icon: Info },
-        { id: 'mods' as const, label: '模组', icon: Boxes },
+        { id: 'settings' as const, label: t('lite.tab.settings'), icon: Settings },
+        { id: 'lyrics' as const, label: t('lite.tab.lyrics'), icon: FileText },
+        { id: 'queue' as const, label: t('lite.tab.queue'), icon: ListMusic },
+        { id: 'about' as const, label: t('lite.tab.about'), icon: Info },
+        { id: 'mods' as const, label: t('lite.tab.mods'), icon: Boxes },
     ];
 
     return (
