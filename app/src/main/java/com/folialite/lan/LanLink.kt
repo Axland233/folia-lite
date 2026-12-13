@@ -467,8 +467,11 @@ object LanLink {
             val title = it.optString("title")
             val artist = it.optString("artist")
             val trackKey = "lan:" + it.optString("key").ifBlank { "$title|$artist" }
-            // 模组接口没有封面：手机按歌名/歌手自己搜一张，命中再补进当前曲。
-            val cover = CoverRepo.coverFor(title, artist) { url -> MediaRepo.updateExternalCover(trackKey, url) }
+            // 电脑模组现在会带当前封面 URL；能直接加载就直接用，拿不到再按歌名/歌手自己搜。
+            val remoteCover = it.optString("cover").takeIf { url ->
+                url.startsWith("https://") || url.startsWith("http://") || url.startsWith("data:image/")
+            }
+            val cover = remoteCover ?: CoverRepo.coverFor(title, artist) { url -> MediaRepo.updateExternalCover(trackKey, url) }
             Track(
                 // 前缀让局域网曲目和系统媒体会话的 key 不会撞：撞了会误判成「同一首」而不重建。
                 key = trackKey,
