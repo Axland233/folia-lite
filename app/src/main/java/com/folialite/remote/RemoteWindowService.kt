@@ -164,6 +164,7 @@ class RemoteWindowService : Service() {
         handler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(themeReceiver) }
         widthAnimator?.cancel()
+        persistWindowPosition()
         unlockView?.let { runCatching { windowManager.removeView(it) } }
         unlockView = null
         webView?.let { view ->
@@ -231,42 +232,63 @@ class RemoteWindowService : Service() {
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             y = (28 * density).toInt()
+            // 上次拖到的位置：窗口尺寸可能变了，先按保存值放，随后 clampWindow() 收回屏幕内。
+            if (Prefs.remoteWindowX != Int.MIN_VALUE && Prefs.remoteWindowY != Int.MIN_VALUE) {
+                x = Prefs.remoteWindowX
+                y = Prefs.remoteWindowY
+            }
         }
         this.params = params
         webView = view
         runCatching { windowManager.addView(view, params) }
         installDrag(view, params, density)
         applyLockState()
+        clampWindow()
         instance = this
         running = true
         updateFilterVisibility(force = true)
     }
 
-    /** 锁定时整个小窗触摸穿透，只保留右上角一个可点的解锁块。 */
+    /** 妙控窗的固定 flags：不抢焦点、窗口外照样交给下层、允许超出屏幕边缘。 */
+    private fun baseWindowFlags(): Int = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+
+    /**
+     * Android 12 起，触摸「穿过」悬浮窗会被系统拦下来：只要窗口的遮挡不透明度
+     * （LayoutParams.alpha）超过 InputManager 给的上限（默认 0.8），下层 App 就收不到这次触摸。
+     *
+     * 以前锁定只加了 FLAG_NOT_TOUCHABLE，那只是「窗口自己不收触摸」，下层依旧点不动——
+     * 表现就是锁了妙控窗以后，窗口下面那块屏幕跟死了一样。锁定时必须把窗口 alpha 压到上限。
+     */
+    private fun maxObscuringOpacityForTouch(): Float = if (Build.VERSION.SDK_INT >= 31) {
+        runCatching {
+            (getSystemService(Context.INPUT_SERVICE) as android.hardware.input.InputManager)
+                .maximumObscuringOpacityForTouch
+        }.getOrDefault(0.8f)
+    } else {
+        1f
+    }
+
+    /** 锁定时整个小窗触摸穿透；解锁统一回 App 设置里点。 */
     private fun applyLockState() {
         val view = webView ?: return
         val params = params ?: return
         val locked = Prefs.remoteWindowLocked
         params.flags = if (locked) {
-            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            baseWindowFlags() or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         } else {
-            params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            baseWindowFlags()
         }
+        params.alpha = if (locked) maxObscuringOpacityForTouch() else 1f
         val ratio = 176f
         val baseWidth = minOf((resources.displayMetrics.widthPixels * 0.9f).toInt(), (760 * resources.displayMetrics.density).toInt())
         params.width = (baseWidth * Prefs.remoteWindowScale * (if (locked) 0.75f else 1f)).toInt()
         params.height = (params.width * ratio / 594f).toInt()
         runCatching { windowManager.updateViewLayout(view, params) }
-        if (locked) {
-            // 锁定后整窗穿透；不再放任何解锁触控块，统一回 App 设置里解锁。
-            unlockView?.let { runCatching { windowManager.removeView(it) } }
-            unlockView = null
-            unlockParams = null
-        } else {
-            unlockView?.let { runCatching { windowManager.removeView(it) } }
-            unlockView = null
-            unlockParams = null
-        }
+        unlockView?.let { runCatching { windowManager.removeView(it) } }
+        unlockView = null
+        unlockParams = null
         clampWindow()
         updateUnlockPosition()
     }
@@ -361,6 +383,14 @@ class RemoteWindowService : Service() {
         params.y = params.y.coerceIn(0, maxY)
         runCatching { windowManager.updateViewLayout(view, params) }
         updateUnlockPosition()
+        persistWindowPosition()
+    }
+
+    /** 记住这次拖到哪儿：下次拉起妙控窗（含被系统回收后重开）还放回原处。 */
+    private fun persistWindowPosition() {
+        val params = params ?: return
+        Prefs.remoteWindowX = params.x
+        Prefs.remoteWindowY = params.y
     }
 
     /** 拖动卡片移动悬浮窗；点击仍然交给 WebView，不影响播放按钮。 */
@@ -404,7 +434,10 @@ class RemoteWindowService : Service() {
                     }
                 }
                 android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> dragging = false
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (dragging) persistWindowPosition()
+                    dragging = false
+                }
             }
             false
         }

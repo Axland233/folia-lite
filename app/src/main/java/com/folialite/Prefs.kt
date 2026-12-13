@@ -263,6 +263,18 @@ object Prefs {
         get() = sp.getBoolean("remote_window_locked", false)
         set(value) = sp.edit().putBoolean("remote_window_locked", value).apply()
 
+    /**
+     * 妙控窗上次拖到哪儿（相对窗口 gravity 的偏移，见 RemoteWindowService）。
+     * `Int.MIN_VALUE` 表示还没拖过，用默认的底部居中；换屏幕尺寸时由 clampWindow 收回可见范围。
+     */
+    var remoteWindowX: Int
+        get() = sp.getInt("remote_window_x", Int.MIN_VALUE)
+        set(value) = sp.edit().putInt("remote_window_x", value).apply()
+
+    var remoteWindowY: Int
+        get() = sp.getInt("remote_window_y", Int.MIN_VALUE)
+        set(value) = sp.edit().putInt("remote_window_y", value).apply()
+
     var remoteLyricRows: String
         get() = sp.getString("remote_lyric_rows", "[\"original\",\"auto\",\"original\",\"none\"]")
             ?: "[\"original\",\"auto\",\"original\",\"none\"]"

@@ -64,7 +64,7 @@ import { LiteCollapse } from './LiteCollapse';
 import { openSetting, searchSettings, type LiteSettingEntry } from './liteSettingsIndex';
 import { useLiteOverlayClose } from './useLiteOverlayClose';
 
-import { lt } from '../i18n/liteT';
+import { lt, ltp } from '../i18n/liteT';
 // src/panel/LiteSettingsTab.tsx
 // 面板的「设置」页：字幕设置、HUD 投影、歌词样式、动画参数、背景与背景参数、帧率限制、常亮和歌词字号。
 // 原「控制」页里的东西全搬到这里；帧率限制是这次新加的（原版 VISUALIZER_FRAME_RATE_OPTIONS）。
@@ -189,6 +189,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [remoteStyleParamsOpen, setRemoteStyleParamsOpen] = useState(false);
     const [settingSearch, setSettingSearch] = useState('');
     const [settingResults, setSettingResults] = useState<LiteSettingEntry[]>([]);
+    const [searchHint, setSearchHint] = useState('');
     const [languagePref, setLanguagePref] = useState<LiteLanguagePreference>(readLiteLanguagePreference());
     const languageKeyByCode: Record<string, string> = {
         'zh-CN': 'zhCN',
@@ -236,7 +237,21 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const jumpToSetting = async (entry: LiteSettingEntry) => {
         setSettingSearch('');
         setSettingResults([]);
-        await openSetting(entry, (key, fallback) => (key ? String(t(key, { defaultValue: fallback })) : fallback));
+        const translate = (key: string, fallback: string) => (key ? String(t(key, { defaultValue: fallback })) : fallback);
+        const result = await openSetting(entry, translate);
+        if (result.status === 'gated') {
+            setSearchHint(ltp('search.gated', '「{{setting}}」要先打开「{{gate}}」才会出现', {
+                setting: entry.displayLabel,
+                gate: result.gateLabel ?? '',
+            }));
+        } else if (result.status === 'missing') {
+            setSearchHint(lt('search.missing', '没找到这一项，已打开它所在的分区'));
+        } else {
+            setSearchHint('');
+        }
+        if (result.status !== 'opened') {
+            window.setTimeout(() => setSearchHint(''), 4200);
+        }
     };
 
     const lanHint = (() => {
@@ -799,12 +814,12 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 />
             </PanelRow>
 
-            <div className="relative mx-1 mb-2 mt-1">
+            <div className="relative mx-1 mb-2 mt-1" data-lite-search>
                 <div className="flex items-center gap-2 rounded-xl bg-[var(--st-fill)] px-3 py-2">
                     <Search size={14} className="shrink-0 text-[color:var(--st-t3)]" />
                     <input
                         value={settingSearch}
-                        onChange={event => setSettingSearch(event.target.value)}
+                        onChange={event => { setSettingSearch(event.target.value); setSearchHint(''); }}
                         placeholder={lt('search.placeholder', '搜索设置')}
                         className="min-w-0 flex-1 bg-transparent text-[12px] text-[color:var(--st-t1)] outline-none placeholder:text-[color:var(--st-t3)]"
                     />
@@ -813,17 +828,23 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     <div className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-[var(--st-line)] bg-[var(--st-win,#1a1a1d)] shadow-2xl">
                         {settingResults.length > 0 ? settingResults.map(result => (
                             <button
-                                key={result.label}
+                                key={result.id}
                                 type="button"
                                 onClick={() => void jumpToSetting(result)}
-                                className="block w-full truncate px-3 py-2 text-left text-[12px] text-[color:var(--st-t1)] transition-colors hover:bg-[var(--st-fill)]"
+                                className="flex w-full items-baseline gap-2 px-3 py-2 text-left text-[12px] text-[color:var(--st-t1)] transition-colors hover:bg-[var(--st-fill)]"
                             >
-                                {result.displayLabel}
+                                <span className="min-w-0 flex-1 truncate">{result.displayLabel}</span>
+                                {result.displaySection && (
+                                    <span className="shrink-0 text-[10px] text-[color:var(--st-t3)]">{result.displaySection}</span>
+                                )}
                             </button>
                         )) : (
                             <div className="px-3 py-2 text-[11px] text-[color:var(--st-t3)]">{lt('search.empty', '没有找到这个设置')}</div>
                         )}
                     </div>
+                )}
+                {searchHint && (
+                    <div className="mt-1 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[11px] leading-4 text-[color:var(--st-t2)]">{searchHint}</div>
                 )}
             </div>
 
