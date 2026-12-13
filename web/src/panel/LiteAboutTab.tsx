@@ -8,7 +8,7 @@ import { checkForUpdate, copyText, openDownloadPage, openUrl } from '../bridge';
 import type { LiteModel } from '../app/useLiteModel';
 import { useAndroidBack } from '../app/androidBack';
 
-import { lt } from '../i18n/liteT';
+import { lt, ltp } from '../i18n/liteT';
 // src/panel/LiteAboutTab.tsx
 // 面板的「关于」页：版本、这个版本的仓库地址、QQ 群号。仓库点图标用系统浏览器打开，
 // 群号点一下复制（原生 ClipboardManager，WebView 里也能用）。
@@ -135,12 +135,12 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                                             </div>
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="truncate text-[12px] font-medium">{group.name || `群 ${group.id}`}</span>
+                                                    <span className="truncate text-[12px] font-medium">{group.name || ltp('about.groupName', '群 {{id}}', { id: group.id })}</span>
                                                     {group.full && <span className="shrink-0 rounded bg-red-400/15 px-1.5 py-0.5 text-[9px] text-red-300">{lt("auto.184187e648", "已满")}</span>}
                                                 </div>
                                                 <div className="mt-0.5 text-[10px] text-[color:var(--st-t3)]">
                                                     {group.id}
-                                                    {group.ok ? ` · ${group.count}/${group.capacity} 人` : lt("auto.9ca4ad0cab", "· 人数未知")}
+                                                    {group.ok ? ` · ${ltp('about.groupMembers', '{{count}}/{{capacity}} 人', { count: group.count, capacity: group.capacity })}` : lt("auto.9ca4ad0cab", "· 人数未知")}
                                                 </div>
                                             </div>
                                             {active && <Check size={16} className="shrink-0 text-[var(--st-accent,#8ab4ff)]" />}
@@ -154,7 +154,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="flex items-center justify-between gap-3 border-t border-white/10 px-4 py-3">
                     <div className="min-w-0 text-[11px] text-[color:var(--st-t3)]">
                         {selected?.ok
-                            ? `${selected.capacityLabel ?? (selected.capacity === 2000 ? lt("auto.b22ca77cef", "2000人群") : lt("auto.3562fdfba0", "1000人群"))} · 剩余 ${Math.max(0, selected.capacity - selected.count)}`
+                            ? `${selected.capacityLabel ?? (selected.capacity === 2000 ? lt("auto.b22ca77cef", "2000人群") : lt("auto.3562fdfba0", "1000人群"))}${ltp('about.groupRemaining', ' · 剩余 {{count}}', { count: Math.max(0, selected.capacity - selected.count) })}`
                             : lt("auto.b099152f30", "复制群号后到 QQ 搜索加入")}
                     </div>
                     <button
@@ -178,7 +178,6 @@ type Props = {
 };
 
 export default function LiteAboutTab({ model }: Props) {
-    const [copied, setCopied] = useState(false);
     const [groupOpen, setGroupOpen] = useState(false);
     const version = model.state.version;
     const geckoBuild = Boolean((model.state as { geckoBuild?: boolean }).geckoBuild);
@@ -203,12 +202,6 @@ export default function LiteAboutTab({ model }: Props) {
                 : updateError
                     ? lt("auto.6f3b50e3a0", "检查失败（仓库需公开或配置清单）")
                     : lt("auto.e0f88c2982", "已是最新版本");
-
-    const copyGroup = () => {
-        copyText(QQ_GROUP);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1600);
-    };
 
     return (
         <div>
@@ -257,20 +250,11 @@ export default function LiteAboutTab({ model }: Props) {
             </PanelRow>
 
             <PanelRow
-                label={lt("auto.df15d006b1", "加入群")}
+                label={lt("about.joinGroup", "加入 QQ 群")}
                 hint={lt("auto.fe26dc9aa3", "自动检测人数 · 优先最靠前的未满群")}
             >
-                <PanelIconButton label={lt("auto.df15d006b1", "加入群")} onClick={() => setGroupOpen(true)} filled>
+                <PanelIconButton label={lt("about.joinGroup", "加入 QQ 群")} onClick={() => setGroupOpen(true)} filled>
                     <Users size={15} />
-                </PanelIconButton>
-            </PanelRow>
-
-            <PanelRow
-                label={lt("auto.82df136430", "QQ 群")}
-                hint={copied ? lt("auto.6850eda441", "已复制群号") : `${QQ_GROUP}${lt('settings.copyGroupSuffix', '（点右边复制）')}`}
-            >
-                <PanelIconButton label={copied ? lt("auto.e381a5763d", "已复制") : lt("auto.f596ae9e05", "复制群号")} onClick={copyGroup} filled={copied}>
-                    {copied ? <Check size={15} /> : <Copy size={15} />}
                 </PanelIconButton>
             </PanelRow>
 

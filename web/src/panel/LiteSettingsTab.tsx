@@ -1419,7 +1419,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         }}
                     />
                 </PanelRow>
-                <PanelRow label={lt("auto.7fec9db5d2", "界面缩放")} hint={uiScaleState > 0 ? `手动 ${Math.round(effectiveUiScale * 100)}%` : `自动 ${Math.round(effectiveUiScale * 100)}%（按屏幕尺寸）`}>
+                <PanelRow label={lt("auto.7fec9db5d2", "界面缩放")} hint={uiScaleState > 0
+                    ? t('lite.settings.uiScaleManual', { percent: Math.round(effectiveUiScale * 100) })
+                    : t('lite.settings.uiScaleAuto', { percent: Math.round(effectiveUiScale * 100) })}>
                     <div className="flex items-center gap-2">
                         <button
                             type="button"

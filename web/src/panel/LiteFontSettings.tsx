@@ -12,18 +12,17 @@ type Props = {
     onClose: () => void;
 };
 
-const STYLES: { value: Theme['fontStyle']; label: string }[] = [
-    { value: 'sans', label: lt("auto.bb5a848bbe", "无衬线") },
-    { value: 'serif', label: lt("auto.ccf2a47918", "衬线") },
-    { value: 'mono', label: lt("auto.c49fc647ae", "等宽") },
-];
-
-/** 「跟随系统」用 CSS 的 system-ui：WebView 会落到手机上真正的默认字体（MIUI/HyperOS 是系统字体）。 */
 const SYSTEM_FONT_FAMILY = 'system-ui';
 
+/** 「跟随系统」用 CSS 的 system-ui；WebView 会落到手机上真正的默认字体（MIUI/HyperOS 是系统字体）。 */
 // 原版歌词字体的精简入口：内置字体样式 + 跟随系统 + 上传自定义字体文件。
 export default function LiteFontSettings({ onClose }: Props) {
     useAndroidBack(true, onClose);
+    const styles: { value: Theme['fontStyle']; label: string }[] = [
+        { value: 'sans', label: lt("auto.bb5a848bbe", "无衬线") },
+        { value: 'serif', label: lt("auto.ccf2a47918", "衬线") },
+        { value: 'mono', label: lt("auto.c49fc647ae", "等宽") },
+    ];
     const fontStyle = useTypographySettingsStore(state => state.lyricsFontStyle);
     const customFont = useTypographySettingsStore(state => state.lyricsCustomFont);
     const setFontStyle = useTypographySettingsStore(state => state.handleSetLyricsFontStyle);
@@ -99,7 +98,7 @@ export default function LiteFontSettings({ onClose }: Props) {
                         style={{ fontFamily: SYSTEM_FONT_FAMILY }}
                     >{lt("auto.adba9bf2ba", "Aa 字体")}<span className="mt-1 block text-[10px] text-white/45">{lt("auto.f4bbd91f79", "跟随系统")}</span>
                     </button>
-                    {STYLES.map(style => (
+                    {styles.map(style => (
                         <button
                             key={style.value}
                             type="button"

@@ -12,16 +12,15 @@ import { lt } from '../i18n/liteT';
 // src/panel/LiteSpectrumSettings.tsx
 // 频谱设置：开关 + 四种来源（音频文件 / 麦克风 / 系统音频 / 内置模拟）。
 
-const SOURCES: Array<{ value: SpectrumSource; label: string; icon: typeof Activity }> = [
-    { value: 'file', label: lt("auto.1ccf2e3ef0", "音频文件"), icon: FileAudio },
-    { value: 'mic', label: lt("auto.bbefc72e6f", "麦克风"), icon: Mic },
-    { value: 'system', label: lt("auto.d77225a504", "系统音频"), icon: Radio },
-    { value: 'random', label: lt("auto.d8f1d6b3a0", "内置模拟"), icon: Shuffle },
-];
-
 export default function LiteSpectrumSettings({ onClose }: { onClose: () => void }) {
     useAndroidBack(true, onClose);
     const { settings, state, message, linked } = useSpectrumSettings();
+    const sources: Array<{ value: SpectrumSource; label: string; icon: typeof Activity }> = [
+        { value: 'file', label: lt("auto.1ccf2e3ef0", "音频文件"), icon: FileAudio },
+        { value: 'mic', label: lt("auto.bbefc72e6f", "麦克风"), icon: Mic },
+        { value: 'system', label: lt("auto.d77225a504", "系统音频"), icon: Radio },
+        { value: 'random', label: lt("auto.d8f1d6b3a0", "内置模拟"), icon: Shuffle },
+    ];
 
     const choose = (source: SpectrumSource) => {
         setSpectrumSettings({ source, enabled: true });
@@ -69,7 +68,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                             {linked ? lt("auto.8d005743dd", "来源（联动时由 Folia 提供，本地源暂停）") : lt("auto.dae2e94cda", "来源（任选一种）")}
                         </div>
                         <div className={`grid grid-cols-2 gap-2 ${linked ? 'pointer-events-none opacity-40' : ''}`}>
-                            {SOURCES.map(item => {
+                            {sources.map(item => {
                                 const Icon = item.icon;
                                 const active = settings.source === item.value;
                                 return (

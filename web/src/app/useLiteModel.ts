@@ -12,6 +12,7 @@ import {
     setStatusMessage,
     type StatusMessage,
 } from '@/stores/useStatusMessageStore';
+import { lt } from '../i18n/liteT';
 import {
     readLyric,
     readState,
@@ -334,7 +335,7 @@ export function useLiteModel(): LiteModel {
         if (!state.track) {
             if (loading) {
                 lyricLoadingRef.current = null;
-                failStatusLoading(loading, '没有找到合适的最佳歌词');
+                failStatusLoading(loading, lt('toast.noTrack', '没有找到合适的最佳歌词'));
             }
             return;
         }
@@ -342,7 +343,7 @@ export function useLiteModel(): LiteModel {
         if (state.lyricStatus === '匹配中…' || aiPicking) {
             if (!loading) {
                 const nextLoading = beginStatusLoading(
-                    aiPicking ? 'AI 正在为你挑选歌词' : '正在匹配最优歌词',
+                    aiPicking ? lt('toast.aiPicking', 'AI 正在为你挑选歌词') : lt('toast.matching', '正在匹配最优歌词'),
                 );
                 lyricLoadingRef.current = nextLoading;
                 // beginStatusLoading 有 300ms 延迟且可能被别的 toast 顶掉；AI 匹配要马上可见。
@@ -353,11 +354,11 @@ export function useLiteModel(): LiteModel {
         if (!loading) return;
         lyricLoadingRef.current = null;
         if (state.lyricStatus.includes('不是歌曲')) {
-            failStatusLoading(loading, '这个不是歌曲，无法匹配');
+            failStatusLoading(loading, lt('toast.notSong', '这个不是歌曲，无法匹配'));
         } else if (state.lyricStatus.includes('未找到') || state.lyricStatus.includes('失败')) {
-            failStatusLoading(loading, '没有找到合适的最佳歌词');
+            failStatusLoading(loading, lt('toast.noTrack', '没有找到合适的最佳歌词'));
         } else {
-            completeStatusLoading(loading, '已匹配最佳歌词');
+            completeStatusLoading(loading, lt('toast.matched', '已匹配最佳歌词'));
         }
     }, [state.track?.key, state.lyricStatus, state.lyricRev]);
 

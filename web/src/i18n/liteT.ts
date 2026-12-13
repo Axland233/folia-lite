@@ -5,3 +5,9 @@ export const lt = (key: string, fallback: string): string => {
     const value = i18n.t(`lite.${key}`, { defaultValue: fallback });
     return typeof value === 'string' ? value : fallback;
 };
+
+/** 带插值的版本，例如 {{name}} / {{count}}。 */
+export const ltp = (key: string, fallback: string, params: Record<string, string | number>): string => {
+    const value = i18n.t(`lite.${key}`, { ...params, defaultValue: fallback });
+    return typeof value === 'string' ? value : fallback;
+};
