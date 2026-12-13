@@ -61,6 +61,7 @@ import LiteModSettingsPanel from './LiteModSettingsPanel';
 import SceneRow from '@/components/scenes/settings/SceneRow';
 import SceneWindow from '@/components/scenes/settings/SceneWindow';
 import { LiteCollapse } from './LiteCollapse';
+import { buildSettingsIndex, openIndexedSetting, type LiteSettingEntry } from './liteSettingsIndex';
 import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
@@ -187,7 +188,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [remoteBackgroundPickerOpen, setRemoteBackgroundPickerOpen] = useState(false);
     const [remoteStyleParamsOpen, setRemoteStyleParamsOpen] = useState(false);
     const [settingSearch, setSettingSearch] = useState('');
-    const [settingResults, setSettingResults] = useState<{ label: string }[]>([]);
+    const [settingResults, setSettingResults] = useState<LiteSettingEntry[]>([]);
+    const [settingIndexReady, setSettingIndexReady] = useState(false);
     const [languagePref, setLanguagePref] = useState<LiteLanguagePreference>(readLiteLanguagePreference());
     const languageKeyByCode: Record<string, string> = {
         'zh-CN': 'zhCN',
@@ -225,94 +227,30 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         const query = settingSearch.trim().toLowerCase();
         if (!query) {
             setSettingResults([]);
-            return;
+            return undefined;
         }
-        const seen = new Set<string>();
-        const next: { label: string }[] = [];
-        const add = (label: string) => {
-            const value = label.trim();
-            if (!value || value.length > 80 || seen.has(value) || !value.toLowerCase().includes(query)) return;
-            seen.add(value);
-            next.push({ label: value });
-        };
-        // 先放页面上真实存在的控件，i18n 只作兜底，避免搜出一堆提示文案。
-        document.querySelectorAll<HTMLElement>('.lite-panel [role="group"]').forEach(row => {
-            add((row.innerText || '').split('\n')[0]);
+        let cancelled = false;
+        void buildSettingsIndex(i18n.language).then(entries => {
+            if (cancelled) return;
+            setSettingIndexReady(true);
+            const matched = entries.filter(entry => (
+                entry.keywords.some(keyword => keyword.toLowerCase().includes(query))
+                || entry.label.toLowerCase().includes(query)
+            ));
+            matched.sort((a, b) => {
+                const aStart = a.label.toLowerCase().startsWith(query) ? 0 : 1;
+                const bStart = b.label.toLowerCase().startsWith(query) ? 0 : 1;
+                return aStart - bStart || a.label.localeCompare(b.label);
+            });
+            setSettingResults(matched.slice(0, 12));
         });
-        document.querySelectorAll<HTMLElement>('.lite-panel [aria-label]').forEach(control => {
-            const label = (control.getAttribute('aria-label') || '').trim();
-            if (/[+−-]\s*$/.test(label)) return;
-            if (/^(close|open|back|more|previous|next|关闭|打开|返回|更多|上一个|下一个)$/i.test(label)) return;
-            add(label);
-        });
-        const i18nMatches: string[] = [];
-        const languages = ['en', 'zh-CN', 'zh-TW', 'in', 'vi'];
-        const walk = (value: unknown, prefix: string): void => {
-            if (!value || typeof value !== 'object') return;
-            for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-                const path = prefix ? `${prefix}.${key}` : key;
-                if (item && typeof item === 'object') {
-                    walk(item, path);
-                } else if (typeof item === 'string' && item.toLowerCase().includes(query)) {
-                    if (!/^(settings|lite|options|link|ui|localMusic)\./i.test(path)) return;
-                    if (/(toast|dialog|placeholder|status|error|success)/i.test(path)) return;
-                    const translated = String(i18n.t(path));
-                    if (translated && translated !== path && !i18nMatches.includes(translated)) i18nMatches.push(translated);
-                }
-            }
-        };
-        for (const language of languages) {
-            const bundle = i18n.getResourceBundle(language, 'translation');
-            if (bundle) walk(bundle, '');
-        }
-        i18nMatches.forEach(add);
-        setSettingResults(next.slice(0, 12));
-    }, [settingSearch, i18n]);
+        return () => { cancelled = true; };
+    }, [settingSearch, i18n.language]);
 
-    const findSettingElement = (label: string): HTMLElement | null => {
-        const rows = Array.from(document.querySelectorAll<HTMLElement>('.lite-panel [role="group"]'));
-        const row = rows.find(item => (item.innerText || '').split('\n')[0].trim() === label);
-        if (row) return row;
-        const control = Array.from(document.querySelectorAll<HTMLElement>('[aria-label]'))
-            .find(item => (item.getAttribute('aria-label') || '').trim() === label);
-        if (control) return control;
-        return Array.from(document.querySelectorAll<HTMLElement>('.lite-panel button, .lite-panel span, .lite-panel div'))
-            .find(item => item.children.length === 0 && (item.textContent || '').trim() === label) ?? null;
-    };
-
-    const flashSetting = (element: HTMLElement) => {
-        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        element.classList.add('lite-setting-flash');
-        window.setTimeout(() => element.classList.remove('lite-setting-flash'), 1200);
-    };
-
-    const jumpToSetting = async (label: string) => {
+    const jumpToSetting = async (entry: LiteSettingEntry) => {
         setSettingSearch('');
         setSettingResults([]);
-        let target = findSettingElement(label);
-        if (!target) {
-            // 设置分区是弹层：逐个打开，在弹层里继续找，找不到就关掉。
-            const sectionButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.lite-panel [role="group"] button'))
-                .filter(button => /^(open|打开|開啟|打开设置)$/i.test((button.textContent || '').trim()));
-            for (const button of sectionButtons) {
-                button.click();
-                await new Promise(resolve => window.setTimeout(resolve, 260));
-                target = findSettingElement(label);
-                if (target) break;
-                document.querySelector<HTMLElement>('.lite-modal-in')?.click();
-                await new Promise(resolve => window.setTimeout(resolve, 160));
-            }
-        }
-        if (!target) return;
-        const openButton = Array.from(target.querySelectorAll('button')).find(button => (
-            /^(open|打开|開啟|打开设置)$/i.test((button.textContent || '').trim())
-        ));
-        const popoverTrigger = target.matches('[aria-haspopup="true"]')
-            ? target
-            : target.querySelector<HTMLElement>('[aria-haspopup="true"]');
-        if (openButton) openButton.click();
-        else popoverTrigger?.click();
-        window.setTimeout(() => flashSetting(target), openButton ? 260 : 0);
+        await openIndexedSetting(entry);
     };
 
     const lanHint = (() => {
@@ -891,7 +829,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             <button
                                 key={result.label}
                                 type="button"
-                                onClick={() => jumpToSetting(result.label)}
+                                onClick={() => void jumpToSetting(result)}
                                 className="block w-full truncate px-3 py-2 text-left text-[12px] text-[color:var(--st-t1)] transition-colors hover:bg-[var(--st-fill)]"
                             >
                                 {result.label}
