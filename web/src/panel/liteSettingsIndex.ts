@@ -1,148 +1,134 @@
-// 设置索引：搜索必须能找到“只有打开分区后才出现”的设置，所以索引时会把各分区依次打开扫描一遍。
-// 新设置只要能渲染出一个 label / aria-label，就会被自动收进索引；有稳定的 data-lite-setting 更好。
+// 静态设置索引：由设置菜单扫描生成（liteSettingsStatic.ts），搜索不再依赖运行时扫描。
+// 点击时按 section 先打开对应分区/弹层，再滚动并高亮具体设置。
 
 import i18n from 'i18next';
+import { LITE_SETTINGS, type StaticSettingEntry } from './liteSettingsStatic';
 
-export type LiteSettingEntry = {
-    id: string;
-    label: string;
-    section: string;
+export type LiteSettingEntry = StaticSettingEntry & {
     keywords: string[];
+    displayLabel: string;
+    displaySection: string;
 };
 
-const ATTR = 'data-lite-setting';
-const cache = new Map<string, LiteSettingEntry[]>();
+const LANGUAGES = ['en', 'zh-CN', 'zh-TW', 'in', 'vi'];
 const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
-const languages = ['en', 'zh-CN', 'zh-TW', 'in', 'vi'];
-let translationMap: Map<string, string[]> | null = null;
 
-const buildTranslationMap = (): Map<string, string[]> => {
-    if (translationMap) return translationMap;
-    const map = new Map<string, Set<string>>();
-    for (const language of languages) {
-        const bundle = i18n.getResourceBundle(language, 'translation');
-        if (!bundle) continue;
-        const walk = (value: unknown, prefix: string): void => {
-            if (!value || typeof value !== 'object') return;
-            for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-                const path = prefix ? `${prefix}.${key}` : key;
-                if (item && typeof item === 'object') walk(item, path);
-                else if (typeof item === 'string' && item.trim()) {
-                    const translations = languages
-                        .map(lang => i18n.getResource(lang, 'translation', path))
-                        .filter((text): text is string => typeof text === 'string' && Boolean(text.trim()));
-                    const set = map.get(item) ?? new Set<string>();
-                    for (const text of translations) set.add(text);
-                    map.set(item, set);
-                }
-            }
-        };
-        walk(bundle, '');
-    }
-    translationMap = new Map([...map].map(([label, values]) => [label, [...values]]));
-    return translationMap;
-};
+type Translate = (key: string, fallback: string) => string;
 
-const keywordsFor = (label: string): string[] => {
-    const translations = buildTranslationMap().get(label) ?? [];
-    return [...new Set([label, ...translations])];
-};
-
-const labelOf = (element: HTMLElement): string => {
-    const aria = (element.getAttribute('aria-label') || '').trim();
-    if (aria) return aria;
-    return (element.innerText || '').split('\n')[0].trim();
-};
-
-const isInteractive = (element: HTMLElement): boolean => (
-    element.matches('button, input, select, [role="button"], [aria-haspopup="true"]')
-    || element.querySelector('button, input, select, [role="button"], [aria-haspopup="true"]') !== null
+const text = (entry: StaticSettingEntry, translate: Translate) => (
+    entry.labelKey ? translate(entry.labelKey, entry.label) : entry.label
 );
 
-const hash = (text: string): string => {
-    let value = 0;
-    for (let i = 0; i < text.length; i += 1) value = (value * 31 + text.charCodeAt(i)) | 0;
-    return Math.abs(value).toString(36);
+const sectionText = (entry: StaticSettingEntry, translate: Translate) => (
+    entry.sectionKey ? translate(entry.sectionKey, entry.section) : entry.section
+);
+
+const keywords = (entry: StaticSettingEntry, translate: Translate): string[] => {
+    const values = new Set<string>([text(entry, translate), entry.label]);
+    if (entry.labelKey) {
+        for (const language of LANGUAGES) {
+            const value = i18n.getResource(language, 'translation', entry.labelKey);
+            if (typeof value === 'string' && value.trim()) values.add(value);
+        }
+    }
+    return [...values].filter(Boolean);
 };
 
-const scan = (root: ParentNode, section: string, entries: Map<string, LiteSettingEntry>) => {
-    const controls = [
-        ...Array.from(root.querySelectorAll<HTMLElement>('[role="group"]')),
-        ...Array.from(root.querySelectorAll<HTMLElement>('[aria-label]')),
-    ];
-    for (const element of controls) {
-        const label = labelOf(element);
-        if (!label || label.length > 80) continue;
-        if (/^[+−-]$/.test(label) || /[+−-]\s*$/.test(label)) continue;
-        if (!isInteractive(element) && element.getAttribute('role') !== 'group') continue;
-        const id = element.getAttribute(ATTR) || element.dataset.liteSettingId || `s-${hash(`${section}|${label}`)}`;
-        element.setAttribute(ATTR, id);
-        const existing = entries.get(id);
-        if (existing) {
-            for (const keyword of keywordsFor(label)) {
-                if (!existing.keywords.includes(keyword)) existing.keywords.push(keyword);
-            }
-            continue;
-        }
-        entries.set(id, { id, label, section, keywords: keywordsFor(label) });
-    }
-};
+export function searchSettings(query: string, translate: Translate): LiteSettingEntry[] {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return [];
+    return LITE_SETTINGS
+        .map(entry => ({
+            ...entry,
+            keywords: keywords(entry, translate),
+            displayLabel: text(entry, translate),
+            displaySection: sectionText(entry, translate),
+        }))
+        .filter(entry => entry.keywords.some(value => value.toLowerCase().includes(needle)))
+        .sort((a, b) => {
+            const aStart = a.displayLabel.toLowerCase().startsWith(needle) ? 0 : 1;
+            const bStart = b.displayLabel.toLowerCase().startsWith(needle) ? 0 : 1;
+            return aStart - bStart || a.displayLabel.localeCompare(b.displayLabel);
+        })
+        .slice(0, 12);
+}
 
 const settingsPanel = () => document.querySelector<HTMLElement>('.lite-panel');
 
-const sectionOpenButtons = (): { button: HTMLButtonElement; label: string }[] => {
-    const panel = settingsPanel();
-    if (!panel) return [];
-    return Array.from(panel.querySelectorAll<HTMLButtonElement>('[role="group"] button'))
-        .filter(button => /^(open|打开|開啟|打开设置)$/i.test((button.textContent || '').trim()))
-        .map(button => ({
-            button,
-            label: labelOf(button.closest<HTMLElement>('[role="group"]') ?? button),
-        }));
+const rowLabel = (element: HTMLElement): string => (
+    (element.getAttribute('aria-label') || '').trim()
+    || (element.innerText || '').split('\n')[0].trim()
+);
+
+const findControl = (root: ParentNode, label: string): HTMLElement | null => {
+    const candidates = [
+        ...Array.from(root.querySelectorAll<HTMLElement>('[role="group"]')),
+        ...Array.from(root.querySelectorAll<HTMLElement>('[aria-label]')),
+    ];
+    return candidates.find(element => rowLabel(element) === label)
+        ?? candidates.find(element => rowLabel(element).startsWith(label))
+        ?? null;
 };
 
-/** 打开所有设置分区扫一遍；结果按语言缓存，搜索时只做过滤。 */
-export async function buildSettingsIndex(language: string, force = false): Promise<LiteSettingEntry[]> {
-    const cached = cache.get(language);
-    if (cached && !force) return cached;
-    const panel = settingsPanel();
-    if (!panel) return [];
-    const entries = new Map<string, LiteSettingEntry>();
-    scan(panel, '', entries);
-    for (const { button, label } of sectionOpenButtons()) {
-        button.click();
-        await wait(240);
-        const modal = document.querySelector<HTMLElement>('.lite-modal-in') ?? panel;
-        scan(modal, label, entries);
-        document.querySelector<HTMLElement>('.lite-modal-in')?.click();
-        await wait(140);
-    }
-    const result = [...entries.values()];
-    cache.set(language, result);
-    return result;
-}
+const clickRowAction = (row: HTMLElement | null) => {
+    if (!row) return;
+    const button = Array.from(row.querySelectorAll<HTMLButtonElement>('button'))
+        .find(item => /^(open|settings|打开|设置|设置…|開啟)$/i.test((item.textContent || '').trim()));
+    const popover = row.matches('[aria-haspopup="true"]') ? row : row.querySelector<HTMLElement>('[aria-haspopup="true"]');
+    if (button) button.click();
+    else popover?.click();
+};
 
-/** 打开目标设置所在的分区，滚动到它并高亮。 */
-export async function openIndexedSetting(entry: LiteSettingEntry): Promise<boolean> {
-    let root: ParentNode = settingsPanel() ?? document;
-    if (entry.section) {
-        const section = sectionOpenButtons().find(item => item.label === entry.section);
-        if (section) {
-            section.button.click();
+const openSection = async (entry: LiteSettingEntry): Promise<ParentNode> => {
+    const panel = settingsPanel() ?? document;
+    if (!entry.section) return panel;
+    const section = entry.displaySection || entry.section;
+    const stripped = section.replace(/(设置|設定|参数|參數|选项|選項|与.*|與.*)$/g, '').trim();
+    let row = findControl(panel, section) ?? (stripped ? findControl(panel, stripped) : null);
+    if (!row) {
+        // 分区入口可能叫「更多」「设置」；按关键字找最近的带按钮的行。
+        row = Array.from(panel.querySelectorAll<HTMLElement>('[role="group"]'))
+            .find(item => item.innerText.includes(section) || (stripped && item.innerText.includes(stripped))) ?? null;
+    }
+    if (!row) {
+        // 有些分区其实是另一个页签（AI / 歌词 / 模组 / 关于）；先切过去。
+        const tab = Array.from(panel.querySelectorAll<HTMLButtonElement>('button'))
+            .find(button => {
+                const label = (button.textContent || '').trim();
+                return label === section || label === stripped || label.includes(section);
+            });
+        if (tab) {
+            tab.click();
             await wait(260);
-            root = document.querySelector<HTMLElement>('.lite-modal-in') ?? root;
+            return settingsPanel() ?? panel;
         }
     }
-    const target = root.querySelector<HTMLElement>(`[${ATTR}="${entry.id}"]`)
-        ?? Array.from(root.querySelectorAll<HTMLElement>('[role="group"], [aria-label]'))
-            .find(element => labelOf(element) === entry.label);
+    if (!row) return panel;
+    clickRowAction(row);
+    await wait(280);
+    let root: ParentNode = document.querySelector<HTMLElement>('.lite-modal-in') ?? panel;
+    if (/(参数|參數)/.test(section)) {
+        const more = Array.from(root.querySelectorAll<HTMLButtonElement>('button'))
+            .find(item => /^(more settings|更多设置|更多設定|设置|設定)$/i.test((item.textContent || '').trim()));
+        more?.click();
+        await wait(220);
+        root = document.querySelector<HTMLElement>('.lite-modal-in') ?? panel;
+    }
+    return root;
+};
+
+/** 打开设置所属分区并定位、高亮。返回是否找到目标。 */
+export async function openSetting(entry: LiteSettingEntry): Promise<boolean> {
+    const root = await openSection(entry);
+    let target = findControl(root, entry.displayLabel || entry.label);
+    if (!target) {
+        // 目标可能不在分区弹层里，再回主面板找一次。
+        target = findControl(settingsPanel() ?? document, entry.displayLabel || entry.label);
+    }
     if (!target) return false;
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     target.classList.add('lite-setting-flash');
     window.setTimeout(() => target.classList.remove('lite-setting-flash'), 1200);
-    const trigger = target.matches('[aria-haspopup="true"]')
-        ? target
-        : target.querySelector<HTMLElement>('[aria-haspopup="true"]');
-    trigger?.click();
+    if (entry.kind === 'modal' || entry.kind === 'button') clickRowAction(target);
     return true;
 }

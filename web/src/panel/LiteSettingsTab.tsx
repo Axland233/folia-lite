@@ -61,7 +61,7 @@ import LiteModSettingsPanel from './LiteModSettingsPanel';
 import SceneRow from '@/components/scenes/settings/SceneRow';
 import SceneWindow from '@/components/scenes/settings/SceneWindow';
 import { LiteCollapse } from './LiteCollapse';
-import { buildSettingsIndex, openIndexedSetting, type LiteSettingEntry } from './liteSettingsIndex';
+import { openSetting, searchSettings, type LiteSettingEntry } from './liteSettingsIndex';
 import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
@@ -189,7 +189,6 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [remoteStyleParamsOpen, setRemoteStyleParamsOpen] = useState(false);
     const [settingSearch, setSettingSearch] = useState('');
     const [settingResults, setSettingResults] = useState<LiteSettingEntry[]>([]);
-    const [settingIndexReady, setSettingIndexReady] = useState(false);
     const [languagePref, setLanguagePref] = useState<LiteLanguagePreference>(readLiteLanguagePreference());
     const languageKeyByCode: Record<string, string> = {
         'zh-CN': 'zhCN',
@@ -224,33 +223,20 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         setLanTarget(lan?.target === 'lan' ? 'lan' : 'device');
     }, [lan?.target]);
     useEffect(() => {
-        const query = settingSearch.trim().toLowerCase();
-        if (!query) {
+        if (!settingSearch.trim()) {
             setSettingResults([]);
-            return undefined;
+            return;
         }
-        let cancelled = false;
-        void buildSettingsIndex(i18n.language).then(entries => {
-            if (cancelled) return;
-            setSettingIndexReady(true);
-            const matched = entries.filter(entry => (
-                entry.keywords.some(keyword => keyword.toLowerCase().includes(query))
-                || entry.label.toLowerCase().includes(query)
-            ));
-            matched.sort((a, b) => {
-                const aStart = a.label.toLowerCase().startsWith(query) ? 0 : 1;
-                const bStart = b.label.toLowerCase().startsWith(query) ? 0 : 1;
-                return aStart - bStart || a.label.localeCompare(b.label);
-            });
-            setSettingResults(matched.slice(0, 12));
-        });
-        return () => { cancelled = true; };
+        setSettingResults(searchSettings(
+            settingSearch,
+            (key, fallback) => (key ? String(t(key, { defaultValue: fallback })) : fallback),
+        ));
     }, [settingSearch, i18n.language]);
 
     const jumpToSetting = async (entry: LiteSettingEntry) => {
         setSettingSearch('');
         setSettingResults([]);
-        await openIndexedSetting(entry);
+        await openSetting(entry);
     };
 
     const lanHint = (() => {
@@ -832,7 +818,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 onClick={() => void jumpToSetting(result)}
                                 className="block w-full truncate px-3 py-2 text-left text-[12px] text-[color:var(--st-t1)] transition-colors hover:bg-[var(--st-fill)]"
                             >
-                                {result.label}
+                                {result.displayLabel}
                             </button>
                         )) : (
                             <div className="px-3 py-2 text-[11px] text-[color:var(--st-t3)]">{lt('search.empty', '没有找到这个设置')}</div>
