@@ -281,7 +281,7 @@ class RemoteWindowService : Service() {
         } else {
             baseWindowFlags()
         }
-        params.alpha = if (locked) maxObscuringOpacityForTouch() else 1f
+        params.alpha = if (locked) maxObscuringOpacityForTouch() * LOCKED_ALPHA_RATIO else 1f
         val ratio = 176f
         val baseWidth = minOf((resources.displayMetrics.widthPixels * 0.9f).toInt(), (760 * resources.displayMetrics.density).toInt())
         params.width = (baseWidth * Prefs.remoteWindowScale * (if (locked) 0.75f else 1f)).toInt()
@@ -303,7 +303,8 @@ class RemoteWindowService : Service() {
         updateUnlockPosition()
         if (DEBUG_LOCK) {
             val text = "妙控窗锁定=${if (locked) "开" else "关"} · flags=0x${Integer.toHexString(params.flags)} " +
-                "· alpha=${String.format("%.2f", params.alpha)} · w=${params.width}"
+                "· alpha=${String.format("%.2f", params.alpha)}" +
+                " · max=${String.format("%.2f", maxObscuringOpacityForTouch())} · w=${params.width}"
             android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
             android.util.Log.i("FoliaRemoteLock", text)
         }
@@ -530,6 +531,11 @@ class RemoteWindowService : Service() {
         private const val NOTIFICATION_ID = 1002
         /** 锁定/解锁时弹一条调试提示：排查「锁定后不穿透」用，确认参数真的落到了窗口上。 */
         private const val DEBUG_LOCK = true
+        /**
+         * 锁定时窗口 alpha 取系统上限的这个比例。文档说「不透明度 ≤ 上限」就放行，
+         * 但 0.8 正好压在上限时实测仍有 ROM 拦触摸，所以再压一半留余量。
+         */
+        private const val LOCKED_ALPHA_RATIO = 0.5f
         @Volatile var running = false
             private set
         private var instance: RemoteWindowService? = null
