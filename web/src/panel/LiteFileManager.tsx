@@ -9,6 +9,7 @@ import {
     fsRequestAllFilesAccess, fsZipMod, modsPath, type FsEntry, type FsListing,
 } from '../bridge';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 type Side = 'left' | 'right';
@@ -28,7 +29,8 @@ const formatSize = (size: number): string => {
 };
 
 export default function LiteFileManager({ onClose }: { onClose: () => void }) {
-    useAndroidBack(true, onClose);
+    const { closing, close } = useLiteOverlayClose(onClose);
+    useAndroidBack(true, close);
     const root = modsPath();
     const [left, setLeft] = useState<FsListing>(emptyListing(root));
     const [right, setRight] = useState<FsListing>(emptyListing(''));
@@ -283,9 +285,9 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-[320] flex flex-col bg-[var(--st-bg,#111214)] text-[var(--st-t1)]">
+        <div className={`lite-page fixed inset-0 z-[320] flex flex-col bg-[var(--st-bg,#111214)] text-[var(--st-t1)]${closing ? ' lite-page-out' : ''}`}>
             <div className="flex items-center gap-2 border-b border-[var(--st-line)] px-3 py-2">
-                <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)]" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
+                <button type="button" onClick={close} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)]" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
                     <X size={16} />
                 </button>
                 <div className="min-w-0 flex-1">

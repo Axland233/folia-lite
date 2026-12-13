@@ -18,6 +18,7 @@ import '@/components/modal/settings/kit/kit.css';
 import './lite.css';
 import LiteApp from './app/LiteApp';
 import LiteOverlayApp from './app/LiteOverlayApp';
+import LiteFatalBoundary from './app/LiteFatalBoundary';
 import { reloadLiteModSettings } from './app/liteModSettings';
 import { installModFontInjection } from './app/modFontInjection';
 import { restoreNativeFont } from './app/nativeFont';
@@ -89,6 +90,11 @@ installModFontInjection();
 const root = createRoot(document.getElementById('root')!);
 const params = new URLSearchParams(window.location.search);
 const overlayMode = params.get('mode') === 'overlay';
-root.render(overlayMode ? <LiteOverlayApp /> : <LiteApp />);
+// 任何界面渲染异常都不该把整页卸成黑屏：至少留一个重新加载按钮。
+root.render(
+    <LiteFatalBoundary>
+        {overlayMode ? <LiteOverlayApp /> : <LiteApp />}
+    </LiteFatalBoundary>,
+);
 
 

@@ -4,6 +4,7 @@ import SleepTimerControl from '@/components/command-palette/SleepTimerControl';
 import { selectSleepTimerSnapshot, useSleepTimerStore } from '@/stores/useSleepTimerStore';
 import type { Theme } from '@/types';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 // src/panel/LiteSleepTimer.tsx
@@ -16,13 +17,14 @@ type Props = {
 };
 
 export default function LiteSleepTimer({ theme, onClose }: Props) {
-    useAndroidBack(true, onClose);
+    const { closing, close } = useLiteOverlayClose(onClose);
+    useAndroidBack(true, close);
     const sleep = useSleepTimerStore(useShallow(selectSleepTimerSnapshot));
 
     return (
         <div
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xl"
-            onClick={onClose}
+            className={`lite-overlay fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xl${closing ? ' lite-overlay-out' : ''}`}
+            onClick={close}
         >
             <div
                 data-testid="sleep-timer-panel"
@@ -31,7 +33,7 @@ export default function LiteSleepTimer({ theme, onClose }: Props) {
             >
                 <button
                     type="button"
-                    onClick={onClose}
+                    onClick={close}
                     aria-label={lt("auto.7955b3ee1b", "关闭睡眠定时")}
                     className="absolute right-3 top-3 z-10 rounded-lg p-1.5 text-white/65 transition-colors hover:bg-white/10 hover:text-white"
                 >

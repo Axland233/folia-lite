@@ -3,6 +3,7 @@ import LiteModMarket from './LiteModMarket';
 import { loadLiteMods } from '../app/liteMods';
 import { fetchModMarketCatalog, fetchModMarketReadme, installMarketMod, listMods, modsPath, openModsFolder, removeMod, setModEnabled } from '../bridge';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 /** 用原版 ModsWindow + 一个只覆盖本页生命周期的 electron.mods 桥。 */
@@ -87,8 +88,9 @@ class ModsErrorBoundary extends Component<{ children: ReactNode; fallback: React
 }
 
 export default function LiteOriginalMods({ theme, onClose }: Props) {
+    const { closing, close } = useLiteOverlayClose(onClose);
     // 原版模组窗口整页盖住播放页：返回键先关它。
-    useAndroidBack(true, onClose);
+    useAndroidBack(true, close);
     const [ModsWindow, setModsWindow] = useState<React.ComponentType<{ isDaylight: boolean; theme: never; onClose: () => void }> | null>(null);
     const [failed, setFailed] = useState(false);
     const previous = (window as unknown as { electron?: unknown }).electron;
@@ -103,13 +105,13 @@ export default function LiteOriginalMods({ theme, onClose }: Props) {
             (window as unknown as { electron: unknown }).electron = previous;
         };
     }, [previous]);
-    const fallback = <LiteModMarket onClose={onClose} />;
-    if (failed) return <div className="fixed inset-0 z-[400] bg-[var(--st-win)] p-3">{fallback}</div>;
+    const fallback = <LiteModMarket onClose={close} />;
+    if (failed) return <div className={`lite-overlay fixed inset-0 z-[400] bg-[var(--st-win)] p-3${closing ? ' lite-overlay-out' : ''}`}>{fallback}</div>;
     return (
-        <div className="fixed inset-0 z-[400] flex items-center justify-center bg-black/50 p-2">
+        <div className={`lite-overlay fixed inset-0 z-[400] flex items-center justify-center bg-black/50 p-2${closing ? ' lite-overlay-out' : ''}`}>
             {ModsWindow ? (
                 <ModsErrorBoundary fallback={<div className="fixed inset-0 z-[401] bg-[var(--st-win)] p-3">{fallback}</div>}>
-                    <ModsWindow isDaylight={false} theme={theme as never} onClose={onClose} />
+                    <ModsWindow isDaylight={false} theme={theme as never} onClose={close} />
                 </ModsErrorBoundary>
             ) : (
                 <div className="rounded-xl bg-[var(--st-win)] px-4 py-3 text-[12px] text-[color:var(--st-t2)]">{lt("auto.18fe018fe8", "正在打开模组市场…")}</div>

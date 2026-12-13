@@ -9,6 +9,9 @@ type LiteText = Record<string, string>;
 
 export const liteLocales: Record<LiteLanguage, LiteText> = {
     'zh-CN': {
+        'fatal.failed': '界面加载失败，可能是一次性错误。',
+        'fatal.reload': '重新加载',
+        'match.failed': '歌词匹配窗口加载失败，请返回后重试。',
         'language.title': '界面语言',
         'language.system': '跟随系统',
         'language.zhCN': '简体中文',
@@ -64,6 +67,9 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '读取中…',
     },
     'zh-TW': {
+        'fatal.failed': '介面載入失敗，可能是一次性錯誤。',
+        'fatal.reload': '重新載入',
+        'match.failed': '歌詞匹配視窗載入失敗，請返回後重試。',
         'language.title': '介面語言',
         'language.system': '跟隨系統',
         'language.zhCN': '簡體中文',
@@ -119,6 +125,9 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '讀取中…',
     },
     en: {
+        'fatal.failed': 'The interface failed to load. This may be a one-off error.',
+        'fatal.reload': 'Reload',
+        'match.failed': 'The lyric match window failed to load. Go back and try again.',
         'language.title': 'Language',
         'language.system': 'Follow system',
         'language.zhCN': '简体中文',
@@ -174,6 +183,9 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Reading…',
     },
     in: {
+        'fatal.failed': 'Antarmuka gagal dimuat. Ini mungkin kesalahan sementara.',
+        'fatal.reload': 'Muat ulang',
+        'match.failed': 'Jendela pencocokan lirik gagal dimuat. Kembali dan coba lagi.',
         'language.title': 'Bahasa',
         'language.system': 'Ikuti sistem',
         'language.zhCN': '简体中文',
@@ -229,6 +241,9 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Membaca…',
     },
     vi: {
+        'fatal.failed': 'Giao diện tải thất bại. Đây có thể là lỗi tạm thời.',
+        'fatal.reload': 'Tải lại',
+        'match.failed': 'Cửa sổ ghép lời không tải được. Hãy quay lại và thử lại.',
         'language.title': 'Ngôn ngữ',
         'language.system': 'Theo hệ thống',
         'language.zhCN': '简体中文',

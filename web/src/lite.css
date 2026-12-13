@@ -793,10 +793,73 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; --lite-safe-top
 .lite-app .fixed.inset-0 > div {
     animation: lite-enter .2s cubic-bezier(.2, .8, .2, 1) both;
 }
+
+/* 全屏弹层的退场：useLiteOverlayClose 把卸载推迟 170ms，这段时间根节点带 .lite-overlay-out。
+   选择器压过上面那条 `.lite-app .fixed.inset-0` 的进场动画，否则关闭时还在播进场。 */
+@keyframes lite-exit {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(5px) scale(.996); }
+}
+@keyframes lite-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+.lite-overlay,
+.lite-app .lite-overlay {
+    animation: lite-fade-in .16s ease-out both;
+}
+.lite-overlay > div,
+.lite-app .lite-overlay > div {
+    animation: lite-enter .2s cubic-bezier(.2, .8, .2, 1) both;
+}
+.lite-overlay.lite-overlay-out,
+.lite-app .lite-overlay.lite-overlay-out {
+    animation: lite-fade-out .17s ease-in both;
+}
+.lite-overlay.lite-overlay-out > div,
+.lite-app .lite-overlay.lite-overlay-out > div {
+    animation: lite-exit .17s cubic-bezier(.4, 0, 1, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .lite-tab-enter,
     .lite-app .fixed.inset-0,
-    .lite-app .fixed.inset-0 > div {
+    .lite-app .fixed.inset-0 > div,
+    .lite-overlay,
+    .lite-overlay > div,
+    .lite-overlay.lite-overlay-out,
+    .lite-overlay.lite-overlay-out > div {
+        animation: none;
+    }
+}
+
+/* 手动歌词匹配窗口：原版窗口自己就是 fixed 整页，只给它一层淡入淡出。 */
+.lite-lyric-match > .fixed {
+    animation: lite-fade-in .16s ease-out both;
+}
+.lite-lyric-match.lite-lyric-match-out > .fixed {
+    animation: lite-fade-out .17s ease-in both;
+}
+
+/* 整页弹层（模组市场、文件管理器）：整块一起淡入/上浮，不拆成子元素。 */@keyframes lite-page-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes lite-page-out {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(8px); }
+}
+.lite-page,
+.lite-app .lite-page {
+    animation: lite-page-in .2s cubic-bezier(.2, .8, .2, 1) both;
+}
+.lite-page.lite-page-out,
+.lite-app .lite-page.lite-page-out {
+    animation: lite-page-out .17s ease-in both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .lite-page,
+    .lite-page.lite-page-out {
         animation: none;
     }
 }

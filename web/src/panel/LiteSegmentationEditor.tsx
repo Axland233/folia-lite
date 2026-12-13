@@ -18,6 +18,7 @@ import {
 import { setStatusMessage } from '@/stores/useStatusMessageStore';
 import type { LiteModel } from '../app/useLiteModel';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 const SurfaceView = lazy(() => import('@/components/command-palette/surfaces/LyricSegmentationSurfaceView'));
@@ -33,7 +34,8 @@ type Props = {
 };
 
 export default function LiteSegmentationEditor({ model, theme, onClose }: Props) {
-    useAndroidBack(true, onClose);
+    const { closing, close } = useLiteOverlayClose(onClose);
+    useAndroidBack(true, close);
     const { t } = useTranslation();
     const record = useLyricSegmentationStore(state => state.record);
     const [importText, setImportText] = useState('');
@@ -78,7 +80,7 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-[600] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+        <div className={`lite-overlay fixed inset-0 z-[600] flex items-center justify-center bg-black/60 p-4${closing ? ' lite-overlay-out' : ''}`} onClick={close}>
             <div
                 className="lite-ui-zoom flex h-[82vh] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/95 text-zinc-100 shadow-2xl backdrop-blur-md"
                 onClick={event => event.stopPropagation()}
@@ -91,7 +93,7 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                             {model.song ? `${model.song.name} · ${record ? lt("auto.4bf7ef8749", "已保存自定义分词") : lt("auto.26bdefa43c", "默认 icu-folia 分词")}` : lt("auto.30fd00d8e3", "没有正在播放的歌曲")}
                         </div>
                     </div>
-                    <button type="button" onClick={onClose} aria-label={lt("auto.f3bd481b69", "关闭歌词分词")} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white">
+                    <button type="button" onClick={close} aria-label={lt("auto.f3bd481b69", "关闭歌词分词")} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white">
                         <X size={18} />
                     </button>
                 </div>
@@ -111,7 +113,7 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                                 isAiAvailable={false}
                                 onSave={save}
                                 onReset={reset}
-                                onClose={onClose}
+                                onClose={close}
                             />
                         </Suspense>
                     ) : (

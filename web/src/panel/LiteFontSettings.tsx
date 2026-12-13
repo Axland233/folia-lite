@@ -6,6 +6,7 @@ import type { Theme } from '@/types';
 import { clearNativeFont, pickNativeFont } from '../bridge';
 import { applyNativeFont, removeNativeFont } from '../app/nativeFont';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 type Props = {
@@ -17,7 +18,8 @@ const SYSTEM_FONT_FAMILY = 'system-ui';
 /** 「跟随系统」用 CSS 的 system-ui；WebView 会落到手机上真正的默认字体（MIUI/HyperOS 是系统字体）。 */
 // 原版歌词字体的精简入口：内置字体样式 + 跟随系统 + 上传自定义字体文件。
 export default function LiteFontSettings({ onClose }: Props) {
-    useAndroidBack(true, onClose);
+    const { closing, close } = useLiteOverlayClose(onClose);
+    useAndroidBack(true, close);
     const styles: { value: Theme['fontStyle']; label: string }[] = [
         { value: 'sans', label: lt("auto.bb5a848bbe", "无衬线") },
         { value: 'serif', label: lt("auto.ccf2a47918", "衬线") },
@@ -41,14 +43,14 @@ export default function LiteFontSettings({ onClose }: Props) {
     const chooseStyle = (style: Theme['fontStyle']) => {
         clearActiveFont();
         setFontStyle(style);
-        onClose();
+        close();
     };
 
     /** 跟随系统：主题里放 system-ui，歌词和字幕都按系统默认字体渲染。 */
     const chooseSystem = () => {
         clearActiveFont();
         setCustomFont({ source: 'system', family: SYSTEM_FONT_FAMILY, label: lt("auto.f4bbd91f79", "跟随系统") });
-        onClose();
+        close();
     };
 
     const upload = async () => {
@@ -57,7 +59,7 @@ export default function LiteFontSettings({ onClose }: Props) {
         try {
             const asset = await pickNativeFont();
             applyNativeFont(asset);
-            onClose();
+            close();
         } catch (uploadError) {
             setError(uploadError instanceof Error ? uploadError.message : lt("auto.de257e9f6a", "字体加载失败"));
         } finally {
@@ -70,18 +72,18 @@ export default function LiteFontSettings({ onClose }: Props) {
         if (customFont?.family === 'FoliaLiteNativeFont') clearNativeFont();
         removeNativeFont();
         setCustomFont(null);
-        onClose();
+        close();
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/50 px-5" onClick={onClose}>
+        <div className={`lite-overlay fixed inset-0 z-[240] flex items-center justify-center bg-black/50 px-5${closing ? ' lite-overlay-out' : ''}`} onClick={close}>
             <div
                 className="w-full max-w-[340px] rounded-2xl border border-white/10 bg-[#17171a] p-5 text-white shadow-2xl"
                 onClick={event => event.stopPropagation()}
             >
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-[15px] font-semibold"><Type size={16} />{lt("auto.21b2f078f8", "歌词字体")}</div>
-                    <button type="button" aria-label={lt("auto.6c14bd7f6f", "关闭")} onClick={onClose} className="rounded-lg p-1 text-white/45 hover:bg-white/10">
+                    <button type="button" aria-label={lt("auto.6c14bd7f6f", "关闭")} onClick={close} className="rounded-lg p-1 text-white/45 hover:bg-white/10">
                         <X size={16} />
                     </button>
                 </div>

@@ -11,6 +11,7 @@ import { drawLyricStyleChoice } from '@/components/visualizer/random/lyricStyleC
 import { VISUALIZER_REGISTRY, getVisualizerModeLabel } from '@/components/visualizer/registry';
 import { useVisualizerBackgroundConfig } from '@/components/visualizer/useVisualizerBackgroundConfig';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 import { useVisualizerTunings } from '@/components/visualizer/useVisualizerTunings';
 import { selectDisplayPlayerState, usePlaybackStore } from '@/stores/usePlaybackStore';
 import { useTypographySettingsStore } from '@/stores/useTypographySettingsStore';
@@ -29,7 +30,8 @@ type Props = {
 };
 
 export default function LiteVisualizerPicker({ theme, onClose }: Props) {
-    useAndroidBack(true, onClose);
+    const { closing, close } = useLiteOverlayClose(onClose);
+    useAndroidBack(true, close);
     const { t } = useTranslation();
     const reduced = useKitReducedMotion();
     const mode = useVisualizerSettingsStore(state => state.visualizerMode);
@@ -54,8 +56,8 @@ export default function LiteVisualizerPicker({ theme, onClose }: Props) {
 
     return (
         <div
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/30 p-4"
-            onClick={onClose}
+            className={`lite-overlay fixed inset-0 z-[200] flex items-center justify-center bg-black/30 p-4${closing ? ' lite-overlay-out' : ''}`}
+            onClick={close}
         >
             <div
                 className="st-window lite-ui-zoom flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/95 shadow-2xl backdrop-blur-md"
@@ -74,7 +76,7 @@ export default function LiteVisualizerPicker({ theme, onClose }: Props) {
                     </div>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={close}
                         aria-label={lt("auto.418b4e8cf8", "关闭歌词动画")}
                         className="st-t-fast rounded-lg p-1.5 text-[color:var(--st-t3)] transition-colors hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
                     >

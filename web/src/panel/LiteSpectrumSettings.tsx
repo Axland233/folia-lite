@@ -7,13 +7,15 @@ import {
     type SpectrumSource,
 } from '../app/spectrum';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 // src/panel/LiteSpectrumSettings.tsx
 // 频谱设置：开关 + 四种来源（音频文件 / 麦克风 / 系统音频 / 内置模拟）。
 
 export default function LiteSpectrumSettings({ onClose }: { onClose: () => void }) {
-    useAndroidBack(true, onClose);
+    const { closing, close } = useLiteOverlayClose(onClose);
+    useAndroidBack(true, close);
     const { settings, state, message, linked } = useSpectrumSettings();
     const sources: Array<{ value: SpectrumSource; label: string; icon: typeof Activity }> = [
         { value: 'file', label: lt("auto.1ccf2e3ef0", "音频文件"), icon: FileAudio },
@@ -28,7 +30,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-[320] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+        <div className={`lite-overlay fixed inset-0 z-[320] flex items-center justify-center bg-black/60 p-4${closing ? ' lite-overlay-out' : ''}`} onClick={close}>
             <div
                 className="lite-ui-zoom w-full max-w-[460px] overflow-hidden rounded-2xl border border-white/10 bg-[#17171a] text-white shadow-2xl"
                 onClick={event => event.stopPropagation()}
@@ -36,7 +38,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                 <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
                     <Activity size={16} className="text-white/70" />
                     <div className="flex-1 text-[14px] font-semibold">{lt("auto.75c6d62b5d", "频谱")}</div>
-                    <button type="button" aria-label={lt("auto.6c14bd7f6f", "关闭")} onClick={onClose} className="rounded-lg p-1.5 text-white/50 hover:bg-white/10 hover:text-white">
+                    <button type="button" aria-label={lt("auto.6c14bd7f6f", "关闭")} onClick={close} className="rounded-lg p-1.5 text-white/50 hover:bg-white/10 hover:text-white">
                         <X size={16} />
                     </button>
                 </div>

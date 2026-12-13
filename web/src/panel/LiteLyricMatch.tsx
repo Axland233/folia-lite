@@ -7,6 +7,8 @@ import { registerLyricSource, registerLyricSourceAccess } from '@/utils/lyrics/l
 import { toFoliaLyric, type LiteModel } from '../app/useLiteModel';
 import { applyLyric, fetchLyricPreview, startSearch, pollSearch, type LyricData as NativeLyricData, type SearchItem } from '../bridge';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
+import LiteErrorBoundary from './LiteErrorBoundary';
 
 import { lt } from '../i18n/liteT';
 // src/panel/LiteLyricMatch.tsx
@@ -73,8 +75,9 @@ type Props = {
 };
 
 export default function LiteLyricMatch({ model, onClose }: Props) {
+    const { closing, close } = useLiteOverlayClose(onClose);
     // 原版匹配窗口是整页弹窗：返回键先关它，别让原生直接退页。
-    useAndroidBack(true, onClose);
+    useAndroidBack(true, close);
     const { t } = useTranslation();
     const songInfo = useMemo<LyricMatchSongInfo>(() => ({
         title: model.title,
@@ -163,9 +166,14 @@ export default function LiteLyricMatch({ model, onClose }: Props) {
         source,
         setSource: changeSource,
         sources: SOURCE_IDS,
+        // 原版窗口会读 `routes` 判断来源是不是由匿名保底接管（Lite 没有别的音源可回退，
+        // 空表就等于「都不是」）。不传就是 undefined，页签渲染时 `routes[id]` 会抛错并
+        // 把整棵 React 树卸载成黑屏——这就是打开手动搜索直接黑掉的原因。
+        routes: {},
         query,
         setQuery,
         results,
+        aliases: undefined,
         isSearching,
         selectedResult,
         setSelectedResult,
@@ -182,26 +190,37 @@ export default function LiteLyricMatch({ model, onClose }: Props) {
     const previewAlbum = selectedResult?.album?.name ?? model.song?.album?.name ?? '';
 
     return (
-        <div className="lite-lyric-match">
-            <LyricMatchWindow
-                search={search}
-                isDaylight={false}
-                onClose={onClose}
-                songLine={[model.title, artist].filter(Boolean).join(' — ')}
-                preview={{
-                    coverUrl: previewCover,
-                    title: selectedResult?.name ?? model.title,
-                    artist: previewArtist,
-                    album: previewAlbum,
-                }}
-                savingLabel={t('localMusic.matching')}
-                onSave={async result => {
-                    applyLyric(result.id);
-                    onClose();
-                }}
-                overAllLayers
-                closesOnBackdropClick
-            />
-        </div>
+        <LiteErrorBoundary
+            fallback={(
+                <div className="fixed inset-0 z-[200] grid place-items-center bg-black/80 p-6 text-center text-[13px] text-white/80">
+                    <div>
+                        <div>{lt('match.failed', '歌词匹配窗口加载失败，请返回后重试。')}</div>
+                        <button type="button" onClick={close} className="mt-3 rounded-lg bg-white/15 px-4 py-2 text-white">{lt("auto.6c14bd7f6f", "关闭")}</button>
+                    </div>
+                </div>
+            )}
+        >
+            <div className={`lite-lyric-match${closing ? ' lite-lyric-match-out' : ''}`}>
+                <LyricMatchWindow
+                    search={search}
+                    isDaylight={false}
+                    onClose={close}
+                    songLine={[model.title, artist].filter(Boolean).join(' — ')}
+                    preview={{
+                        coverUrl: previewCover,
+                        title: selectedResult?.name ?? model.title,
+                        artist: previewArtist,
+                        album: previewAlbum,
+                    }}
+                    savingLabel={t('localMusic.matching')}
+                    onSave={async result => {
+                        applyLyric(result.id);
+                        close();
+                    }}
+                    overAllLayers
+                    closesOnBackdropClick
+                />
+            </div>
+        </LiteErrorBoundary>
     );
 }

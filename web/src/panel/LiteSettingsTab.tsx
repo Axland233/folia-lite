@@ -60,6 +60,7 @@ import LiteModSettingsPanel from './LiteModSettingsPanel';
 import SceneRow from '@/components/scenes/settings/SceneRow';
 import SceneWindow from '@/components/scenes/settings/SceneWindow';
 import { LiteCollapse } from './LiteCollapse';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 // src/panel/LiteSettingsTab.tsx
@@ -105,21 +106,22 @@ const SettingsSection = ({ title, children }: {
     defaultOpen?: boolean;
 }) => {
     const [open, setOpen] = useState(false);
+    const { closing, close, reset } = useLiteOverlayClose(() => setOpen(false));
     const host = () => document.querySelector('.lite-app') ?? document.body;
     return (
         <>
             <PanelRow label={title}>
                 <button
                     type="button"
-                    onClick={() => setOpen(true)}
+                    onClick={() => { reset(); setOpen(true); }}
                     className="rounded-lg px-2.5 py-1.5 text-[11px] text-[color:var(--st-t2)] hover:bg-[var(--st-fill)]"
                 >{lt("auto.65fc81e161", "打开")}</button>
             </PanelRow>
             {open && createPortal(
                 <div
-                    className="lite-modal-in fixed inset-0 z-[300] flex items-center justify-center p-3"
+                    className={`lite-overlay fixed inset-0 z-[300] flex items-center justify-center p-3${closing ? ' lite-overlay-out' : ''}`}
                     style={{ background: 'rgba(0,0,0,.58)', backdropFilter: 'blur(8px)' }}
-                    onClick={() => setOpen(false)}
+                    onClick={close}
                 >
                     <div
                         className="st-window relative flex max-h-[calc(100vh-24px)] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border shadow-2xl"
@@ -153,7 +155,7 @@ const SettingsSection = ({ title, children }: {
                             <button
                                 type="button"
                                 aria-label={lt("auto.6c14bd7f6f", "关闭")}
-                                onClick={() => setOpen(false)}
+                                onClick={close}
                                 className="grid h-8 w-8 place-items-center rounded-lg text-[color:var(--st-t2)] hover:bg-[var(--st-fill)]"
                             >
                                 ✕

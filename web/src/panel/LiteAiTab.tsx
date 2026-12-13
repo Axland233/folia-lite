@@ -10,6 +10,7 @@ import type { LiteModel } from '../app/useLiteModel';
 import type { ThemeGenerationSource } from '@/services/themePreferences';
 import { aiSettings, setAiSettings, setAiLyricMatch, aiCloudPingNative } from '../bridge';
 import { CLOUD_CACHE_TOGGLE_KEY, isCloudCacheEnabled } from '../app/useLiteTheme';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 type Props = {
@@ -231,6 +232,7 @@ export default function LiteAiTab({ controller, model }: Props) {
 }
 
 function AiSettingsModal({ onClose }: { onClose: () => void }) {
+    const { closing, close } = useLiteOverlayClose(onClose);
     const initial = aiSettings();
     const [baseUrl, setBaseUrl] = useState(initial?.baseUrl ?? 'https://api.openai.com/v1');
     const [model, setModel] = useState(initial?.model ?? 'gpt-4o-mini');
@@ -242,14 +244,14 @@ function AiSettingsModal({ onClose }: { onClose: () => void }) {
     }, [baseUrl, model, apiKey]);
 
     return createPortal(
-        <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/55 px-5" onClick={onClose}>
+        <div className={`lite-overlay fixed inset-0 z-[250] flex items-center justify-center bg-black/55 px-5${closing ? ' lite-overlay-out' : ''}`} onClick={close}>
             <div
                 className="w-full max-w-[360px] rounded-2xl border border-white/10 bg-[#17171a] p-5 text-white shadow-2xl"
                 onClick={event => event.stopPropagation()}
             >
                 <div className="flex items-center justify-between">
                     <div className="text-[15px] font-semibold">{lt("auto.9b372a2f5c", "AI 请求设置")}</div>
-                    <button type="button" aria-label={lt("auto.6c14bd7f6f", "关闭")} onClick={onClose} className="rounded-lg p-1 text-white/45 hover:bg-white/10">
+                    <button type="button" aria-label={lt("auto.6c14bd7f6f", "关闭")} onClick={close} className="rounded-lg p-1 text-white/45 hover:bg-white/10">
                         <X size={16} />
                     </button>
                 </div>
@@ -283,7 +285,7 @@ function AiSettingsModal({ onClose }: { onClose: () => void }) {
                     onClick={() => {
                         setAiSettings(baseUrl, apiKey, model);
                         setSaved(true);
-                        onClose();
+                        close();
                     }}
                     className="mt-4 h-10 w-full rounded-xl bg-white text-[13px] font-medium text-black"
                 >{lt("auto.3e4d78d551", "保存请求设置")}</button>

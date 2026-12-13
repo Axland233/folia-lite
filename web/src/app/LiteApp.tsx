@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useBottomLayoutTracking } from '@/hooks/useBottomLayoutTracking';
@@ -286,10 +287,24 @@ export default function LiteApp() {
         >
             {!model.state.notificationAccess ? (
                 <LitePermissionGate theme={model.theme} onRecheck={model.refresh} />
-            ) : page === 'wall' ? (
-                <LiteWallPage model={model} onOpenPlayer={() => navigate('player')} />
             ) : (
-                <LitePlayerPage model={model} onBackToWall={backToWall} lockMode={LOCK_MODE} />
+                // 电台墙 ↔ 播放页也走淡入淡出：以前两个页面直接互换，点开播放页像闪一下。
+                <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                        key={page === 'wall' ? 'wall' : 'player'}
+                        className="absolute inset-0"
+                        initial={{ opacity: 0, scale: 0.995 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.995 }}
+                        transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+                    >
+                        {page === 'wall' ? (
+                            <LiteWallPage model={model} onOpenPlayer={() => navigate('player')} />
+                        ) : (
+                            <LitePlayerPage model={model} onBackToWall={backToWall} lockMode={LOCK_MODE} />
+                        )}
+                    </motion.div>
+                </AnimatePresence>
             )}
             {updateDialog && (
                 <LiteUpdateDialog

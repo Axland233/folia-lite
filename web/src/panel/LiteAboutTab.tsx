@@ -7,6 +7,7 @@ import { GroupLine } from '@/components/panelTab/shell/GroupLine';
 import { checkForUpdate, copyText, openDownloadPage, openUrl } from '../bridge';
 import type { LiteModel } from '../app/useLiteModel';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt, ltp } from '../i18n/liteT';
 // src/panel/LiteAboutTab.tsx
@@ -30,12 +31,17 @@ type GroupInfo = {
 };
 
 function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-    useAndroidBack(open, onClose);
+    const { closing, close, reset } = useLiteOverlayClose(onClose);
+    useAndroidBack(open, close);
     const [groups, setGroups] = useState<GroupInfo[]>([]);
     const [selectedId, setSelectedId] = useState('');
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState(false);
     const [copied, setCopied] = useState(false);
+
+    useEffect(() => {
+        if (open) reset();
+    }, [open, reset]);
 
     useEffect(() => {
         if (!open) return undefined;
@@ -81,13 +87,13 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
     useEffect(() => {
         if (!open) return undefined;
         const onKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
+            if (event.key === 'Escape') close();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [open, onClose]);
+    }, [open, close]);
 
-    if (!open) return null;
+    if (!open && !closing) return null;
     const selected = groups.find(group => group.id === selectedId) ?? groups[0];
     const copySelected = () => {
         if (!selected) return;
@@ -97,7 +103,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
     };
 
     return createPortal(
-        <div className="fixed inset-0 z-[260] flex items-end justify-center bg-black/55 p-3 sm:items-center" onClick={onClose}>
+        <div className={`lite-overlay fixed inset-0 z-[260] flex items-end justify-center bg-black/55 p-3 sm:items-center${closing ? ' lite-overlay-out' : ''}`} onClick={close}>
             <div
                 className="w-full max-w-[460px] overflow-hidden rounded-3xl bg-[var(--st-surface,#19191c)] text-[var(--st-t1,#fff)] shadow-2xl"
                 onClick={event => event.stopPropagation()}
@@ -107,7 +113,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                         <div className="text-[14px] font-semibold">{lt("auto.37f93489f1", "加入 Folia 交流群")}</div>
                         <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c2e5ca221a", "正在自动检测群人数，优先选择最靠前的未满群")}</div>
                     </div>
-                    <button type="button" onClick={onClose} className="rounded-full p-1.5 opacity-60 hover:bg-white/10 hover:opacity-100" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
+                    <button type="button" onClick={close} className="rounded-full p-1.5 opacity-60 hover:bg-white/10 hover:opacity-100" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
                         <X size={17} />
                     </button>
                 </div>

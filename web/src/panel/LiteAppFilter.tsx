@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { getAppFilter, listInstalledApps, setAppFilter } from '../bridge';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 type Props = {
@@ -12,8 +13,9 @@ type Props = {
 
 /** 悬浮窗/妙控窗的“仅在指定应用显示”应用选择器。 */
 export default function LiteAppFilter({ kind, title, onClose }: Props) {
+    const { closing, close } = useLiteOverlayClose(onClose);
     // 盖住整页的选择器：返回键先关它，不要落到原生那边退页/退后台。
-    useAndroidBack(true, onClose);
+    useAndroidBack(true, close);
     const [apps, setApps] = useState<Array<{ package: string; label: string }>>([]);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [query, setQuery] = useState('');
@@ -30,16 +32,16 @@ export default function LiteAppFilter({ kind, title, onClose }: Props) {
 
     const save = () => {
         setAppFilter(kind, true, Array.from(selected).join(','), mode);
-        onClose();
+        close();
     };
     const list = apps.filter(app => !query || app.label.toLowerCase().includes(query.toLowerCase()) || app.package.includes(query));
 
     return (
-        <div className="fixed inset-0 z-[350] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+        <div className={`lite-overlay fixed inset-0 z-[350] flex items-center justify-center bg-black/60 p-4${closing ? ' lite-overlay-out' : ''}`} onClick={close}>
             <div className="lite-ui-zoom flex h-[70vh] w-full max-w-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--st-line2)] bg-[var(--st-win)]" onClick={event => event.stopPropagation()}>
                 <div className="flex shrink-0 items-center justify-between border-b border-[var(--st-line)] px-4 py-3">
                     <div className="text-[14px] font-semibold text-[color:var(--st-t1)]">{title}{lt("auto.5d96f06419", "· 选择应用")}</div>
-                    <button type="button" onClick={onClose} aria-label={lt("auto.6c14bd7f6f", "关闭")} className="text-[color:var(--st-t2)]"><X size={18} /></button>
+                    <button type="button" onClick={close} aria-label={lt("auto.6c14bd7f6f", "关闭")} className="text-[color:var(--st-t2)]"><X size={18} /></button>
                 </div>
                 <div className="shrink-0 px-3 pt-2">
                     <button

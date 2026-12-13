@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowLeft, Boxes, RefreshCw } from 'lucide-react';
 import { fetchModMarketCatalog, installMarketMod, listMods, removeMod, type InstalledMod } from '../bridge';
 import { loadLiteMods } from '../app/liteMods';
 import { useAndroidBack } from '../app/androidBack';
+import { useLiteOverlayClose } from './useLiteOverlayClose';
 
 import { lt } from '../i18n/liteT';
 type MarketMod = {
@@ -73,7 +74,8 @@ type Props = { onClose: () => void };
 
 /** 独立模组市场页：目录、详情、安装/卸载。 */
 export default function LiteModMarket({ onClose }: Props) {
-    useAndroidBack(true, onClose);
+    const { closing, close } = useLiteOverlayClose(onClose);
+    useAndroidBack(true, close);
     const [mods, setMods] = useState<MarketMod[]>([]);
     const [apiBlacklist, setApiBlacklist] = useState<Set<string>>(new Set());
     const [installed, setInstalled] = useState<InstalledMod[]>([]);
@@ -82,6 +84,8 @@ export default function LiteModMarket({ onClose }: Props) {
     const [selected, setSelected] = useState<MarketMod | null>(null);
     const [installing, setInstalling] = useState('');
     const [notice, setNotice] = useState('');
+    // 详情弹层也要退场动画；它和整页的关闭互不影响。
+    const detail = useLiteOverlayClose(() => setSelected(null));
 
     const refreshInstalled = async () => {
         setInstalled(listMods());
@@ -143,9 +147,9 @@ export default function LiteModMarket({ onClose }: Props) {
     };
 
     return (
-        <div className="fixed inset-0 z-[500] flex flex-col bg-[var(--st-win)] px-[max(16px,env(safe-area-inset-left))] pb-[max(16px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))] text-[color:var(--st-t1)]">
+        <div className={`lite-page fixed inset-0 z-[500] flex flex-col bg-[var(--st-win)] px-[max(16px,env(safe-area-inset-left))] pb-[max(16px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))] text-[color:var(--st-t1)]${closing ? ' lite-page-out' : ''}`}>
             <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
-                <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] text-[color:var(--st-t2)]" aria-label={lt("auto.3000dda0db", "返回模组")}>
+                <button type="button" onClick={close} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] text-[color:var(--st-t2)]" aria-label={lt("auto.3000dda0db", "返回模组")}>
                     <ArrowLeft size={15} />
                 </button>
                 <div className="min-w-0 flex-1">
@@ -168,7 +172,7 @@ export default function LiteModMarket({ onClose }: Props) {
                     <div className="rounded-xl bg-[var(--st-fill)] px-3 py-4 text-[11px] text-[color:var(--st-t2)]">{lt("auto.e46fdd0511", "暂无兼容模组")}</div>
                 )}
                 {visible.map(mod => (
-                    <button key={mod.id} type="button" onClick={() => { setSelected(mod); setNotice(''); }} className="w-full overflow-hidden rounded-xl border border-[var(--st-line)] bg-[var(--st-fill)] text-left">
+                    <button key={mod.id} type="button" onClick={() => { detail.reset(); setSelected(mod); setNotice(''); }} className="w-full overflow-hidden rounded-xl border border-[var(--st-line)] bg-[var(--st-fill)] text-left">
                         <div className="relative aspect-[16/9] w-full overflow-hidden bg-[var(--st-fill2)]">
                             {previewUrl(mod) ? (
                                 <img src={previewUrl(mod)} alt={mod.name} loading="lazy" className="h-full w-full object-cover" />
@@ -199,14 +203,14 @@ export default function LiteModMarket({ onClose }: Props) {
                 ))}
             </div>
             {selected && (
-                <div className="fixed inset-0 z-[330] flex items-center justify-center bg-black/60 p-4" onClick={() => setSelected(null)}>
+                <div className={`lite-overlay fixed inset-0 z-[330] flex items-center justify-center bg-black/60 p-4${detail.closing ? ' lite-overlay-out' : ''}`} onClick={detail.close}>
                     <div className="flex max-h-[calc(100vh-32px)] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[var(--st-line2)] bg-[var(--st-win)]" onClick={event => event.stopPropagation()}>
                         <div className="flex items-start justify-between gap-2 border-b border-[var(--st-line)] px-4 py-3">
                             <div>
                                 <div className="text-[15px] font-semibold text-[color:var(--st-t1)]">{selected.name}</div>
                                 <div className="text-[10px] text-[color:var(--st-t2)]">{selected.author || selected.id} · v{selected.version}</div>
                             </div>
-                            <button type="button" onClick={() => setSelected(null)} className="text-[color:var(--st-t2)]">✕</button>
+                            <button type="button" onClick={detail.close} className="text-[color:var(--st-t2)]">✕</button>
                         </div>
                         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-[11px] leading-5 text-[color:var(--st-t2)]">
                             {previewUrl(selected) && <img src={previewUrl(selected)} alt={selected.name} className="mb-3 aspect-[16/9] w-full rounded-lg object-cover" />}
