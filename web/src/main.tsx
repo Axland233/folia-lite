@@ -22,6 +22,7 @@ import LiteFatalBoundary from './app/LiteFatalBoundary';
 import { reloadLiteModSettings } from './app/liteModSettings';
 import { installModFontInjection } from './app/modFontInjection';
 import { restoreNativeFont } from './app/nativeFont';
+import { installLiteRangeGuard } from './app/liteRangeGuard';
 import './app/spectrum';
 
 // src/main.tsx
@@ -86,6 +87,8 @@ window.addEventListener('load', enforceLiteLanguage, { once: true });
 // 再装模组字体注入：模组的 srcdoc 舞台页看不到宿主的 @font-face，靠这里抄过去。
 restoreNativeFont();
 installModFontInjection();
+// 滑杆防误触：竖直滚动时不要在滑杆上改值。
+installLiteRangeGuard();
 
 const root = createRoot(document.getElementById('root')!);
 const params = new URLSearchParams(window.location.search);

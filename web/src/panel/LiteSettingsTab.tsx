@@ -41,6 +41,7 @@ import { useSleepTimerStore } from '@/stores/useSleepTimerStore';
 import { PlayerState } from '@/types';
 import { Slider } from '@/components/modal/settings/kit/Slider';
 import { Toggle } from '@/components/modal/settings/kit/Toggle';
+import { kitMotionTokens, useKitReducedMotion } from '@/components/modal/settings/kit/motion';
 import { panelMakesImages } from '@/components/panelTab/controls/panelPictures';
 import { createSafeObjectUrl } from '@/utils/blobGuards';
 import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, openUsageAccessSettings, resetLanStyle, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLanBackground, setLanIntensity, setLanMuted, setLanStyle, setLanTuning, setLanVolume, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
@@ -107,6 +108,7 @@ const SettingsSection = ({ title, children }: {
 }) => {
     const [open, setOpen] = useState(false);
     const { closing, close, reset } = useLiteOverlayClose(() => setOpen(false));
+    const reducedMotion = useKitReducedMotion();
     const host = () => document.querySelector('.lite-app') ?? document.body;
     return (
         <>
@@ -126,6 +128,9 @@ const SettingsSection = ({ title, children }: {
                     <div
                         className="st-window relative flex max-h-[calc(100vh-24px)] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl border shadow-2xl"
                         style={{
+                            // 这个弹窗里的行、下拉、滑杆全是 kit 组件：没有 --st-dur-* 时它们的
+                            // 展开/收起动画时长都是 0s（Popover 直接出现），所以补上动效变量。
+                            ...kitMotionTokens(reducedMotion),
                             background: 'var(--st-win, #1a1a1d)',
                             borderColor: 'var(--st-line2, rgba(255,255,255,.14))',
                             color: 'var(--st-t1, var(--text-primary))',
@@ -846,7 +851,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             </button>
                         )}
                     </div>
-                    {randomVisualizerEnabled && (
+                    <LiteCollapse open={randomVisualizerEnabled}>
                         <div className="mb-2 border-b border-[var(--st-line)] pb-2">
                             <div className="mb-1.5 text-[11px] font-medium text-[color:var(--st-t1)]">{lt("auto.2cd0556c6f", "随机动画池")}</div>
                             <div className="flex flex-wrap gap-1.5">
@@ -874,7 +879,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 })}
                             </div>
                         </div>
-                    )}
+                    </LiteCollapse>
                     {modStyleRegistration ? (
                         <LiteModSettingsPanel registration={modStyleRegistration} />
                     ) : modStylePending ? (
@@ -1031,7 +1036,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         }}
                     />
                 </PanelRow>
-                {foliaLink && lanTarget === 'lan' && (
+                <LiteCollapse open={foliaLink && lanTarget === 'lan'}>
                     <>
                         <PanelRow
                             label={t('lite.link.network')}
@@ -1202,9 +1207,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             </div>
                         )}
                     </>
-                )}
+                </LiteCollapse>
                 {/* 以下是 KT 版（同一台手机上的 Folia）专属：选电脑版时全部收起，免得看一堆用不上的开关。 */}
-                {foliaLink && lanTarget === 'device' && (
+                <LiteCollapse open={foliaLink && lanTarget === 'device'}>
                     <>
                 <PanelRow label={lt("auto.045859e792", "当前状态")} hint={model.state.folia?.error || lt('settings.linkNeedsBoth', '需要两端同时开启，且安装包使用同一签名')}>
                     <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
@@ -1283,7 +1288,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         return null;
                     }
                 })()}
-                {smartBeat && (
+                <LiteCollapse open={smartBeat}>
                     <>
                         <PanelRow label={lt("auto.dae713bc7d", "轻拍强度")} hint={lt("auto.87ff612b3a", "普通每一拍的力度")}>
                             <div className="w-[150px]">
@@ -1316,9 +1321,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             </div>
                         </PanelRow>
                     </>
-                )}
+                </LiteCollapse>
                     </>
-                )}
+                </LiteCollapse>
             </SettingsSection>
 
             <SettingsSection title={lt("auto.fe9567beee", "妙控窗与显示")}>
@@ -1354,7 +1359,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         <Toggle checked={remoteOnlyApps} onChange={value => { setRemoteOnlyApps(value); setAppFilter('remote', value, getAppFilter('remote').packages, remoteFilterMode); if (value) setAppFilterKind('remote'); }} />
                     </div>
                 </PanelRow>
-                {remoteWindowEnabled && (
+                <LiteCollapse open={remoteWindowEnabled}>
                     <>
                         <PanelRow label={lt("auto.a99520dcf0", "妙控窗透明度")}>
                             <div className="w-[150px]">
@@ -1454,7 +1459,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             />
                         </PanelRow>
                     </>
-                )}
+                </LiteCollapse>
                 <PanelRow label={lt("auto.4082810b96", "始终显示状态栏和导航栏")} hint={lt("auto.ac47768033", "关闭时保持沉浸式全屏")}>
                     <Toggle
                         checked={showSystemBars}
@@ -1520,7 +1525,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         )}
                     />
                 </PanelRow>
-                {forceLandscape && (
+                <LiteCollapse open={forceLandscape}>
                     <div className="mb-2 px-2">
                         <div className="mb-1.5 text-[10px] text-[color:var(--st-t2)]">{lt("auto.ae43d3746a", "应用到")}</div>
                         <div className="flex flex-wrap gap-1.5">
@@ -1549,7 +1554,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             ))}
                         </div>
                     </div>
-                )}
+                </LiteCollapse>
                 <PanelRow
                     label={lt("auto.d0530780e5", "睡眠定时")}
                     hint={sleepEnabled
@@ -1611,7 +1616,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         <Toggle checked={overlayOnlyApps} onChange={value => { setOverlayOnlyApps(value); setAppFilter('overlay', value, getAppFilter('overlay').packages, overlayFilterMode); if (value) setAppFilterKind('overlay'); }} />
                     </div>
                 </PanelRow>
-                {overlayEnabled && (
+                <LiteCollapse open={overlayEnabled}>
                     <>
                         {!model.state.overlayPermission && (
                             <div className="mb-1 flex items-center justify-between rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[11px] text-[color:var(--st-t2)]">
@@ -1658,7 +1663,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             </div>
                         </PanelRow>
                     </>
-                )}
+                </LiteCollapse>
                 <PanelRow
                     label={lt("auto.48f51d41cf", "固定唤醒平台")}
                     hint={fixedWake ? lt("auto.5256ba8e94", "只唤醒下面选中的音乐 App") : lt("auto.aa3ead08fd", "关：沿用最近播放的平台")}
@@ -1674,7 +1679,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         }}
                     />
                 </PanelRow>
-                {fixedWake && (
+                <LiteCollapse open={fixedWake}>
                     <div className="mb-1 space-y-1">
                         {knownApps.length === 0 ? (
                             <p className="px-1 py-2 text-[12px] leading-relaxed text-[color:var(--st-t3)]">{lt("auto.0bb18dcfd6", "还没有记录到播放通知。播放一次音乐后，平台会自动出现在这里。")}</p>
@@ -1699,7 +1704,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             </button>
                         ))}
                     </div>
-                )}
+                </LiteCollapse>
             <div className="mt-3 px-2 text-[11px] font-medium text-[color:var(--st-t2)]">{lt("auto.b0c4b91e68", "性能与歌词")}</div>
             </SettingsSection>
 
@@ -1722,7 +1727,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         onChange={enabled => setFrameRate(enabled ? 60 : 'off')}
                     />
                 </PanelRow>
-                {frameRateLimited && (
+                <LiteCollapse open={frameRateLimited}>
                     <PanelRow label={lt("auto.dc812f3998", "帧率上限")} hint={`${frameRate} FPS`}>
                         <Segmented
                             value={String(frameRate)}
@@ -1733,7 +1738,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             }}
                         />
                     </PanelRow>
-                )}
+                </LiteCollapse>
                 <PanelRow
                     label={lt("auto.c84dabe1f2", "歌词缓存")}
                     hint={`${formatCacheSize(model.state.cacheSize ?? 0)} · ${model.state.cacheCount ?? 0} 首`}
