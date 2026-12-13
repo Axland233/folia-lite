@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignJustify, Captions, Check, ChevronRight, Languages, Maximize2, Projector, RotateCcw, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
+import { AlignJustify, Captions, Check, ChevronRight, Languages, Maximize2, Projector, RotateCcw, Search, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { VisualizerBackgroundMode, VisualizerMode } from '@/types';
 import { Segmented } from '@/components/modal/settings/kit';
@@ -186,6 +186,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [remoteStylePickerOpen, setRemoteStylePickerOpen] = useState(false);
     const [remoteBackgroundPickerOpen, setRemoteBackgroundPickerOpen] = useState(false);
     const [remoteStyleParamsOpen, setRemoteStyleParamsOpen] = useState(false);
+    const [settingSearch, setSettingSearch] = useState('');
+    const [settingResults, setSettingResults] = useState<{ label: string }[]>([]);
     const [languagePref, setLanguagePref] = useState<LiteLanguagePreference>(readLiteLanguagePreference());
     const languageKeyByCode: Record<string, string> = {
         'zh-CN': 'zhCN',
@@ -219,6 +221,54 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     useEffect(() => {
         setLanTarget(lan?.target === 'lan' ? 'lan' : 'device');
     }, [lan?.target]);
+    useEffect(() => {
+        const query = settingSearch.trim().toLowerCase();
+        if (!query) {
+            setSettingResults([]);
+            return;
+        }
+        const seen = new Set<string>();
+        const next: { label: string }[] = [];
+        document.querySelectorAll<HTMLElement>('.lite-panel [role="group"]').forEach(row => {
+            const label = (row.innerText || '').split('\n')[0].trim();
+            if (!label || seen.has(label) || !label.toLowerCase().includes(query)) return;
+            seen.add(label);
+            next.push({ label });
+        });
+        document.querySelectorAll<HTMLElement>('.lite-panel [aria-label]').forEach(control => {
+            const label = (control.getAttribute('aria-label') || '').trim();
+            if (label.length < 2 || seen.has(label) || !label.toLowerCase().includes(query)) return;
+            if (/[+−-]\s*$/.test(label)) return;
+            if (/^(close|open|back|more|previous|next|关闭|打开|返回|更多|上一个|下一个)$/i.test(label)) return;
+            seen.add(label);
+            next.push({ label });
+        });
+        setSettingResults(next.slice(0, 8));
+    }, [settingSearch]);
+
+    const jumpToSetting = (label: string) => {
+        const rows = Array.from(document.querySelectorAll<HTMLElement>('.lite-panel [role="group"]'));
+        const row = rows.find(item => (item.innerText || '').split('\n')[0].trim() === label)
+            ?? Array.from(document.querySelectorAll<HTMLElement>('.lite-panel [aria-label]'))
+                .find(item => (item.getAttribute('aria-label') || '').trim() === label);
+        setSettingSearch('');
+        setSettingResults([]);
+        if (!row) return;
+        const openButton = Array.from(row.querySelectorAll('button')).find(button => (
+            /^(open|打开|開啟|打开设置)$/i.test((button.textContent || '').trim())
+        ));
+        const popoverTrigger = row.matches('[aria-haspopup="true"]')
+            ? row
+            : row.querySelector<HTMLElement>('[aria-haspopup="true"]');
+        if (openButton) openButton.click();
+        else popoverTrigger?.click();
+        window.setTimeout(() => {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.add('lite-setting-flash');
+            window.setTimeout(() => row.classList.remove('lite-setting-flash'), 1200);
+        }, openButton ? 260 : 0);
+    };
+
     const lanHint = (() => {
         if (lanConnected) return t('lite.link.connectedHint');
         if (lan?.scanning) return t('lite.link.scanningHint');
@@ -778,6 +828,34 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     }}
                 />
             </PanelRow>
+
+            <div className="relative mx-1 mb-2 mt-1">
+                <div className="flex items-center gap-2 rounded-xl bg-[var(--st-fill)] px-3 py-2">
+                    <Search size={14} className="shrink-0 text-[color:var(--st-t3)]" />
+                    <input
+                        value={settingSearch}
+                        onChange={event => setSettingSearch(event.target.value)}
+                        placeholder={lt('search.placeholder', '搜索设置')}
+                        className="min-w-0 flex-1 bg-transparent text-[12px] text-[color:var(--st-t1)] outline-none placeholder:text-[color:var(--st-t3)]"
+                    />
+                </div>
+                {settingSearch.trim() && (
+                    <div className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-[var(--st-line)] bg-[var(--st-win,#1a1a1d)] shadow-2xl">
+                        {settingResults.length > 0 ? settingResults.map(result => (
+                            <button
+                                key={result.label}
+                                type="button"
+                                onClick={() => jumpToSetting(result.label)}
+                                className="block w-full truncate px-3 py-2 text-left text-[12px] text-[color:var(--st-t1)] transition-colors hover:bg-[var(--st-fill)]"
+                            >
+                                {result.label}
+                            </button>
+                        )) : (
+                            <div className="px-3 py-2 text-[11px] text-[color:var(--st-t3)]">{lt('search.empty', '没有找到这个设置')}</div>
+                        )}
+                    </div>
+                )}
+            </div>
 
                 <SceneRow
                     open={scenePickerOpen}

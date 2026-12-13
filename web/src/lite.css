@@ -870,3 +870,12 @@ input[type='range'],
         animation: none;
     }
 }
+
+@keyframes lite-setting-flash {
+    0%, 100% { background-color: transparent; }
+    18%, 55% { background-color: color-mix(in srgb, var(--st-accent) 24%, transparent); }
+}
+.lite-setting-flash {
+    animation: lite-setting-flash 1.15s ease-out;
+    border-radius: 12px;
+}
