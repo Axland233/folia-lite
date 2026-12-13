@@ -702,6 +702,10 @@ class NativeBridge(private val activity: MainActivity) {
         }
         OverlayService.start(activity)
         com.folialite.overlay.AppFilterWatchService.sync(activity)
+        // 打开后 1.2 秒还不显示就把原因说出来，省得用户反复开关也看不出所以然。
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            toast(com.folialite.overlay.OverlayService.whyNotShowing(activity))
+        }, 1200L)
         return true
     }
 

@@ -1,4 +1,4 @@
-﻿package com.folialite.remote
+package com.folialite.remote
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -67,6 +67,15 @@ class RemoteWindowService : Service() {
     }
 
     private fun updateFilterVisibility(force: Boolean = false) {
+        // 没有在播的歌就不显示：刚重启、系统媒体会话还没接上时，桌面会挂一张空卡片。
+        val hasTrack = com.folialite.media.MediaRepo.current != null
+        if (!hasTrack) {
+            if (force || lastAllowed != false) {
+                lastAllowed = false
+                animateWindowVisible(false)
+            }
+            return
+        }
         if (!Prefs.remoteOnlyApps) {
             if (force || lastAllowed != true) {
                 lastAllowed = true
@@ -182,6 +191,9 @@ class RemoteWindowService : Service() {
         webView = null
         running = false
         instance = null
+        // 合并状态是 companion 里的静态量：服务重建时清掉，别让上一次的 GONE 卡住新窗口。
+        lastPushedMerge = null
+        pendingUnmerge = null
         com.folialite.media.MediaRepo.removeListener(appFilterListener)
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -559,6 +571,8 @@ class RemoteWindowService : Service() {
          * 但 0.8 正好压在上限时实测仍有 ROM 拦触摸，所以再压一半留余量。
          */
         private const val LOCKED_ALPHA_RATIO = 0.5f
+        /** 舞台短暂隐藏（换歌/匹配中）时，拖这么久再拆开合并，避免窗口闪一下。 */
+        private const val MERGE_UNMERGE_DELAY_MS = 1500L
         @Volatile var running = false
             private set
         private var instance: RemoteWindowService? = null
@@ -586,6 +600,10 @@ class RemoteWindowService : Service() {
          * 点不动下面的桌面。合成一个窗口只剩舞台自己的不透明度，锁定穿透就正常了。
          * 两边的黑白名单是独立的，所以只有「两边都要显示」时才合并。
          */
+        /** 上一次推给舞台的合并状态；只有变化才推，避免页面反复重画。 */
+        private var lastPushedMerge: Boolean? = null
+        private var pendingUnmerge: Runnable? = null
+
         fun syncOverlayMerge(context: Context) {
             val overlayVisible = com.folialite.overlay.OverlayService.isVisibleNow()
             val remoteAllowed = !Prefs.remoteOnlyApps || com.folialite.AppVisibility.isAllowed(
@@ -593,8 +611,37 @@ class RemoteWindowService : Service() {
                 com.folialite.overlay.ForegroundApps.currentPackage(context),
             )
             val merge = overlayVisible && Prefs.remoteWindowEnabled && Prefs.remoteWindowLocked && remoteAllowed
+            val handler = instance?.handler
+            if (merge) {
+                // 要合并就立刻合：舞台刚亮起来时不能等。
+                pendingUnmerge?.let { handler?.removeCallbacks(it) }
+                pendingUnmerge = null
+                pushMerge(context, true)
+                handler?.post { instance?.applyMerged(true) }
+                return
+            }
+            /*
+             * 反过来不着急拆：换歌、歌词匹配中舞台会短暂隐藏又出现，立刻拆开会让妙控窗
+             * 「闪一下」。等一会儿还不再显示，才真的拆回自己的小窗。
+             */
+            if (handler == null) {
+                if (lastPushedMerge != false) pushMerge(context, false)
+                return
+            }
+            if (pendingUnmerge != null || lastPushedMerge == false) return
+            val task = Runnable {
+                pendingUnmerge = null
+                pushMerge(context, false)
+                instance?.applyMerged(false)
+            }
+            pendingUnmerge = task
+            handler.postDelayed(task, MERGE_UNMERGE_DELAY_MS)
+        }
+
+        private fun pushMerge(context: Context, merge: Boolean) {
+            if (lastPushedMerge == merge) return
+            lastPushedMerge = merge
             com.folialite.overlay.OverlayService.pushRemoteCard(mergePayload(context, merge))
-            instance?.handler?.post { instance?.applyMerged(merge) }
         }
 
         private fun mergePayload(context: Context, merge: Boolean): String {

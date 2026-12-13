@@ -628,6 +628,21 @@ class OverlayService : Service() {
             }
         }
 
+        /** 打开悬浮窗后还是不出现时，用一句话说清卡在哪一步（弹系统 Toast）。 */
+        fun whyNotShowing(context: Context): String {
+            if (!Prefs.overlayEnabled) return "悬浮窗开关是关的"
+            if (!Settings.canDrawOverlays(context)) return "缺少「显示在其他应用上层」权限"
+            if (!running) return "悬浮窗服务没起来"
+            if (instance?.visible == true) return "正在显示"
+            if (instance?.appForeground == true) return "Folia 在前台时悬浮窗按设计隐藏"
+            if (com.folialite.media.MediaRepo.current == null) return "没有接上正在播放的歌"
+            if (!com.folialite.media.MediaRepo.playing) return "播放已暂停"
+            if (com.folialite.lyrics.LyricRepo.matching) return "正在匹配歌词"
+            if (!com.folialite.lyrics.LyricRepo.hasLyrics()) return "这首歌还没有歌词"
+            if (!Prefs.overlayAllApps && !Prefs.overlayOnlyApps) return "只在桌面显示，切回桌面才出现"
+            return "条件都满足，稍等一下会淡入"
+        }
+
         /** 舞台当前是不是真的在显示（淡入淡出算一次切换，setVisible 里会同步合并状态）。 */
         fun isVisibleNow(): Boolean = instance?.visible == true
 
