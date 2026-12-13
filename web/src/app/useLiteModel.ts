@@ -413,7 +413,9 @@ export function useLiteModel(): LiteModel {
         themeLyricsText,
         state.positionMs,
         song?.durationMs ?? 0,
-        remoteTheme as Parameters<typeof useLiteTheme>[5],
+        // 局域网只拿电脑的歌词；主题/高亮仍按本机设置和原有 AI 逻辑走。
+        null,
+        false,
     );
 
     return {

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import SceneHost from '@/components/scenes/engine/SceneHost';
+import VisualizerRenderer from '@/components/visualizer/VisualizerRenderer';
 import { PlayerBottomBarLayoutContext } from '@/components/floating-player/PlayerBottomBarLayoutContext';
 import { resolveTextOnAccent } from '@/components/app/presentation/buildAppStyle';
 import { useVisualizerSettingsStore } from '@/stores/useVisualizerSettingsStore';
@@ -168,7 +168,7 @@ export default function LiteOverlayApp() {
 
     const renderStage = (theme: typeof model.theme, opacity: number) => (
         <div className="absolute inset-0" style={{ opacity, transition: 'opacity 240ms ease' }}>
-            <SceneHost
+            <VisualizerRenderer
                 mode={mode}
                 animateStyleSwitch
                 visualizerTunings={visualizerTunings}
