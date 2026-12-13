@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignJustify, Captions, Check, Maximize2, Palette, Projector, RotateCcw, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
+import { AlignJustify, Captions, Check, Maximize2, Projector, RotateCcw, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { VisualizerBackgroundMode, VisualizerMode } from '@/types';
 import { Segmented } from '@/components/modal/settings/kit';
@@ -8,6 +8,7 @@ import { VISUALIZER_FRAME_RATE_OPTIONS } from '@/utils/frameRateLimiter';
 import { GroupLine } from '@/components/panelTab/shell/GroupLine';
 import { PanelIconButton } from '@/components/panelTab/shell/PanelIconButton';
 import { PanelRow } from '@/components/panelTab/shell/PanelRow';
+import { QuickControlChip } from '@/components/shared/QuickControlChip';
 import ModeStepperRow from '@/components/panelTab/controls/ModeStepperRow';
 import type { VisualizerSettingsPanelProps } from '@/components/visualizer/definition';
 import type { VisualizerBackgroundActions } from '@/components/visualizer/backgrounds/definition';
@@ -40,11 +41,10 @@ import { Slider } from '@/components/modal/settings/kit/Slider';
 import { Toggle } from '@/components/modal/settings/kit/Toggle';
 import { panelMakesImages } from '@/components/panelTab/controls/panelPictures';
 import { createSafeObjectUrl } from '@/utils/blobGuards';
-import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, openUsageAccessSettings, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLanMuted, setLanVolume, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
+import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, openUsageAccessSettings, resetLanStyle, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLanBackground, setLanIntensity, setLanMuted, setLanStyle, setLanTuning, setLanVolume, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setStartInPlayer, setSystemBarsVisible, setUiScale } from '../bridge';
 import { resolveLiteUiScale, previewLiteUiScale, clearLiteUiScalePreview } from '../app/useLiteUiScale';
 import { requestLiteUiScalePreview } from '../app/LiteUiScalePreview';
 import LiteFontSettings from './LiteFontSettings';
-import LiteLanStylePicker from './LiteLanStylePicker';
 import LiteAppFilter from './LiteAppFilter';
 import LiteSegmentationEditor from './LiteSegmentationEditor';
 import LiteSpectrumSettings from './LiteSpectrumSettings';
@@ -174,6 +174,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [stylePickerOpen, setStylePickerOpen] = useState(false);
     const [backgroundPickerOpen, setBackgroundPickerOpen] = useState(false);
     const [styleParamsOpen, setStyleParamsOpen] = useState(false);
+    const [remoteStylePickerOpen, setRemoteStylePickerOpen] = useState(false);
+    const [remoteBackgroundPickerOpen, setRemoteBackgroundPickerOpen] = useState(false);
+    const [remoteStyleParamsOpen, setRemoteStyleParamsOpen] = useState(false);
     const [backgroundParamsOpen, setBackgroundParamsOpen] = useState(false);
     const [keepAwake, setKeepAwake] = useState(model.state.keepScreenOn);
     const [foliaLink, setFoliaLinkState] = useState(Boolean(model.state.folia?.switchOn));
@@ -204,15 +207,6 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         if (lan?.error) return lan.error;
         if (peers.length > 0) return `找到 ${peers.length} 台：${peers.map(peer => peer.host).join('、')}，输入电脑上的配对码连接`;
         return '点「扫描」找同一 Wi-Fi 上开着「Folia 联动」的电脑';
-    })();
-    /** 电脑当前歌词样式/背景/动画强度，给联动设置那一行做提示。 */
-    const lanStyleHint = (() => {
-        const styles = lan?.styles;
-        if (!styles) return '电脑端模组版本太旧，更新「安卓遥控器」后可以在这里直接换';
-        const mode = styles.modes.find(item => item.id === styles.mode)?.label || styles.mode;
-        const background = styles.backgrounds.find(item => item.id === styles.background)?.label || styles.background;
-        const intensity = styles.intensity === 'calm' ? '平静' : styles.intensity === 'chaotic' ? '混乱' : '标准';
-        return `歌词：${mode || '—'} · 背景：${background || '—'} · ${intensity}`;
     })();
     useEffect(() => {
         if (!foliaLink) return;
@@ -337,7 +331,6 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [overlayAllApps, setOverlayAllApps] = useState(Boolean(model.state.overlayAllApps));
     const [overlayOpacity, setOverlayOpacityState] = useState(model.state.overlayOpacity ?? 1);
     const [fontOpen, setFontOpen] = useState(false);
-    const [styleOpen, setStyleOpen] = useState(false);
     const [overlayOnlyApps, setOverlayOnlyApps] = useState(false);
     const [remoteOnlyApps, setRemoteOnlyApps] = useState(false);
     const [overlayFilterMode, setOverlayFilterMode] = useState<'allow' | 'deny'>('allow');
@@ -550,9 +543,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         useVisualizerSettingsStore.getState().handleSetVisualizerBackgroundMode(next);
     };
 
-    const previewClock = usePreviewClock({ mode: visualizerMode, paused: !(stylePickerOpen || backgroundPickerOpen) });
+    const previewClock = usePreviewClock({ mode: visualizerMode, paused: !(stylePickerOpen || backgroundPickerOpen || remoteStylePickerOpen || remoteBackgroundPickerOpen) });
     const pictureLook = useMemo(() => ({ visualizerTunings, lyricsFontScale }), [visualizerTunings, lyricsFontScale]);
-    const picturesOpen = stylePickerOpen || backgroundPickerOpen;
+    const picturesOpen = stylePickerOpen || backgroundPickerOpen || remoteStylePickerOpen || remoteBackgroundPickerOpen;
     const making = panelMakesImages({ playing: isPlaying, pickerOpen: picturesOpen });
 
     const styleTuning = getVisualizerTuning(visualizerMode);
@@ -683,13 +676,78 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         useVisualizerSettingsStore.getState().handleSetVisualizerBackgroundMode(next);
     };
 
+    /*
+     * 电脑版：把「设置」页最上面这套外观行直接当成电脑的控制面板——数据换成电脑的，
+     * 选/步进/动画强度/更多设置全部发命令回去。UI 一行都不另画，和本地样式完全同一套组件。
+     */
+    const remoteStyles = lanTarget === 'lan' && lanConnected && lan?.styles ? lan.styles : null;
+    const remoteMode = (remoteStyles?.mode ?? '') as VisualizerMode;
+    const remoteStyleBackground = (remoteStyles?.background ?? '') as VisualizerBackgroundMode;
+    const remoteModeItems = remoteStyles?.modes ?? [];
+    const remoteBackgroundItems = remoteStyles?.backgrounds ?? [];
+    const remoteCurrentMode = remoteModeItems.find(item => item.id === remoteMode);
+    const remoteIntensity = remoteStyles?.intensity || 'normal';
+    const remoteIntensityKey = remoteIntensity === 'calm' ? 'animation.calm' : remoteIntensity === 'chaotic' ? 'animation.chaotic' : 'animation.normal';
+    const remoteStyleOptions = remoteStyles
+        ? remoteModeItems.map(item => ({ value: item.id as VisualizerMode, label: item.label }))
+        : styleOptions;
+    const remoteBackgroundOptions = remoteStyles
+        ? remoteBackgroundItems.map(item => ({ value: item.id as VisualizerBackgroundMode, label: item.label }))
+        : backgroundOptions;
+    const styleControlValue = remoteStyles
+        ? remoteMode
+        : (randomVisualizerEnabled ? RANDOM_VISUALIZER_CHOICE : visualizerMode);
+    const backgroundControlValue = remoteStyles ? remoteStyleBackground : resolvedBackgroundMode;
+    const remoteStyleEntry = remoteStyles ? getVisualizerRegistryEntry(remoteMode) : null;
+    /*
+     * 参数面板要的是「整套」参数：电脑那边给的是它当前的完整 tuning，但老模组/新加键可能少项，
+     * 所以先铺一层本机的默认值（同一次 read 归一化），再把电脑的值盖上去，面板不会因为缺键崩掉。
+     */
+    const remoteTuning = remoteStyles
+        ? {
+            ...(getVisualizerTuning(remoteMode)?.read(visualizerTunings) ?? {}),
+            ...(remoteStyles.tuningValues ?? {}),
+        }
+        : undefined;
+    const remoteStyleParamsProps: VisualizerSettingsPanelProps | null = remoteStyleEntry?.renderSettingsPanel ? {
+        t: translate,
+        isDaylight: false,
+        theme,
+        controlCardBg: 'var(--st-fill)',
+        rangeInputClass: '',
+        tuning: remoteTuning as VisualizerSettingsPanelProps['tuning'],
+        onTuningChange: (patch: object) => setLanTuning(remoteMode, patch as Record<string, number | boolean | string>),
+        settings: settingsWithAvatarApply,
+    } : null;
+    const stepRemoteMode = (direction: -1 | 1) => {
+        if (remoteModeItems.length < 2) return;
+        const index = remoteModeItems.findIndex(item => item.id === remoteMode);
+        const next = remoteModeItems[(index + direction + remoteModeItems.length) % remoteModeItems.length];
+        if (next) setLanStyle(next.id);
+    };
+    const stepRemoteBackground = (direction: -1 | 1) => {
+        if (remoteBackgroundItems.length < 2) return;
+        const index = remoteBackgroundItems.findIndex(item => item.id === remoteStyleBackground);
+        const next = remoteBackgroundItems[(index + direction + remoteBackgroundItems.length) % remoteBackgroundItems.length];
+        if (next) setLanBackground(next.id);
+    };
+    const cycleRemoteIntensity = () => {
+        const order = ['calm', 'normal', 'chaotic'];
+        const next = order[(order.indexOf(remoteIntensity) + 1) % order.length];
+        setLanIntensity(next);
+    };
+
     return (
         <div>
-                <SceneRow
-                    open={scenePickerOpen}
-                    onOpenChange={setScenePickerOpen}
-                    onOpenMore={() => setSceneSettingsOpen(true)}
-                />
+                {remoteStyles ? (
+                    <PanelRow label="场景" hint="需在电脑上切换：模组接口还没有场景（上游 #1453）；手机这边先只同步歌词样式、背景和动画强度" />
+                ) : (
+                    <SceneRow
+                        open={scenePickerOpen}
+                        onOpenChange={setScenePickerOpen}
+                        onOpenMore={() => setSceneSettingsOpen(true)}
+                    />
+                )}
 
             <LyricPreviewProvider
                 clock={previewClock}
@@ -701,18 +759,35 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
             >
                 <div data-ponder="lyric-style">
                     <ModeStepperRow<VisualizerMode>
-                        value={randomVisualizerEnabled ? RANDOM_VISUALIZER_CHOICE : visualizerMode}
-                        options={styleOptions}
-                        onSelect={next => selectLyricStyleChoice(next, mode => changeStyle(mode))}
-                        onStep={stepStyle}
+                        value={styleControlValue}
+                        options={remoteStyleOptions}
+                        onSelect={next => (remoteStyles
+                            ? setLanStyle(next)
+                            : selectLyricStyleChoice(next, mode => changeStyle(mode)))}
+                        onStep={remoteStyles ? stepRemoteMode : stepStyle}
                         renderGlyph={drawLyricStyleChoiceGlyph}
                         renderPicture={drawLyricStyleChoice}
                         caption={t('ui.animationMode')}
                         moreLabel={t('ui.moreSettings')}
-                        onOpenMore={() => setStyleParamsOpen(open => !open)}
-                        open={stylePickerOpen}
-                        onOpenChange={setStylePickerOpen}
-                        params={(
+                        onOpenMore={remoteStyles
+                            ? () => setRemoteStyleParamsOpen(open => !open)
+                            : () => setStyleParamsOpen(open => !open)}
+                        open={remoteStyles ? remoteStylePickerOpen : stylePickerOpen}
+                        onOpenChange={remoteStyles ? setRemoteStylePickerOpen : setStylePickerOpen}
+                        aside={remoteStyles ? (
+                            <QuickControlChip
+                                label={t(remoteIntensityKey)}
+                                title={`${t('ui.animationIntensity')}: ${t(remoteIntensityKey)}`}
+                                onClick={cycleRemoteIntensity}
+                            />
+                        ) : undefined}
+                        params={remoteStyles ? (
+                            remoteCurrentMode?.kind === 'builtin' && (remoteCurrentMode.tuningCount ?? 0) > 0 ? (
+                                <span className="rounded-lg bg-[var(--st-fill)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
+                                    {remoteCurrentMode.tuningCount} 项参数
+                                </span>
+                            ) : null
+                        ) : (
                             <>
                                 <button
                                     type="button"
@@ -727,23 +802,23 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         )}
                     />
                     <ModeStepperRow<VisualizerBackgroundMode>
-                        value={resolvedBackgroundMode}
-                        options={backgroundOptions}
-                        onSelect={changeBackground}
-                        onStep={stepBackground}
+                        value={backgroundControlValue}
+                        options={remoteBackgroundOptions}
+                        onSelect={remoteStyles ? (next => setLanBackground(next)) : changeBackground}
+                        onStep={remoteStyles ? stepRemoteBackground : stepBackground}
                         renderGlyph={mode => <BackgroundModeGlyph mode={mode} size={18} />}
                         renderPicture={(mode, state) => <BackgroundPicture mode={mode} {...state} />}
                         caption={t('options.visualizerBackgroundMode')}
                         moreLabel={t('ui.moreSettings')}
-                        onOpenMore={() => setBackgroundParamsOpen(open => !open)}
-                        open={backgroundPickerOpen}
-                        onOpenChange={setBackgroundPickerOpen}
-                        params={backgroundQuickControls}
+                        onOpenMore={remoteStyles ? () => undefined : () => setBackgroundParamsOpen(open => !open)}
+                        open={remoteStyles ? remoteBackgroundPickerOpen : backgroundPickerOpen}
+                        onOpenChange={remoteStyles ? setRemoteBackgroundPickerOpen : setBackgroundPickerOpen}
+                        params={remoteStyles ? null : backgroundQuickControls}
                     />
                 </div>
             </LyricPreviewProvider>
 
-            {styleParamsOpen && styleParamsAvailable && (
+            {!remoteStyles && styleParamsOpen && styleParamsAvailable && (
                 <div className="st-card mt-2 px-3 pb-2">
                     <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
                         <AlignJustify size={14} />
@@ -794,6 +869,31 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     ) : visualizerMode === 'cappella' && hasNativeCappellaAssets()
                         ? <LiteCappellaAssets />
                         : styleParamsProps && styleEntry.renderSettingsPanel?.(styleParamsProps)}
+                </div>
+            )}
+
+            {remoteStyles && remoteStyleParamsOpen && (
+                <div className="st-card mt-2 px-3 pb-2">
+                    <div className="flex items-center gap-2 py-2 text-[13px] text-[color:var(--st-t2)]">
+                        <AlignJustify size={14} />
+                        {t('ui.moreSettings')}
+                        <button
+                            type="button"
+                            onClick={() => resetLanStyle()}
+                            className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
+                        >
+                            <RotateCcw size={11} /> 恢复默认
+                        </button>
+                    </div>
+                    {remoteCurrentMode?.kind === 'mod' ? (
+                        <div className="py-2 text-[11px] leading-4 text-[color:var(--st-t2)]">
+                            模组样式自己的参数在电脑的模组设置里改；手机这边只能切换样式和动画强度。
+                        </div>
+                    ) : remoteStyleEntry?.renderSettingsPanel && remoteStyleParamsProps ? (
+                        remoteStyleEntry.renderSettingsPanel(remoteStyleParamsProps)
+                    ) : (
+                        <div className="py-2 text-[11px] text-[color:var(--st-t2)]">这个样式没有可调参数。</div>
+                    )}
                 </div>
             )}
 
@@ -985,16 +1085,11 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             </PanelRow>
                         )}
                         {lanConnected && (
-                            <PanelRow label="电脑样式" hint={lanStyleHint}>
-                                <PanelIconButton
-                                    label="更改电脑样式"
-                                    onClick={() => {
-                                        if (lan?.styles) setStyleOpen(true);
-                                    }}
-                                >
-                                    <Palette size={15} />
-                                </PanelIconButton>
-                            </PanelRow>
+                            <div className="mx-1 mb-1 rounded-xl bg-[var(--st-fill)] px-3 py-2 text-[10px] leading-4 text-[color:var(--st-t2)]">
+                                电脑的歌词样式、背景和动画强度就在本页最上面的「歌词样式 / 背景类型」两行里直接改，
+                                和电脑播放页是同一套控件。「更多设置」里能调内置样式的参数、恢复默认；
+                                模组样式自己的参数要在电脑上改。
+                            </div>
                         )}
                         {lanConnected && (
                             <PanelRow
@@ -1608,9 +1703,6 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 </PanelRow>
                 {fontOpen && <LiteFontSettings onClose={() => setFontOpen(false)} />}
             </SettingsSection>
-            {styleOpen && lan?.styles && (
-                <LiteLanStylePicker styles={lan.styles} onClose={() => setStyleOpen(false)} />
-            )}
             {appFilterKind && createPortal(
                 <LiteAppFilter kind={appFilterKind} title={appFilterKind === 'overlay' ? '悬浮窗' : '妙控窗'} onClose={() => {
                     setAppFilter(appFilterKind, true, getAppFilter(appFilterKind).packages, getAppFilter(appFilterKind).mode ?? 'allow');

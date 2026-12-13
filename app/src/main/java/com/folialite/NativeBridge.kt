@@ -351,6 +351,10 @@ class NativeBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun lanSetIntensity(value: String) = com.folialite.lan.LanLink.setIntensity(value)
 
+    /** 改电脑当前样式参数；patchJson 是 `{key: value}`。 */
+    @JavascriptInterface
+    fun lanSetTuning(mode: String, patchJson: String) = com.folialite.lan.LanLink.setTuning(mode, patchJson)
+
     /** 当前样式的参数恢复默认。 */
     @JavascriptInterface
     fun lanResetStyle() = com.folialite.lan.LanLink.resetStyle()

@@ -117,6 +117,14 @@ object LanLink {
         if (value.isNotBlank()) command("setIntensity", value)
     }
 
+    /** 改电脑当前样式的一项或几项参数；patchJson 是 `{key: value}`。 */
+    fun setTuning(mode: String, patchJson: String) {
+        if (mode.isBlank()) return
+        val patch = runCatching { JSONObject(patchJson) }.getOrNull() ?: return
+        if (patch.length() == 0) return
+        command("setTuning", JSONObject().put("mode", mode).put("patch", patch))
+    }
+
     /** 电脑当前样式的参数恢复默认（内置样式写回 defaultValue），动画强度回「标准」。 */
     fun resetStyle() {
         command("resetStyle", null)

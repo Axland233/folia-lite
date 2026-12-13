@@ -43,6 +43,8 @@ export type LanStyles = {
     backgrounds: LanStyleItem[];
     /** 动画强度：calm / normal / chaotic；老模组没有就是空串。 */
     intensity?: 'calm' | 'normal' | 'chaotic' | '';
+    /** 当前样式此刻的参数值（内置样式才有），和电脑「更多设置」里的滑杆一一对应。 */
+    tuningValues?: Record<string, number | boolean | string>;
 };
 
 /** 局域网联动状态，原生 `StateJson.lanJson()` 原样给过来。 */
@@ -244,6 +246,7 @@ type NativeBridge = {
     lanSetStyle?: (id: string) => void;
     lanSetBackground?: (id: string) => void;
     lanSetIntensity?: (value: string) => void;
+    lanSetTuning?: (mode: string, patchJson: string) => void;
     lanResetStyle?: () => void;
     lanSetVolume?: (value: number) => void;
     lanSetMuted?: (muted: boolean) => void;
@@ -1395,6 +1398,16 @@ export function setLanBackground(id: string) {
 export function setLanIntensity(value: string) {
     try {
         bridge?.lanSetIntensity?.(value);
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 改电脑当前样式参数；patch 只带变了的键。 */
+export function setLanTuning(mode: string, patch: Record<string, number | boolean | string>) {
+    try {
+        if (!mode || Object.keys(patch).length === 0) return;
+        bridge?.lanSetTuning?.(mode, JSON.stringify(patch));
     } catch (_) {
         // ignore
     }
