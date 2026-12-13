@@ -15,6 +15,7 @@ import {
     videoAssetUrl,
 } from '../bridge';
 
+import { lt } from '../i18n/liteT';
 export const LITE_VIDEO_BACKGROUND_MODE = 'mod:lite:video';
 const VIDEO_BACKGROUND_SELECTED_KEY = 'lite_video_background_selected';
 const VIDEO_PRIVATE_FILE_KEY = 'lite_video_private_file';
@@ -93,7 +94,7 @@ function VideoBackgroundSettings() {
             localStorage.setItem(VIDEO_PRIVATE_FILE_KEY, '1');
             setPrivateName(asset.name ?? '');
             setUrlDraft(videoAssetUrl(asset.path));
-            setMessage('视频已保存到应用私有目录');
+            setMessage(lt("auto.bfb5f94104", "视频已保存到应用私有目录"));
         } catch (error) {
             setMessage(error instanceof Error ? error.message : '视频导入失败');
         } finally {
@@ -108,13 +109,13 @@ function VideoBackgroundSettings() {
         setPrivateName('');
         video.setUrl('');
         setUrlDraft('');
-        setMessage('已清除本地视频');
+        setMessage(lt("auto.35d0764ecb", "已清除本地视频"));
     };
 
     return (
         <div className="space-y-3 py-2">
             <div>
-                <div className="mb-1 text-[11px] text-[color:var(--st-t2)]">视频 URL</div>
+                <div className="mb-1 text-[11px] text-[color:var(--st-t2)]">{lt("auto.5087ad8850", "视频 URL")}</div>
                 <input
                     type="url"
                     value={urlDraft}
@@ -148,30 +149,26 @@ function VideoBackgroundSettings() {
                             type="button"
                             onClick={clearPrivate}
                             className="h-8 rounded-lg px-2 text-[11px] text-[color:var(--st-t2)]"
-                        >
-                            清除
-                        </button>
+                        >{lt("auto.7b15e5e8e7", "清除")}</button>
                     </>
                 )}
             </div>
             {message && <div className="text-[10px] text-[color:var(--st-t2)]">{message}</div>}
             <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-[color:var(--st-t2)]">透明度</span>
+                <span className="text-[11px] text-[color:var(--st-t2)]">{lt("auto.61b101b501", "透明度")}</span>
                 <div className="w-[150px]">
                     <Slider value={video.opacity} min={0.1} max={1} step={0.05} onChange={video.setOpacity} format={value => `${Math.round(value * 100)}%`} />
                 </div>
             </div>
             <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-[color:var(--st-t2)]">填充方式</span>
+                <span className="text-[11px] text-[color:var(--st-t2)]">{lt("auto.dcb93d5273", "填充方式")}</span>
                 <Segmented
                     value={video.fit}
-                    options={[{ value: 'cover', label: '铺满' }, { value: 'contain', label: '完整' }]}
+                    options={[{ value: 'cover', label: lt("auto.e41d3674d4", "铺满") }, { value: 'contain', label: lt("auto.6e6e581133", "完整") }]}
                     onChange={value => video.setFit(value === 'contain' ? 'contain' : 'cover')}
                 />
             </div>
-            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">
-                本地视频会复制到应用私有目录，最大 {MAX_VIDEO_LABEL}，重启和悬浮窗都可用。
-            </div>
+            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">{lt("auto.ad9fe4b1a1", "本地视频会复制到应用私有目录，最大")}{MAX_VIDEO_LABEL}{lt("auto.e6544a135a", "，重启和悬浮窗都可用。")}</div>
         </div>
     );
 }

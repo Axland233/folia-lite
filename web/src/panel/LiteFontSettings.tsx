@@ -7,14 +7,15 @@ import { clearNativeFont, pickNativeFont } from '../bridge';
 import { applyNativeFont, removeNativeFont } from '../app/nativeFont';
 import { useAndroidBack } from '../app/androidBack';
 
+import { lt } from '../i18n/liteT';
 type Props = {
     onClose: () => void;
 };
 
 const STYLES: { value: Theme['fontStyle']; label: string }[] = [
-    { value: 'sans', label: '无衬线' },
-    { value: 'serif', label: '衬线' },
-    { value: 'mono', label: '等宽' },
+    { value: 'sans', label: lt("auto.bb5a848bbe", "无衬线") },
+    { value: 'serif', label: lt("auto.ccf2a47918", "衬线") },
+    { value: 'mono', label: lt("auto.c49fc647ae", "等宽") },
 ];
 
 /** 「跟随系统」用 CSS 的 system-ui：WebView 会落到手机上真正的默认字体（MIUI/HyperOS 是系统字体）。 */
@@ -47,7 +48,7 @@ export default function LiteFontSettings({ onClose }: Props) {
     /** 跟随系统：主题里放 system-ui，歌词和字幕都按系统默认字体渲染。 */
     const chooseSystem = () => {
         clearActiveFont();
-        setCustomFont({ source: 'system', family: SYSTEM_FONT_FAMILY, label: '跟随系统' });
+        setCustomFont({ source: 'system', family: SYSTEM_FONT_FAMILY, label: lt("auto.f4bbd91f79", "跟随系统") });
         onClose();
     };
 
@@ -80,8 +81,8 @@ export default function LiteFontSettings({ onClose }: Props) {
                 onClick={event => event.stopPropagation()}
             >
                 <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-[15px] font-semibold"><Type size={16} />歌词字体</div>
-                    <button type="button" aria-label="关闭" onClick={onClose} className="rounded-lg p-1 text-white/45 hover:bg-white/10">
+                    <div className="flex items-center gap-2 text-[15px] font-semibold"><Type size={16} />{lt("auto.21b2f078f8", "歌词字体")}</div>
+                    <button type="button" aria-label={lt("auto.6c14bd7f6f", "关闭")} onClick={onClose} className="rounded-lg p-1 text-white/45 hover:bg-white/10">
                         <X size={16} />
                     </button>
                 </div>
@@ -96,9 +97,7 @@ export default function LiteFontSettings({ onClose }: Props) {
                                 : 'border-white/10 bg-white/5'
                         }`}
                         style={{ fontFamily: SYSTEM_FONT_FAMILY }}
-                    >
-                        Aa 字体
-                        <span className="mt-1 block text-[10px] text-white/45">跟随系统</span>
+                    >{lt("auto.adba9bf2ba", "Aa 字体")}<span className="mt-1 block text-[10px] text-white/45">{lt("auto.f4bbd91f79", "跟随系统")}</span>
                     </button>
                     {STYLES.map(style => (
                         <button
@@ -113,9 +112,7 @@ export default function LiteFontSettings({ onClose }: Props) {
                             style={{
                                 fontFamily: style.value === 'serif' ? 'serif' : style.value === 'mono' ? 'monospace' : 'sans-serif',
                             }}
-                        >
-                            Aa 字体
-                            <span className="mt-1 block text-[10px] text-white/45">{style.label}</span>
+                        >{lt("auto.adba9bf2ba", "Aa 字体")}<span className="mt-1 block text-[10px] text-white/45">{style.label}</span>
                         </button>
                     ))}
                 </div>
@@ -131,12 +128,12 @@ export default function LiteFontSettings({ onClose }: Props) {
                 </button>
                 {customFont && (
                     <div className="mt-2 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-[11px] text-white/70">
-                        <span className="truncate">当前：{customFont.label || customFont.family}</span>
-                        <button type="button" onClick={clear} className="ml-2 shrink-0 text-white/45 hover:text-white">清除</button>
+                        <span className="truncate">{lt("auto.23ef9f06ba", "当前：")}{customFont.label || customFont.family}</span>
+                        <button type="button" onClick={clear} className="ml-2 shrink-0 text-white/45 hover:text-white">{lt("auto.7b15e5e8e7", "清除")}</button>
                     </div>
                 )}
                 {error && <div className="mt-2 rounded-lg bg-red-500/15 px-3 py-2 text-[11px] text-red-300">{error}</div>}
-                <p className="mt-3 text-[10px] leading-4 text-white/35">自定义字体只用于歌词舞台，切换后悬浮窗会自动重新加载。</p>
+                <p className="mt-3 text-[10px] leading-4 text-white/35">{lt("auto.9bb8271f1f", "自定义字体只用于歌词舞台，切换后悬浮窗会自动重新加载。")}</p>
             </div>
         </div>,
         document.body,

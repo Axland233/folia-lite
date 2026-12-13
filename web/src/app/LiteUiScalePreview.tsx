@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { setUiScale } from '../bridge';
 import { clearLiteUiScalePreview, previewLiteUiScale } from './useLiteUiScale';
 
+import { lt } from '../i18n/liteT';
 // src/app/LiteUiScalePreview.tsx
 // 缩放预览：设置面板会先收起，这个浮层挂在播放页最上层，倒计时结束自动恢复。
 
@@ -79,19 +80,15 @@ export default function LiteUiScalePreview({ nativeScale }: Props) {
         >
             <div className="flex w-full max-w-[440px] items-center gap-3 rounded-2xl border border-white/15 bg-[#17171a]/95 px-4 py-3 text-white shadow-2xl backdrop-blur-md">
                 <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-semibold">界面缩放预览 {Math.round(pending.preview * 100)}%</div>
+                    <div className="text-[13px] font-semibold">{lt("auto.6eceeaf924", "界面缩放预览")}{Math.round(pending.preview * 100)}%</div>
                     <div className="mt-0.5 text-[11px] text-white/55">
                         {confirmed ? '正在保存…' : (countdown > 0 ? `${countdown} 秒后自动恢复原缩放` : '正在恢复…')}
                     </div>
                 </div>
                 {!confirmed && (
                     <>
-                        <button type="button" onClick={cancel} className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-[11px] text-white/75">
-                            取消
-                        </button>
-                        <button type="button" onClick={confirm} className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-[11px] font-medium text-black">
-                            确认
-                        </button>
+                        <button type="button" onClick={cancel} className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-[11px] text-white/75">{lt("auto.4d0b4688c7", "取消")}</button>
+                        <button type="button" onClick={confirm} className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-[11px] font-medium text-black">{lt("auto.b56d9ac6c5", "确认")}</button>
                     </>
                 )}
             </div>

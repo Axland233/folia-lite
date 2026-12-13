@@ -6,6 +6,7 @@ import { getLiteModRegistrations, loadLiteMods } from '../app/liteMods';
 import LiteModMarket from './LiteModMarket';
 import LiteFileManager from './LiteFileManager';
 
+import { lt } from '../i18n/liteT';
 /** 模组页只显示已安装模组；市场是单独页面。 */
 export default function LiteModsTab() {
     const [installed, setInstalled] = useState<InstalledMod[]>([]);
@@ -37,12 +38,12 @@ export default function LiteModsTab() {
         <div className="flex h-full min-h-0 flex-col px-1 pb-3">
             <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
-                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--st-t1)]"><Boxes size={15} /> 已安装模组</div>
-                    <div className="text-[10px] text-[color:var(--st-t2)]">背景与歌词动画</div>
+                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--st-t1)]"><Boxes size={15} />{lt("auto.fb98f1331b", "已安装模组")}</div>
+                    <div className="text-[10px] text-[color:var(--st-t2)]">{lt("auto.ba2abe5434", "背景与歌词动画")}</div>
                 </div>
                 <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => setFileManagerOpen(true)} className="inline-flex items-center gap-1 rounded-lg bg-[var(--st-fill)] px-2 py-1.5 text-[10px] text-[color:var(--st-t1)]"><FolderTree size={12} />文件管理</button>
-                    <button type="button" onClick={() => setMarketOpen(true)} className="rounded-lg bg-[var(--st-fill)] px-2.5 py-1.5 text-[10px] text-[color:var(--st-t1)]">模组市场</button>
+                    <button type="button" onClick={() => setFileManagerOpen(true)} className="inline-flex items-center gap-1 rounded-lg bg-[var(--st-fill)] px-2 py-1.5 text-[10px] text-[color:var(--st-t1)]"><FolderTree size={12} />{lt("auto.3f2244c98f", "文件管理")}</button>
+                    <button type="button" onClick={() => setMarketOpen(true)} className="rounded-lg bg-[var(--st-fill)] px-2.5 py-1.5 text-[10px] text-[color:var(--st-t1)]">{lt("auto.b068ec5449", "模组市场")}</button>
                 </div>
             </div>
             <div className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-[var(--st-fill)] px-2 py-1.5 text-[9px] text-[color:var(--st-t2)]">
@@ -55,7 +56,7 @@ export default function LiteModsTab() {
                         try {
                             await pickModZip();
                             await refresh();
-                            setNotice('导入成功');
+                            setNotice(lt("auto.425516b373", "导入成功"));
                         } catch (error) {
                             setNotice(error instanceof Error ? error.message : '导入失败');
                         } finally {
@@ -70,7 +71,7 @@ export default function LiteModsTab() {
             {notice && <div className="mb-2 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[10px] text-[color:var(--st-t2)]">{notice}</div>}
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
                 {installed.filter(mod => !mod.hasMain).length === 0 && (
-                    <div className="rounded-xl bg-[var(--st-fill)] px-3 py-4 text-[11px] text-[color:var(--st-t2)]">尚未安装模组</div>
+                    <div className="rounded-xl bg-[var(--st-fill)] px-3 py-4 text-[11px] text-[color:var(--st-t2)]">{lt("auto.0e95bbf746", "尚未安装模组")}</div>
                 )}
                 {installed.filter(mod => !mod.hasMain).map(mod => (
                     <div key={mod.id} className="rounded-xl border border-[var(--st-line)] bg-[var(--st-fill)] p-3">
@@ -88,14 +89,14 @@ export default function LiteModsTab() {
                                 >
                                     <span className={`block h-3.5 w-3.5 rounded-full bg-[var(--st-knob)] transition-transform ${mod.enabled === false ? 'translate-x-[3px]' : 'translate-x-[18px]'}`} />
                                 </button>
-                                <button type="button" onClick={() => { removeMod(mod.id); void refresh(); setNotice('已卸载'); }} className="rounded-md bg-red-500/15 px-2 py-1 text-[9px] text-red-300">卸载</button>
+                                <button type="button" onClick={() => { removeMod(mod.id); void refresh(); setNotice(lt("auto.c2ad33781c", "已卸载")); }} className="rounded-md bg-red-500/15 px-2 py-1 text-[9px] text-red-300">{lt("auto.200cf1550d", "卸载")}</button>
                             </div>
                         </div>
                         {mod.description && <div className="mt-1.5 line-clamp-2 text-[10px] leading-4 text-[color:var(--st-t2)]">{mod.description}</div>}
                     </div>
                 ))}
             </div>
-            <div className="mt-2 shrink-0 text-[9px] text-[color:var(--st-t2)]">已注册：歌词动画 {registrations.filter(item => item.kind === 'visualizer').length} / 背景 {registrations.filter(item => item.kind === 'background').length}</div>
+            <div className="mt-2 shrink-0 text-[9px] text-[color:var(--st-t2)]">{lt("auto.21c257d744", "已注册：歌词动画")}{registrations.filter(item => item.kind === 'visualizer').length}{lt("auto.7aa383b53f", "/ 背景")}{registrations.filter(item => item.kind === 'background').length}</div>
         </div>
     );
 }

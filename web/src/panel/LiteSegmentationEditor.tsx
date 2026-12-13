@@ -19,6 +19,7 @@ import { setStatusMessage } from '@/stores/useStatusMessageStore';
 import type { LiteModel } from '../app/useLiteModel';
 import { useAndroidBack } from '../app/androidBack';
 
+import { lt } from '../i18n/liteT';
 const SurfaceView = lazy(() => import('@/components/command-palette/surfaces/LyricSegmentationSurfaceView'));
 
 // src/panel/LiteSegmentationEditor.tsx
@@ -45,14 +46,14 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
         const next = createLyricSegmentationRecord(songKey, source, lines);
         await saveSongSegmentation(model.song, next);
         setLyricSegmentationRecord(songKey, next);
-        setStatusMessage({ type: 'info', text: '歌词分词已保存' });
+        setStatusMessage({ type: 'info', text: lt("auto.2f315edffe", "歌词分词已保存") });
     };
 
     const reset = async () => {
         if (!model.song || !songKey) return;
         await deleteSongSegmentation(model.song);
         setLyricSegmentationRecord(songKey, null);
-        setStatusMessage({ type: 'info', text: '已恢复默认分词' });
+        setStatusMessage({ type: 'info', text: lt("auto.b9a8c96ba5", "已恢复默认分词") });
     };
 
     const importNow = async () => {
@@ -85,18 +86,18 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                 <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-4 py-3">
                     <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white/80"><WholeWord size={15} /></span>
                     <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold">歌词分词</div>
+                        <div className="text-sm font-semibold">{lt("auto.9e2d5718bb", "歌词分词")}</div>
                         <div className="truncate text-[11px] text-white/50">
                             {model.song ? `${model.song.name} · ${record ? '已保存自定义分词' : '默认 icu-folia 分词'}` : '没有正在播放的歌曲'}
                         </div>
                     </div>
-                    <button type="button" onClick={onClose} aria-label="关闭歌词分词" className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white">
+                    <button type="button" onClick={onClose} aria-label={lt("auto.f3bd481b69", "关闭歌词分词")} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white">
                         <X size={18} />
                     </button>
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col">
                     {model.lyrics ? (
-                        <Suspense fallback={<div className="p-4 text-[12px] text-white/50">正在加载分词面板…</div>}>
+                        <Suspense fallback={<div className="p-4 text-[12px] text-white/50">{lt("auto.8891a62ad4", "正在加载分词面板…")}</div>}>
                             <SurfaceView
                                 isDaylight={false}
                                 theme={theme}
@@ -114,14 +115,14 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                             />
                         </Suspense>
                     ) : (
-                        <div className="p-4 text-[12px] text-white/50">当前没有歌词，先播放一首歌。</div>
+                        <div className="p-4 text-[12px] text-white/50">{lt("auto.ac887c989d", "当前没有歌词，先播放一首歌。")}</div>
                     )}
                 </div>
                 <div className="shrink-0 border-t border-white/10 px-4 py-2">
                     <textarea
                         value={importText}
                         onChange={event => setImportText(event.target.value)}
-                        placeholder="粘贴用 / 分隔的分词结果，每行一句歌词"
+                        placeholder={lt("auto.26261fddaf", "粘贴用 / 分隔的分词结果，每行一句歌词")}
                         rows={2}
                         className="w-full resize-none rounded-lg bg-white/5 px-2 py-1.5 text-[11px] text-white/85 outline-none placeholder:text-white/30"
                     />

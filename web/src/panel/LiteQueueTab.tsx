@@ -3,6 +3,7 @@ import { ListMusic, Shuffle } from 'lucide-react';
 import type { LiteModel } from '../app/useLiteModel';
 import { selectQueueItem, shuffleFoliaQueue } from '../bridge';
 
+import { lt } from '../i18n/liteT';
 // src/panel/LiteQueueTab.tsx
 // 播放队列页签：数据来自 Kotlin 的 PlaybackQueue，点歌交给原生逐格切换和落点校验。
 // 专属遥控器模式下，队列由 Folia 的真实队列提供，「打乱」也直接下发给它。
@@ -22,9 +23,7 @@ export default function LiteQueueTab({ model }: { model: LiteModel }) {
     return (
         <div className="flex min-h-0 flex-col gap-2 px-1 py-2">
             <div className="flex items-center gap-2 px-2 text-[11px] text-[color:var(--st-t2)]">
-                <ListMusic size={14} />
-                原生队列 · 共 {entries.length} 首
-                {exclusive && entries.length > 1 && (
+                <ListMusic size={14} />{lt("auto.494625a5c7", "原生队列 · 共")}{entries.length}{lt("auto.fe7df3634e", "首")}{exclusive && entries.length > 1 && (
                     <button
                         type="button"
                         disabled={shuffling}
@@ -64,12 +63,12 @@ export default function LiteQueueTab({ model }: { model: LiteModel }) {
                                 <span className="block truncate text-[12px] text-[color:var(--st-t1)]">{entry.title || '未知歌曲'}</span>
                                 <span className="block truncate text-[10px] text-[color:var(--st-t3)]">{entry.artist}</span>
                             </span>
-                            {active && <span className="shrink-0 text-[10px] text-[color:var(--st-t2)]">正在播放</span>}
+                            {active && <span className="shrink-0 text-[10px] text-[color:var(--st-t2)]">{lt("auto.99854c7cb9", "正在播放")}</span>}
                         </button>
                     );
                 })}
                 {entries.length === 0 && (
-                    <div className="px-3 py-8 text-center text-[12px] text-[color:var(--st-t3)]">还没有记录到播放队列</div>
+                    <div className="px-3 py-8 text-center text-[12px] text-[color:var(--st-t3)]">{lt("auto.1afb4f8666", "还没有记录到播放队列")}</div>
                 )}
             </div>
             {model.state.queue?.error && (

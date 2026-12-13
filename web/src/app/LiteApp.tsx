@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { useBottomLayoutTracking } from '@/hooks/useBottomLayoutTracking';
 import { useSleepTimer } from '@/hooks/useSleepTimer';
@@ -50,6 +51,14 @@ const readPageFromUrl = (): Page => (
 
 export default function LiteApp() {
     const model = useLiteModel();
+    // lt() 是普通函数，不订阅 i18n；语言一变就整棵树重画一次，所有扫出来的文案也跟着换。
+    const { i18n } = useTranslation();
+    const [, forceLanguageRender] = useState(0);
+    useEffect(() => {
+        const handler = () => forceLanguageRender(value => value + 1);
+        i18n.on('languageChanged', handler);
+        return () => i18n.off('languageChanged', handler);
+    }, [i18n]);
     /*
      * 语言：默认跟系统；连上电脑后跟电脑上 Folia 的当前语言。
      * 用户在设置里手动选了语言就不覆盖（readLiteLanguagePreference 会返回具体语言）。

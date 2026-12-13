@@ -8,6 +8,7 @@ import { checkForUpdate, copyText, openDownloadPage, openUrl } from '../bridge';
 import type { LiteModel } from '../app/useLiteModel';
 import { useAndroidBack } from '../app/androidBack';
 
+import { lt } from '../i18n/liteT';
 // src/panel/LiteAboutTab.tsx
 // 面板的「关于」页：版本、这个版本的仓库地址、QQ 群号。仓库点图标用系统浏览器打开，
 // 群号点一下复制（原生 ClipboardManager，WebView 里也能用）。
@@ -103,27 +104,21 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
             >
                 <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-5">
                     <div>
-                        <div className="text-[14px] font-semibold">加入 Folia 交流群</div>
-                        <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t3)]">
-                            正在自动检测群人数，优先选择最靠前的未满群
-                        </div>
+                        <div className="text-[14px] font-semibold">{lt("auto.37f93489f1", "加入 Folia 交流群")}</div>
+                        <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c2e5ca221a", "正在自动检测群人数，优先选择最靠前的未满群")}</div>
                     </div>
-                    <button type="button" onClick={onClose} className="rounded-full p-1.5 opacity-60 hover:bg-white/10 hover:opacity-100" aria-label="关闭">
+                    <button type="button" onClick={onClose} className="rounded-full p-1.5 opacity-60 hover:bg-white/10 hover:opacity-100" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
                         <X size={17} />
                     </button>
                 </div>
                 <div className="max-h-[52vh] overflow-y-auto px-3 pb-2">
                     {loading ? (
                         <div className="flex items-center justify-center gap-2 py-10 text-[12px] text-[color:var(--st-t2)]">
-                            <Loader2 size={16} className="animate-spin" />
-                            正在检测群人数…
-                        </div>
+                            <Loader2 size={16} className="animate-spin" />{lt("auto.9a945f439f", "正在检测群人数…")}</div>
                     ) : (
                         <>
                             {failed && (
-                                <div className="mx-1 mb-2 rounded-xl bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200/80">
-                                    暂时无法检测群人数，已使用默认群。仍可复制群号后到 QQ 搜索加入。
-                                </div>
+                                <div className="mx-1 mb-2 rounded-xl bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200/80">{lt("auto.04dbe1482f", "暂时无法检测群人数，已使用默认群。仍可复制群号后到 QQ 搜索加入。")}</div>
                             )}
                             <div className="space-y-1.5">
                                 {groups.map((group, index) => {
@@ -141,7 +136,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-center gap-2">
                                                     <span className="truncate text-[12px] font-medium">{group.name || `群 ${group.id}`}</span>
-                                                    {group.full && <span className="shrink-0 rounded bg-red-400/15 px-1.5 py-0.5 text-[9px] text-red-300">已满</span>}
+                                                    {group.full && <span className="shrink-0 rounded bg-red-400/15 px-1.5 py-0.5 text-[9px] text-red-300">{lt("auto.184187e648", "已满")}</span>}
                                                 </div>
                                                 <div className="mt-0.5 text-[10px] text-[color:var(--st-t3)]">
                                                     {group.id}
@@ -237,41 +232,41 @@ export default function LiteAboutTab({ model }: Props) {
 
             <GroupLine />
 
-            <PanelRow label="检查更新" hint={updateHint}>
+            <PanelRow label={lt("auto.a6df38586d", "检查更新")} hint={updateHint}>
                 {available && updateUrl ? (
-                    <PanelIconButton label="下载新版本" onClick={() => openDownloadPage()}>
+                    <PanelIconButton label={lt("auto.1e90fec8d8", "下载新版本")} onClick={() => openDownloadPage()}>
                         <Download size={15} />
                     </PanelIconButton>
                 ) : (
-                    <PanelIconButton label="检查更新" onClick={() => checkForUpdate(true)}>
+                    <PanelIconButton label={lt("auto.a6df38586d", "检查更新")} onClick={() => checkForUpdate(true)}>
                         <RefreshCw size={15} className={checking ? 'animate-spin' : ''} />
                     </PanelIconButton>
                 )}
             </PanelRow>
 
-            <PanelRow label="下载页" hint="内嵌下载站 · 线路测速 · 自动安装">
-                <PanelIconButton label="打开下载页" onClick={() => openDownloadPage()}>
+            <PanelRow label={lt("auto.d1bf0f4018", "下载页")} hint={lt("auto.44d7254775", "内嵌下载站 · 线路测速 · 自动安装")}>
+                <PanelIconButton label={lt("auto.90ef710913", "打开下载页")} onClick={() => openDownloadPage()}>
                     <Download size={15} />
                 </PanelIconButton>
             </PanelRow>
 
-            <PanelRow label="本版本仓库" hint={REPO_LABEL}>
-                <PanelIconButton label="打开仓库" onClick={() => openUrl(REPO_URL)}>
+            <PanelRow label={lt("auto.d59f6e2837", "本版本仓库")} hint={REPO_LABEL}>
+                <PanelIconButton label={lt("auto.47f538c63f", "打开仓库")} onClick={() => openUrl(REPO_URL)}>
                     <GitBranch size={15} />
                 </PanelIconButton>
             </PanelRow>
 
             <PanelRow
-                label="加入群"
-                hint="自动检测人数 · 优先最靠前的未满群"
+                label={lt("auto.df15d006b1", "加入群")}
+                hint={lt("auto.fe26dc9aa3", "自动检测人数 · 优先最靠前的未满群")}
             >
-                <PanelIconButton label="加入群" onClick={() => setGroupOpen(true)} filled>
+                <PanelIconButton label={lt("auto.df15d006b1", "加入群")} onClick={() => setGroupOpen(true)} filled>
                     <Users size={15} />
                 </PanelIconButton>
             </PanelRow>
 
             <PanelRow
-                label="QQ 群"
+                label={lt("auto.82df136430", "QQ 群")}
                 hint={copied ? '已复制群号' : `${QQ_GROUP}（点右边复制）`}
             >
                 <PanelIconButton label={copied ? '已复制' : '复制群号'} onClick={copyGroup} filled={copied}>
@@ -281,11 +276,7 @@ export default function LiteAboutTab({ model }: Props) {
 
             <GroupJoinModal open={groupOpen} onClose={() => setGroupOpen(false)} />
 
-            <div className="px-1 pb-2 pt-3 text-center text-[11px] leading-5 text-[color:var(--st-t3)]">
-                界面组件来自 Folia 原版
-                <br />
-                by maimai · 开源协议 AGPL-3.0
-            </div>
+            <div className="px-1 pb-2 pt-3 text-center text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c7bd17666c", "界面组件来自 Folia 原版")}<br />{lt("auto.9456c01268", "by maimai · 开源协议 AGPL-3.0")}</div>
         </div>
     );
 }

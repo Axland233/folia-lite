@@ -4,6 +4,7 @@ import { loadLiteMods } from '../app/liteMods';
 import { fetchModMarketCatalog, fetchModMarketReadme, installMarketMod, listMods, modsPath, openModsFolder, removeMod, setModEnabled } from '../bridge';
 import { useAndroidBack } from '../app/androidBack';
 
+import { lt } from '../i18n/liteT';
 /** 用原版 ModsWindow + 一个只覆盖本页生命周期的 electron.mods 桥。 */
 const runtime = (mods: ReturnType<typeof listMods>) => mods.map(mod => ({
     id: mod.id,
@@ -111,7 +112,7 @@ export default function LiteOriginalMods({ theme, onClose }: Props) {
                     <ModsWindow isDaylight={false} theme={theme as never} onClose={onClose} />
                 </ModsErrorBoundary>
             ) : (
-                <div className="rounded-xl bg-[var(--st-win)] px-4 py-3 text-[12px] text-[color:var(--st-t2)]">正在打开模组市场…</div>
+                <div className="rounded-xl bg-[var(--st-win)] px-4 py-3 text-[12px] text-[color:var(--st-t2)]">{lt("auto.18fe018fe8", "正在打开模组市场…")}</div>
             )}
         </div>
     );

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { getLiteModValues, liteModFieldLabel, setLiteModValue, subscribeLiteModSettings, useLiteModValues, type LiteModSettingField } from '../app/liteModSettings';
 import type { LiteModRegistration } from '../app/liteMods';
 
+import { lt } from '../i18n/liteT';
 type Props = { registration: LiteModRegistration };
 
 /** Minimal renderer for a mod's declared settings schema (number / boolean / select / text). */
@@ -43,8 +44,8 @@ export default function LiteModSettingsPanel({ registration }: Props) {
             <div className="mt-2 rounded-xl border border-[var(--st-line)] bg-[var(--st-fill)] px-3 py-2">
                 {fields.length > 0 && (
                     <div className="mb-1 flex items-center justify-between">
-                        <div className="text-[10px] text-[color:var(--st-t2)]">{registration.label} 设置</div>
-                        <button type="button" onClick={resetAll} className="text-[10px] text-[color:var(--st-t3)] hover:text-[color:var(--st-t1)]">恢复默认</button>
+                        <div className="text-[10px] text-[color:var(--st-t2)]">{registration.label}{lt("auto.7debf9cb03", "设置")}</div>
+                        <button type="button" onClick={resetAll} className="text-[10px] text-[color:var(--st-t3)] hover:text-[color:var(--st-t1)]">{lt("auto.a191935bc6", "恢复默认")}</button>
                     </div>
                 )}
                 <div ref={panelRef} />
@@ -55,8 +56,8 @@ export default function LiteModSettingsPanel({ registration }: Props) {
     return (
         <div className="mt-2 rounded-xl border border-[var(--st-line)] bg-[var(--st-fill)] px-3 py-2">
             <div className="mb-1 flex items-center justify-between gap-2">
-                <div className="text-[10px] text-[color:var(--st-t2)]">{registration.label} 设置</div>
-                <button type="button" onClick={resetAll} className="text-[10px] text-[color:var(--st-t3)] hover:text-[color:var(--st-t1)]">恢复默认</button>
+                <div className="text-[10px] text-[color:var(--st-t2)]">{registration.label}{lt("auto.7debf9cb03", "设置")}</div>
+                <button type="button" onClick={resetAll} className="text-[10px] text-[color:var(--st-t3)] hover:text-[color:var(--st-t1)]">{lt("auto.a191935bc6", "恢复默认")}</button>
             </div>
             {fields.map(field => {
                 const value = values[field.key];

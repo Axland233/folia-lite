@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2, Play, QrCode, Radio, Wifi, WifiOff, X } from 'lucide-react';
 import type { Theme } from '@/types';
 
+import { lt } from '../i18n/liteT';
 // src/panel/LiteEmptyWall.tsx
 // 没有歌曲时电台墙上的唯一一张卡。
 //
@@ -123,7 +124,7 @@ export default function LiteEmptyWall({
                                     value={code}
                                     onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                                     inputMode="numeric"
-                                    placeholder="6 位配对码"
+                                    placeholder={lt("auto.8cadbd369a", "6 位配对码")}
                                     className="h-10 min-w-0 flex-1 rounded-xl border border-white/25 bg-black/45 px-3 text-center text-[15px] tracking-[0.2em] text-white outline-none placeholder:text-white/40 focus:border-white/50"
                                 />
                                 <button
@@ -145,15 +146,13 @@ export default function LiteEmptyWall({
                                 onClick={() => onScanQr?.()}
                                 className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/15 text-[12px] font-medium text-white/90"
                             >
-                                <QrCode size={14} /> 扫码配对
-                            </button>
+                                <QrCode size={14} />{lt("auto.28984370b8", "扫码配对")}</button>
                             <button
                                 type="button"
                                 onClick={() => onDisableLink?.()}
                                 className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/15 text-[12px] font-medium text-white/75"
                             >
-                                <X size={14} /> 关闭联动
-                            </button>
+                                <X size={14} />{lt("auto.98c3807ee1", "关闭联动")}</button>
                         </div>
                     </div>
                 )}

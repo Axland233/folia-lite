@@ -8,17 +8,18 @@ import { toFoliaLyric, type LiteModel } from '../app/useLiteModel';
 import { applyLyric, fetchLyricPreview, startSearch, pollSearch, type LyricData as NativeLyricData, type SearchItem } from '../bridge';
 import { useAndroidBack } from '../app/androidBack';
 
+import { lt } from '../i18n/liteT';
 // src/panel/LiteLyricMatch.tsx
 // 手动匹配歌词：窗口用原版的 LyricMatchWindow（搜索框、来源页签、结果列表、右侧预览、保存/取消都在），
 // 搜索结果只来自三个在线音源。右侧预览通过 registerLyricSourceAccess 接回原生取歌词，
 // 所以原版的逐字 / 翻译徽标和逐字预览都能显示。
 
 const SOURCES: { id: LyricProviderSource; labelKey: string; label: string; platform: boolean }[] = [
-    { id: 'all', labelKey: 'liteLyrics.all', label: '全部', platform: false },
-    { id: 'netease', labelKey: 'liteLyrics.netease', label: '网易云音乐', platform: true },
-    { id: 'qq', labelKey: 'liteLyrics.qq', label: 'QQ 音乐', platform: true },
-    { id: 'kugou', labelKey: 'liteLyrics.kugou', label: '酷狗音乐', platform: true },
-    { id: 'qishui' as LyricProviderSource, labelKey: 'liteLyrics.qishui', label: '汽水音乐', platform: true },
+    { id: 'all', labelKey: 'liteLyrics.all', label: lt("auto.778fc8f994", "全部"), platform: false },
+    { id: 'netease', labelKey: 'liteLyrics.netease', label: lt("auto.db66783746", "网易云音乐"), platform: true },
+    { id: 'qq', labelKey: 'liteLyrics.qq', label: lt("auto.5e10a94c8f", "QQ 音乐"), platform: true },
+    { id: 'kugou', labelKey: 'liteLyrics.kugou', label: lt("auto.445c575666", "酷狗音乐"), platform: true },
+    { id: 'qishui' as LyricProviderSource, labelKey: 'liteLyrics.qishui', label: lt("auto.fe0f117a57", "汽水音乐"), platform: true },
     { id: 'lrclib', labelKey: 'liteLyrics.lrclib', label: 'LRCLIB', platform: true },
 ];
 

@@ -18,6 +18,7 @@ import { useVisualizerSettingsStore } from '@/stores/useVisualizerSettingsStore'
 import { PlayerState, type Theme, type VisualizerMode } from '@/types';
 import { useLiteModRegistrations } from '../app/LiteModHost';
 
+import { lt } from '../i18n/liteT';
 // src/panel/LiteVisualizerPicker.tsx
 // 胶囊快捷行「歌词动画」按钮打开的切换器：原版的 PictureGrid + 原版的歌词样式缩略图
 // （LyricPreviewProvider / drawLyricStyleChoice），点一张就换，和面板「控制」页里的是同一套。
@@ -66,7 +67,7 @@ export default function LiteVisualizerPicker({ theme, onClose }: Props) {
                         <LayoutGrid size={15} />
                     </span>
                     <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold">歌词动画</div>
+                        <div className="text-sm font-semibold">{lt("auto.75528744f7", "歌词动画")}</div>
                         <div className="truncate text-[11px] text-[color:var(--st-t3)]">
                             {getVisualizerModeLabel(mode, key => t(key))}
                         </div>
@@ -74,7 +75,7 @@ export default function LiteVisualizerPicker({ theme, onClose }: Props) {
                     <button
                         type="button"
                         onClick={onClose}
-                        aria-label="关闭歌词动画"
+                        aria-label={lt("auto.418b4e8cf8", "关闭歌词动画")}
                         className="st-t-fast rounded-lg p-1.5 text-[color:var(--st-t3)] transition-colors hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
                     >
                         <X size={18} />
@@ -95,14 +96,12 @@ export default function LiteVisualizerPicker({ theme, onClose }: Props) {
                             picture={drawLyricStyleChoice}
                             columns={3}
                             onChange={next => setMode(next)}
-                            label="歌词动画"
+                            label={lt("auto.75528744f7", "歌词动画")}
                             maxHeight={420}
                         />
                     </LyricPreviewProvider>
                 </div>
-                <div className="shrink-0 px-4 pb-3 pt-1 text-center text-[11px] text-[color:var(--st-t3)]">
-                    点一个直接切换，预览会跟着动
-                </div>
+                <div className="shrink-0 px-4 pb-3 pt-1 text-center text-[11px] text-[color:var(--st-t3)]">{lt("auto.a0583f03e8", "点一个直接切换，预览会跟着动")}</div>
             </div>
         </div>
     );

@@ -23,6 +23,7 @@ import { installOverlayModTransparency } from './overlayModTransparency';
 const LOCK_SCREEN_MODE = new URLSearchParams(window.location.search).get('lock') === '1';
 import type { Line } from '@/types';
 
+import { lt } from '../i18n/liteT';
 const NO_LINES: Line[] = [];
 
 // src/app/LiteOverlayApp.tsx
@@ -214,9 +215,7 @@ export default function LiteOverlayApp() {
         >
             <PlayerBottomBarLayoutContext.Provider value>
                 {mode.startsWith('mod:') && !modVisualizer && areLiteModsLoaded() ? (
-                    <div className="absolute inset-0 z-0 flex items-center justify-center bg-transparent px-6 text-center text-[12px] text-white/55">
-                        模组未加载或已禁用，请切换歌词样式
-                    </div>
+                    <div className="absolute inset-0 z-0 flex items-center justify-center bg-transparent px-6 text-center text-[12px] text-white/55">{lt("auto.ef5b18873a", "模组未加载或已禁用，请切换歌词样式")}</div>
                 ) : (
                     <>
                         {outgoingTheme && renderStage(outgoingTheme, 1)}

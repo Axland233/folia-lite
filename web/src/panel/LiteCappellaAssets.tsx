@@ -15,6 +15,7 @@ import {
     type CappellaAsset,
 } from '../bridge';
 
+import { lt } from '../i18n/liteT';
 const SLOTS = 5;
 
 /** Folia 的 tuning 守卫只看 stored pack 的数量；原生文件不经过 IndexedDB，用这个占位让它承认已有表情包。 */
@@ -104,24 +105,24 @@ export default function LiteCappellaAssets() {
         clearCappellaAssets(kind);
         refresh(kind, []);
         setTuning(kind === 'avatars' ? { avatarSource: 'builtin' } : { emojiPackSource: 'builtin' });
-        setMessage('已清空');
+        setMessage(lt("auto.f8a66770bf", "已清空"));
     };
 
     if (!hasNativeCappellaAssets()) {
-        return <div className="py-2 text-[11px] text-[color:var(--st-t2)]">当前版本不支持原生图片选择。</div>;
+        return <div className="py-2 text-[11px] text-[color:var(--st-t2)]">{lt("auto.5f3a0cd1a3", "当前版本不支持原生图片选择。")}</div>;
     }
 
     return (
         <div className="space-y-4 py-2">
             <div>
-                <div className="mb-1.5 text-[12px] font-medium text-[color:var(--st-t1)]">头像来源</div>
+                <div className="mb-1.5 text-[12px] font-medium text-[color:var(--st-t1)]">{lt("auto.820e418e70", "头像来源")}</div>
                 <Segmented
                     value={tuning.avatarSource}
                     options={[
-                        { value: 'cover', label: '封面' },
-                        { value: 'builtin', label: '内置头像' },
-                        { value: 'color', label: '色块' },
-                        { value: 'custom', label: '自定义', disabled: avatarImages.length === 0 },
+                        { value: 'cover', label: lt("auto.b8bb31e170", "封面") },
+                        { value: 'builtin', label: lt("auto.1a530bf28f", "内置头像") },
+                        { value: 'color', label: lt("auto.163cc4cf3a", "色块") },
+                        { value: 'custom', label: lt("auto.c493338e8c", "自定义"), disabled: avatarImages.length === 0 },
                     ]}
                     onChange={value => setTuning({ avatarSource: value as CappellaAvatarSource })}
                 />
@@ -144,25 +145,24 @@ export default function LiteCappellaAssets() {
                         onClick={() => clear('avatars')}
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] text-[color:var(--st-t2)] disabled:opacity-40"
                     >
-                        <Trash2 size={13} />清空
-                    </button>
+                        <Trash2 size={13} />{lt("auto.84fcd70d42", "清空")}</button>
                 </div>
             </div>
 
             <div>
                 <div className="flex items-center justify-between">
-                    <div className="text-[12px] font-medium text-[color:var(--st-t1)]">显示表情包</div>
+                    <div className="text-[12px] font-medium text-[color:var(--st-t1)]">{lt("auto.edd122154b", "显示表情包")}</div>
                     <Toggle
                         checked={tuning.showEmoMessages}
                         onChange={showEmoMessages => setTuning({ showEmoMessages })}
                     />
                 </div>
-                <div className="mt-1.5 text-[12px] font-medium text-[color:var(--st-t1)]">表情包来源</div>
+                <div className="mt-1.5 text-[12px] font-medium text-[color:var(--st-t1)]">{lt("auto.bff589c7aa", "表情包来源")}</div>
                 <Segmented
                     value={tuning.emojiPackSource}
                     options={[
-                        { value: 'builtin', label: '内置' },
-                        { value: 'custom', label: '自定义', disabled: emojiImages.length === 0 },
+                        { value: 'builtin', label: lt("auto.09ceea7644", "内置") },
+                        { value: 'custom', label: lt("auto.c493338e8c", "自定义"), disabled: emojiImages.length === 0 },
                     ]}
                     onChange={value => setTuning({ emojiPackSource: value === 'custom' ? 'custom' : 'builtin' })}
                 />
@@ -185,15 +185,12 @@ export default function LiteCappellaAssets() {
                         onClick={() => clear('emoji')}
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] text-[color:var(--st-t2)] disabled:opacity-40"
                     >
-                        <Trash2 size={13} />清空
-                    </button>
+                        <Trash2 size={13} />{lt("auto.84fcd70d42", "清空")}</button>
                 </div>
             </div>
 
             {message && <div className="text-[10px] text-[color:var(--st-t2)]">{message}</div>}
-            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">
-                图片会复制到应用私有目录，播放页和悬浮窗共用；重启后仍然保留。
-            </div>
+            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">{lt("auto.a8620a9d5b", "图片会复制到应用私有目录，播放页和悬浮窗共用；重启后仍然保留。")}</div>
         </div>
     );
 }

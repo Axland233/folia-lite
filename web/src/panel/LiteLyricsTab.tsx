@@ -11,6 +11,7 @@ import { clearMatch, setPref } from '../bridge';
 import type { LiteModel } from '../app/useLiteModel';
 import LiteLyricMatch from './LiteLyricMatch';
 
+import { lt } from '../i18n/liteT';
 // src/panel/LiteLyricsTab.tsx
 // 面板的「歌词」页：现在用的是哪份歌词、时间轴偏移、手动匹配。手动匹配打开原版歌词匹配窗口
 // （LiteLyricMatch），不再自己画一套搜索列表。
@@ -35,7 +36,7 @@ export default function LiteLyricsTab({ model }: Props) {
             >
                 <PanelIconButton
                     size="s"
-                    label="恢复自动匹配"
+                    label={lt("auto.c28214a1b6", "恢复自动匹配")}
                     onClick={() => clearMatch()}
                 >
                     <RotateCcw size={15} />
@@ -48,18 +49,12 @@ export default function LiteLyricsTab({ model }: Props) {
             />
 
             <div className="flex flex-wrap gap-2 px-1 py-2">
-                <PanelButton grow icon={Search} onClick={() => setMatchOpen(true)}>
-                    手动匹配歌词
-                </PanelButton>
+                <PanelButton grow icon={Search} onClick={() => setMatchOpen(true)}>{lt("auto.c764ec09d8", "手动匹配歌词")}</PanelButton>
             </div>
 
             <GroupLine />
 
-            <div className="px-1 py-2 text-[11px] leading-5 text-[color:var(--st-t3)]">
-                在线搜索：网易云音乐 · QQ 音乐 · 酷狗音乐
-                <br />
-                自动匹配优先逐字歌词，没有逐字时用逐行
-            </div>
+            <div className="px-1 py-2 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.8b49167beb", "在线搜索：网易云音乐 · QQ 音乐 · 酷狗音乐")}<br />{lt("auto.68702daae7", "自动匹配优先逐字歌词，没有逐字时用逐行")}</div>
 
             {/* 原版窗口是 fixed 的：面板的玻璃层带 transform/filter，会把它困在面板里，所以挂到 body。 */}
             {matchOpen && createPortal(

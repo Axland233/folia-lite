@@ -5,6 +5,7 @@ import { selectSleepTimerSnapshot, useSleepTimerStore } from '@/stores/useSleepT
 import type { Theme } from '@/types';
 import { useAndroidBack } from '../app/androidBack';
 
+import { lt } from '../i18n/liteT';
 // src/panel/LiteSleepTimer.tsx
 // 胶囊快捷行的「睡眠定时」按钮打开的原版面板：时长输入、开关和倒计时都在原版 SleepTimerControl 里。
 // 到点由 LiteApp 里的 useSleepTimer 调原生 pause；外部播放器只能暂停，不能关掉别的 App。
@@ -31,7 +32,7 @@ export default function LiteSleepTimer({ theme, onClose }: Props) {
                 <button
                     type="button"
                     onClick={onClose}
-                    aria-label="关闭睡眠定时"
+                    aria-label={lt("auto.7955b3ee1b", "关闭睡眠定时")}
                     className="absolute right-3 top-3 z-10 rounded-lg p-1.5 text-white/65 transition-colors hover:bg-white/10 hover:text-white"
                 >
                     <X size={18} />

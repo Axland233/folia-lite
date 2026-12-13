@@ -15,6 +15,7 @@ import {
     type LiteModRegistration,
 } from '../app/liteMods';
 
+import { lt } from '../i18n/liteT';
 export const useLiteModRegistrations = (): LiteModRegistration[] => {
     useEffect(() => { void loadLiteMods(); }, []);
     return useSyncExternalStore(subscribeLiteMods, getLiteModRegistrations, getLiteModRegistrations);
@@ -358,12 +359,12 @@ const useMount = (model: LiteModel, registration: LiteModRegistration, withTime:
                     })
                     .catch(reason => {
                         console.warn(`[LiteMod] ${registration.mode} mount rejected`, reason);
-                        if (!disposed) setError('模组挂载失败');
+                        if (!disposed) setError(lt("auto.d022700fb0", "模组挂载失败"));
                     });
             }
         } catch (reason) {
             console.warn(`[LiteMod] ${registration.mode} mount failed`, reason);
-            setError('模组渲染失败');
+            setError(lt("auto.96a165efb4", "模组渲染失败"));
         }
         return () => {
             disposed = true;

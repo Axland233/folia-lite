@@ -26,6 +26,7 @@ import LiteUiScalePreview from '../app/LiteUiScalePreview';
 import { ModBackgroundHost, ModVisualizerHost, useLiteModRegistrations, useLiteModRegistry } from '../app/LiteModHost';
 import { areLiteModsLoaded } from '../app/liteMods';
 
+import { lt } from '../i18n/liteT';
 // src/pages/LitePlayerPage.tsx
 // 精简版的播放页：整页就是原版的歌词页——可视化铺满、返回按钮由原版 chrome 画在左上、
 // 底部是原版播放胶囊、右下是原版面板。歌词样式、背景、字幕和各自的参数都存在原版的设置 store 里。
@@ -380,7 +381,7 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
             {!hudActive && (
                 <button
                     type="button"
-                    aria-label="返回"
+                    aria-label={lt("auto.11d0241540", "返回")}
                     tabIndex={uiHidden ? -1 : 0}
                     onClick={event => {
                         event.stopPropagation();
@@ -403,9 +404,7 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
                 <PlayerBottomBarLayoutContext.Provider value>
                     {modBackground && <ModBackgroundHost model={model} registration={modBackground} />}
                     {mode.startsWith('mod:') && !modVisualizer && areLiteModsLoaded() ? (
-                        <div className="absolute inset-0 z-0 flex items-center justify-center bg-transparent px-6 text-center text-[12px] text-white/55">
-                            模组未加载或已禁用，请切换歌词样式
-                        </div>
+                        <div className="absolute inset-0 z-0 flex items-center justify-center bg-transparent px-6 text-center text-[12px] text-white/55">{lt("auto.ef5b18873a", "模组未加载或已禁用，请切换歌词样式")}</div>
                     ) : (
                     <SceneHost
                         mode={mode}
@@ -451,7 +450,7 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
             {!hudActive && (
                 <button
                     type="button"
-                    aria-label="HUD 投影"
+                    aria-label={lt("auto.8c1fc13d56", "HUD 投影")}
                     tabIndex={uiHidden ? -1 : 0}
                     onClick={() => setHudActive(true)}
                     className="lite-ui-zoom lite-chrome-item absolute right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white/60 backdrop-blur-md transition-colors hover:bg-black/50 hover:text-white active:scale-95"

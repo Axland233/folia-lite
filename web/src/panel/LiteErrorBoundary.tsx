@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { lt } from '../i18n/liteT';
 type Props = { children: React.ReactNode; fallback?: React.ReactNode };
 type State = { failed: boolean };
 
@@ -18,7 +19,7 @@ export default class LiteErrorBoundary extends React.Component<Props, State> {
     render() {
         if (this.state.failed) {
             return this.props.fallback ?? (
-                <div className="p-4 text-[12px] text-[color:var(--st-t2)]">这个设置页加载失败，请返回后重试。</div>
+                <div className="p-4 text-[12px] text-[color:var(--st-t2)]">{lt("auto.fb945c17a0", "这个设置页加载失败，请返回后重试。")}</div>
             );
         }
         return this.props.children;

@@ -10,6 +10,8 @@ import zhTW from 'virtual:folia-locale-zh-TW';
 import ind from '@/i18n/locales/in';
 import vi from '@/i18n/locales/vi';
 import { liteLocales, type LiteLanguage } from './i18n/liteLocales';
+import { liteSettingsLocales } from './i18n/liteSettingsLocales';
+import { autoLocales } from './i18n/autoLocales';
 import { applyLiteLanguage, readLiteLanguagePreference } from './i18n/liteLanguage';
 import './tw.css';
 import '@/components/modal/settings/kit/kit.css';
@@ -42,7 +44,7 @@ const withLite = (base: Record<string, unknown>, language: LiteLanguage) => ({
         playerControlSlotAction_hud: 'HUD',
     },
     liteLyrics: sourceLabels[language],
-    lite: liteLocales[language],
+    lite: { ...liteLocales[language], ...liteSettingsLocales[language], ...autoLocales[language] },
 });
 
 const initialLanguage = applyLiteLanguage(readLiteLanguagePreference());

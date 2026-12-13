@@ -4,6 +4,7 @@ import { fetchModMarketCatalog, installMarketMod, listMods, removeMod, type Inst
 import { loadLiteMods } from '../app/liteMods';
 import { useAndroidBack } from '../app/androidBack';
 
+import { lt } from '../i18n/liteT';
 type MarketMod = {
     id: string;
     name: string;
@@ -19,7 +20,7 @@ type MarketMod = {
 
 const WANTED = new Set([
     'visualizer', 'visualizer-mode', 'lyrics-animation', 'lyric-animation',
-    'background', 'backgrounds', 'wallpaper', '歌词动画', '背景', '壁纸', '动画',
+    'background', 'backgrounds', 'wallpaper', lt("auto.75528744f7", "歌词动画"), lt("auto.b13d33a528", "背景"), lt("auto.88173e68bf", "壁纸"), lt("auto.135f634fed", "动画"),
 ]);
 
 // Second pass after the existing visualizer/background whitelist. These mods
@@ -101,7 +102,7 @@ export default function LiteModMarket({ onClose }: Props) {
                 const parsed = JSON.parse(answer.body) as { mods?: MarketMod[] };
                 setMods(Array.isArray(parsed.mods) ? parsed.mods : []);
             } catch {
-                setError('市场数据格式错误');
+                setError(lt("auto.ebfefe63f0", "市场数据格式错误"));
             }
             setLoading(false);
         }, 0);
@@ -128,7 +129,7 @@ export default function LiteModMarket({ onClose }: Props) {
 
     const installOrUpdate = async (mod: MarketMod, update: boolean) => {
         if (!mod.download) {
-            setNotice('该模组没有下载地址');
+            setNotice(lt("auto.2bc8a39d91", "该模组没有下载地址"));
             return;
         }
         setInstalling(mod.id);
@@ -144,27 +145,27 @@ export default function LiteModMarket({ onClose }: Props) {
     return (
         <div className="fixed inset-0 z-[500] flex flex-col bg-[var(--st-win)] px-[max(16px,env(safe-area-inset-left))] pb-[max(16px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))] text-[color:var(--st-t1)]">
             <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
-                <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] text-[color:var(--st-t2)]" aria-label="返回模组">
+                <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] text-[color:var(--st-t2)]" aria-label={lt("auto.3000dda0db", "返回模组")}>
                     <ArrowLeft size={15} />
                 </button>
                 <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--st-t1)]"><Boxes size={15} /> 模组市场</div>
-                    <div className="text-[10px] text-[color:var(--st-t2)]">背景与歌词动画模组</div>
+                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--st-t1)]"><Boxes size={15} />{lt("auto.b068ec5449", "模组市场")}</div>
+                    <div className="text-[10px] text-[color:var(--st-t2)]">{lt("auto.19b1e01b44", "背景与歌词动画模组")}</div>
                 </div>
-                <button type="button" aria-label="刷新模组市场" onClick={load} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] text-[color:var(--st-t2)]">
+                <button type="button" aria-label={lt("auto.968f198d53", "刷新模组市场")} onClick={load} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] text-[color:var(--st-t2)]">
                     <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                 </button>
             </div>
             <div className="mb-2 flex items-start gap-2 rounded-lg border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200/90">
                 <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-                <span>仅支持歌词动画和背景模组。其他类型模组即使安装也不会生效，可能导致播放页崩溃。</span>
+                <span>{lt("auto.46260d6bf3", "仅支持歌词动画和背景模组。其他类型模组即使安装也不会生效，可能导致播放页崩溃。")}</span>
             </div>
-            {loading && <div className="mb-2 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[11px] text-[color:var(--st-t2)]">正在获取模组…</div>}
+            {loading && <div className="mb-2 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[11px] text-[color:var(--st-t2)]">{lt("auto.b08776cffc", "正在获取模组…")}</div>}
             {notice && <div className="mb-2 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[11px] text-[color:var(--st-t2)]">{notice}</div>}
             {error && <div className="mb-2 rounded-lg bg-red-500/15 px-3 py-2 text-[11px] text-red-300">{error}</div>}
             <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 auto-rows-min grid-cols-1 gap-2 overflow-y-auto pb-2 sm:grid-cols-2 lg:grid-cols-3">
                 {!loading && !error && visible.length === 0 && (
-                    <div className="rounded-xl bg-[var(--st-fill)] px-3 py-4 text-[11px] text-[color:var(--st-t2)]">暂无兼容模组</div>
+                    <div className="rounded-xl bg-[var(--st-fill)] px-3 py-4 text-[11px] text-[color:var(--st-t2)]">{lt("auto.e46fdd0511", "暂无兼容模组")}</div>
                 )}
                 {visible.map(mod => (
                     <button key={mod.id} type="button" onClick={() => { setSelected(mod); setNotice(''); }} className="w-full overflow-hidden rounded-xl border border-[var(--st-line)] bg-[var(--st-fill)] text-left">
@@ -216,8 +217,7 @@ export default function LiteModMarket({ onClose }: Props) {
                         </div>
                         <div className="flex items-center justify-end gap-2 border-t border-[var(--st-line)] px-4 py-3">
                             {selectedInstalled && (
-                                <span className="mr-auto text-[10px] text-[color:var(--st-t2)]">
-                                    已安装 v{selectedInstalled.version}
+                                <span className="mr-auto text-[10px] text-[color:var(--st-t2)]">{lt("auto.bebe3e97c1", "已安装 v")}{selectedInstalled.version}
                                     {selectedCanUpdate ? ` · 可更新到 v${selected.version}` : ''}
                                 </span>
                             )}
@@ -233,7 +233,7 @@ export default function LiteModMarket({ onClose }: Props) {
                                             {installing === selected.id ? '更新中…' : `更新到 v${selected.version}`}
                                         </button>
                                     )}
-                                    <button type="button" onClick={() => { removeMod(selected.id); void refreshInstalled(); setNotice('已卸载'); }} className="rounded-lg bg-red-500/20 px-3 py-1.5 text-[11px] text-red-300">卸载</button>
+                                    <button type="button" onClick={() => { removeMod(selected.id); void refreshInstalled(); setNotice(lt("auto.c2ad33781c", "已卸载")); }} className="rounded-lg bg-red-500/20 px-3 py-1.5 text-[11px] text-red-300">{lt("auto.200cf1550d", "卸载")}</button>
                                 </>
                             ) : (
                                 <button

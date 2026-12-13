@@ -10,6 +10,7 @@ import {
 } from '../bridge';
 import { useAndroidBack } from '../app/androidBack';
 
+import { lt } from '../i18n/liteT';
 type Side = 'left' | 'right';
 
 // src/panel/LiteFileManager.tsx
@@ -92,16 +93,16 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
 
     const transfer = (move: boolean) => {
         if (!menu) {
-            setNotice('先长按选择一个模组文件夹');
+            setNotice(lt("auto.5799ff6f9e", "先长按选择一个模组文件夹"));
             return;
         }
         if (!menu.entry.dir || !menu.entry.mod) {
-            setNotice('只能复制或移动有效模组文件夹（含 mod.json）');
+            setNotice(lt("auto.9cbc3532f3", "只能复制或移动有效模组文件夹（含 mod.json）"));
             return;
         }
         const target = menu.side === 'left' ? right.path : left.path;
         if (!target) {
-            setNotice('目标目录不可用');
+            setNotice(lt("auto.e9b7d91fe2", "目标目录不可用"));
             return;
         }
         const result = fsCopy(menu.entry.path, target, move);
@@ -116,12 +117,12 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
 
     const exportZip = () => {
         if (!menu || !menu.entry.dir || !menu.entry.mod) {
-            setNotice('只能把有效模组文件夹导出为 zip');
+            setNotice(lt("auto.b6b375f233", "只能把有效模组文件夹导出为 zip"));
             return;
         }
         const target = menu.side === 'left' ? right.path : left.path;
         if (!target) {
-            setNotice('目标目录不可用');
+            setNotice(lt("auto.e9b7d91fe2", "目标目录不可用"));
             return;
         }
         const result = fsZipMod(menu.entry.path, target);
@@ -148,7 +149,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
 
     const extract = () => {
         if (!menu || menu.entry.dir || !menu.entry.zip) {
-            setNotice('请长按选择一个模组 zip 文件');
+            setNotice(lt("auto.cbab202b52", "请长按选择一个模组 zip 文件"));
             return;
         }
         if (zipCheck.status !== 'valid') {
@@ -202,7 +203,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                         disabled={(fixed && listing.path === root) || !listing.parent || listing.parent === listing.path}
                         onClick={() => setPathFor(side, listing.parent)}
                         className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[color:var(--st-t2)] disabled:opacity-25"
-                        aria-label="上一级"
+                        aria-label={lt("auto.53addb32d4", "上一级")}
                     >
                         <ArrowLeft size={13} />
                     </button>
@@ -211,13 +212,13 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                         <div className="truncate font-mono text-[8px] text-[color:var(--st-t3)]">{listing.path || root}</div>
                     </div>
                     {!fixed && (
-                        <button type="button" onClick={() => setPathFor(side, listing.path)} className="grid h-7 w-7 place-items-center rounded-md text-[color:var(--st-t2)]" aria-label="刷新">
+                        <button type="button" onClick={() => setPathFor(side, listing.path)} className="grid h-7 w-7 place-items-center rounded-md text-[color:var(--st-t2)]" aria-label={lt("auto.38108eaa1d", "刷新")}>
                             <RefreshCw size={12} />
                         </button>
                     )}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto py-1">
-                    {entries.length === 0 && <div className="px-3 py-5 text-center text-[10px] text-[color:var(--st-t3)]">空目录</div>}
+                    {entries.length === 0 && <div className="px-3 py-5 text-center text-[10px] text-[color:var(--st-t3)]">{lt("auto.e878e3c87b", "空目录")}</div>}
                     {entries.map(entry => {
                         const on = menu?.side === side && menu.entry.path === entry.path;
                         return (
@@ -251,7 +252,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5">
                                         <span className="truncate text-[10px] text-[color:var(--st-t1)]">{entry.name}</span>
-                                        {entry.mod && <span className="shrink-0 rounded bg-emerald-400/15 px-1 py-0.5 text-[7px] text-emerald-300">模组</span>}
+                                        {entry.mod && <span className="shrink-0 rounded bg-emerald-400/15 px-1 py-0.5 text-[7px] text-emerald-300">{lt("auto.da121cbcd9", "模组")}</span>}
                                     </div>
                                     <div className="text-[8px] text-[color:var(--st-t3)]">
                                         {entry.dir ? '文件夹' : formatSize(entry.size)}
@@ -265,7 +266,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                                             setPathFor(side, entry.path);
                                         }}
                                         className="grid h-6 w-6 place-items-center rounded text-[color:var(--st-t3)]"
-                                        aria-label="进入文件夹"
+                                        aria-label={lt("auto.ef2100558c", "进入文件夹")}
                                     >
                                         <ChevronRight size={13} />
                                     </button>
@@ -284,14 +285,14 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
     return createPortal(
         <div className="fixed inset-0 z-[320] flex flex-col bg-[var(--st-bg,#111214)] text-[var(--st-t1)]">
             <div className="flex items-center gap-2 border-b border-[var(--st-line)] px-3 py-2">
-                <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)]" aria-label="关闭">
+                <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)]" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
                     <X size={16} />
                 </button>
                 <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-semibold">文件管理</div>
-                    <div className="truncate text-[9px] text-[color:var(--st-t3)]">左侧固定模组 · 右侧自由浏览</div>
+                    <div className="text-[13px] font-semibold">{lt("auto.3f2244c98f", "文件管理")}</div>
+                    <div className="truncate text-[9px] text-[color:var(--st-t3)]">{lt("auto.4971a76d17", "左侧固定模组 · 右侧自由浏览")}</div>
                 </div>
-                <button type="button" onClick={() => reload()} disabled={!allowed} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] disabled:opacity-40" aria-label="刷新">
+                <button type="button" onClick={() => reload()} disabled={!allowed} className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--st-fill)] disabled:opacity-40" aria-label={lt("auto.38108eaa1d", "刷新")}>
                     <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                 </button>
             </div>
@@ -299,8 +300,8 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
             {!allowed && (
                 <div className="m-3 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200">
                     <ShieldAlert size={16} className="shrink-0" />
-                    <span className="min-w-0 flex-1">需要「所有文件访问权限」才能浏览和复制模组。</span>
-                    <button type="button" onClick={fsRequestAllFilesAccess} className="shrink-0 rounded-full bg-amber-300 px-2.5 py-1 text-[9px] font-medium text-black">去授权</button>
+                    <span className="min-w-0 flex-1">{lt("auto.02c1b175b0", "需要「所有文件访问权限」才能浏览和复制模组。")}</span>
+                    <button type="button" onClick={fsRequestAllFilesAccess} className="shrink-0 rounded-full bg-amber-300 px-2.5 py-1 text-[9px] font-medium text-black">{lt("auto.762ec4b3a1", "去授权")}</button>
                 </div>
             )}
 
@@ -309,13 +310,11 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
             )}
 
             <div className="grid min-h-0 flex-1 grid-cols-2 gap-2 p-2">
-                {pane('left', left, '模组目录', true)}
-                {pane('right', right, '存储空间', false)}
+                {pane('left', left, lt("auto.27a9695b68", "模组目录"), true)}
+                {pane('right', right, lt("auto.89266e3edc", "存储空间"), false)}
             </div>
 
-            <div className="px-3 pb-2 text-[8px] text-[color:var(--st-t3)]">
-                单击文件夹直接进入 · 长按文件或文件夹进行操作
-            </div>
+            <div className="px-3 pb-2 text-[8px] text-[color:var(--st-t3)]">{lt("auto.5781315333", "单击文件夹直接进入 · 长按文件或文件夹进行操作")}</div>
 
             {menu && (
                 <div className="fixed inset-0 z-[340] flex items-end justify-center bg-black/45 p-3" onClick={() => setMenu(null)}>
@@ -327,7 +326,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                             <div className="truncate text-[12px] font-medium">{menu.entry.name}</div>
                             <div className="mt-0.5 truncate font-mono text-[8px] text-[color:var(--st-t3)]">{menu.entry.path}</div>
                             {!menu.entry.mod && !menu.entry.zip && (
-                                <div className="mt-1 text-[9px] text-amber-300">不是有效模组结构，复制/移动会被拒绝</div>
+                                <div className="mt-1 text-[9px] text-amber-300">{lt("auto.9df98a398e", "不是有效模组结构，复制/移动会被拒绝")}</div>
                             )}
                             {menu.entry.zip && (
                                 <div className={`mt-1 text-[9px] ${zipCheck.status === 'valid' ? 'text-emerald-300' : zipCheck.status === 'invalid' ? 'text-red-300' : 'text-[color:var(--st-t3)]'}`}>
@@ -343,15 +342,13 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                                         onClick={() => transfer(false)}
                                         className="flex items-center gap-2 rounded-lg px-3 py-3 text-left text-[11px] hover:bg-[var(--st-fill)]"
                                     >
-                                        <Copy size={15} /> 复制到对面
-                                    </button>
+                                        <Copy size={15} />{lt("auto.5aaea46c43", "复制到对面")}</button>
                                     <button
                                         type="button"
                                         onClick={() => transfer(true)}
                                         className="flex items-center gap-2 rounded-lg px-3 py-3 text-left text-[11px] hover:bg-[var(--st-fill)]"
                                     >
-                                        <MoveRight size={15} /> 移动到对面
-                                    </button>
+                                        <MoveRight size={15} />{lt("auto.f32ed3aae7", "移动到对面")}</button>
                                 </>
                             )}
                             {menu.entry.mod && (
@@ -360,16 +357,14 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                                     onClick={exportZip}
                                     className="col-span-2 flex items-center gap-2 rounded-lg px-3 py-3 text-left text-[11px] hover:bg-[var(--st-fill)]"
                                 >
-                                    <Download size={15} /> 导出 ZIP 到对面
-                                </button>
+                                    <Download size={15} />{lt("auto.cbb4a8c211", "导出 ZIP 到对面")}</button>
                             )}
                             <button
                                 type="button"
                                 onClick={remove}
                                 className="col-span-2 flex items-center gap-2 rounded-lg px-3 py-3 text-left text-[11px] text-red-300 hover:bg-red-400/10"
                             >
-                                <Trash2 size={15} /> 删除
-                            </button>
+                                <Trash2 size={15} />{lt("auto.3755f56f2f", "删除")}</button>
                             {menu.entry.zip && (
                                 <button
                                     type="button"
@@ -377,11 +372,10 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                                     disabled={zipCheck.status !== 'valid'}
                                     className="col-span-2 flex items-center gap-2 rounded-lg bg-[var(--st-accent)] px-3 py-3 text-left text-[11px] text-[var(--st-on-accent)] disabled:opacity-40"
                                 >
-                                    <PackageOpen size={15} /> 解压到模组目录
-                                </button>
+                                    <PackageOpen size={15} />{lt("auto.8fe8a1ec62", "解压到模组目录")}</button>
                             )}
                         </div>
-                        <button type="button" onClick={() => setMenu(null)} className="w-full border-t border-[var(--st-line)] py-3 text-[10px] text-[color:var(--st-t2)]">取消</button>
+                        <button type="button" onClick={() => setMenu(null)} className="w-full border-t border-[var(--st-line)] py-3 text-[10px] text-[color:var(--st-t2)]">{lt("auto.4d0b4688c7", "取消")}</button>
                     </div>
                 </div>
             )}
