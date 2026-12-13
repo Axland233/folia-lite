@@ -275,6 +275,7 @@ class RemoteWindowService : Service() {
         val view = webView ?: return
         val params = params ?: return
         val locked = Prefs.remoteWindowLocked
+        val wasTouchable = (params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) == 0
         params.flags = if (locked) {
             baseWindowFlags() or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         } else {
@@ -285,12 +286,47 @@ class RemoteWindowService : Service() {
         val baseWidth = minOf((resources.displayMetrics.widthPixels * 0.9f).toInt(), (760 * resources.displayMetrics.density).toInt())
         params.width = (baseWidth * Prefs.remoteWindowScale * (if (locked) 0.75f else 1f)).toInt()
         params.height = (params.width * ratio / 594f).toInt()
-        runCatching { windowManager.updateViewLayout(view, params) }
+        if (wasTouchable == locked) {
+            /*
+             * 「窗口吃不吃触摸」变了：有些 ROM 的 updateViewLayout 只重新排布、不刷新输入窗口的
+             * 可触摸区域，窗口会继续吃掉下面的触摸。整窗摘下来按新参数重挂一次最稳
+             * （WebView 不销毁，页面和播放状态都在）。
+             */
+            reattachWindow(view, params)
+        } else {
+            runCatching { windowManager.updateViewLayout(view, params) }
+        }
         unlockView?.let { runCatching { windowManager.removeView(it) } }
         unlockView = null
         unlockParams = null
         clampWindow()
         updateUnlockPosition()
+        if (DEBUG_LOCK) {
+            val text = "妙控窗锁定=${if (locked) "开" else "关"} · flags=0x${Integer.toHexString(params.flags)} " +
+                "· alpha=${String.format("%.2f", params.alpha)} · w=${params.width}"
+            android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+            android.util.Log.i("FoliaRemoteLock", text)
+        }
+    }
+
+    private fun reattachWindow(view: WebView, params: WindowManager.LayoutParams) {
+        if (!view.isAttachedToWindow) {
+            runCatching { windowManager.addView(view, params) }
+            return
+        }
+        val removed = runCatching { windowManager.removeViewImmediate(view) }.isSuccess
+        if (!removed) {
+            runCatching { windowManager.updateViewLayout(view, params) }
+            return
+        }
+        val added = runCatching { windowManager.addView(view, params) }.isSuccess
+        if (!added) {
+            runCatching { windowManager.updateViewLayout(view, params) }
+        }
+        runCatching {
+            view.requestLayout()
+            view.invalidate()
+        }
     }
 
     private fun ensureUnlockView() {
@@ -492,6 +528,8 @@ class RemoteWindowService : Service() {
     companion object {
         private const val CHANNEL = "folia_remote_window"
         private const val NOTIFICATION_ID = 1002
+        /** 锁定/解锁时弹一条调试提示：排查「锁定后不穿透」用，确认参数真的落到了窗口上。 */
+        private const val DEBUG_LOCK = true
         @Volatile var running = false
             private set
         private var instance: RemoteWindowService? = null

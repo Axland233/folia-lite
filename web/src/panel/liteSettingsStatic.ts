@@ -98,7 +98,6 @@ export const LITE_SETTINGS: StaticSettingEntry[] = [
     { id: 'force-landscape', labelKey: 'auto.61b70867d6', label: '强制横屏', path: REMOTE, kind: 'toggle' },
     { id: 'force-landscape-targets', labelKey: 'auto.ae43d3746a', label: '应用到', path: REMOTE, kind: 'choice', gate: '强制横屏', gateKey: 'auto.61b70867d6' },
     { id: 'sleep-timer', labelKey: 'auto.d0530780e5', label: '睡眠定时', path: REMOTE, kind: 'toggle' },
-    { id: 'sleep-timer-duration', labelKey: 'auto.29d0552d2e', label: '时长', path: REMOTE, inRow: '睡眠定时', kind: 'button', gate: '睡眠定时', gateKey: 'auto.d0530780e5' },
 
     // ── 悬浮窗与唤醒 ──────────────────────────────────────────────
     { id: 'overlay', labelKey: 'auto.1727a144e2', label: '悬浮窗', path: OVERLAY, kind: 'toggle' },

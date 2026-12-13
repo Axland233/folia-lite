@@ -223,6 +223,60 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     useEffect(() => {
         setLanTarget(lan?.target === 'lan' ? 'lan' : 'device');
     }, [lan?.target]);
+    /*
+     * 电脑样式的参数（动画参数）：拖动时只改本地草稿，松手才发给电脑。
+     *
+     * 以前滑杆每动一像素就发一条 tuning，电脑改完再广播回来，界面又按回传值重画，
+     * 两边互相打架，滑杆就「拖不动」。现在拖动期间只更新草稿（面板立刻跟手），
+     * 松手（pointerup / keyup）才把攒下的这几次改动一次发出去；回传值对上了就把草稿清掉。
+     */
+    const [lanTuningDraft, setLanTuningDraft] = useState<Record<string, number | boolean | string>>({});
+    const lanTuningPending = useRef<Record<string, number | boolean | string>>({});
+    const [lanTuningDirty, setLanTuningDirty] = useState(false);
+    useEffect(() => {
+        const values = lan?.styles?.tuningValues;
+        if (!values) return;
+        setLanTuningDraft(draft => {
+            const keys = Object.keys(draft);
+            if (!keys.length) return draft;
+            const same = keys.every(key => String((values as Record<string, unknown>)[key]) === String(draft[key]));
+            return same ? {} : draft;
+        });
+    }, [lan?.styles?.tuningValues]);
+    useEffect(() => {
+        // 换样式/断开电脑：草稿作废，免得把上一种样式的参数带到新样式上。
+        setLanTuningDraft({});
+        lanTuningPending.current = {};
+        setLanTuningDirty(false);
+    }, [lan?.styles?.mode, lanConnected]);
+    const flushLanTuning = () => {
+        const pending = lanTuningPending.current;
+        lanTuningPending.current = {};
+        setLanTuningDirty(false);
+        if (Object.keys(pending).length === 0) return;
+        const mode = (lan?.styles?.mode ?? '') as string;
+        if (!mode) return;
+        setLanTuning(mode, pending);
+    };
+    useEffect(() => {
+        if (!lanTuningDirty) return undefined;
+        // 松手位置可能落在面板外面，所以挂在 document 上兜住。
+        const flush = () => flushLanTuning();
+        document.addEventListener('pointerup', flush, true);
+        document.addEventListener('pointercancel', flush, true);
+        document.addEventListener('keyup', flush, true);
+        return () => {
+            document.removeEventListener('pointerup', flush, true);
+            document.removeEventListener('pointercancel', flush, true);
+            document.removeEventListener('keyup', flush, true);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lanTuningDirty, lan?.styles?.mode]);
+    useEffect(() => {
+        // 收起参数面板时把没发出去的改动补发一次。
+        if (!remoteStyleParamsOpen) flushLanTuning();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [remoteStyleParamsOpen]);
     useEffect(() => {
         if (!settingSearch.trim()) {
             setSettingResults([]);
@@ -379,7 +433,26 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const sleepHours = useSleepTimerStore(state => state.sleepTimerHours);
     const sleepMinutes = useSleepTimerStore(state => state.sleepTimerMinutes);
     const toggleSleepTimer = useSleepTimerStore(state => state.handleToggleSleepTimer);
+    const setSleepHours = useSleepTimerStore(state => state.handleSetSleepTimerHours);
     const setSleepMinutes = useSleepTimerStore(state => state.handleSetSleepTimerMinutes);
+    // 睡眠定时在这一行里直接填；输入框留草稿，松手/回车才落到 store（输入过程中不要抢光标）。
+    const [sleepHoursDraft, setSleepHoursDraft] = useState(String(sleepHours));
+    const [sleepMinutesDraft, setSleepMinutesDraft] = useState(String(sleepMinutes));
+    const sleepHoursInput = useRef<HTMLInputElement | null>(null);
+    const sleepMinutesInput = useRef<HTMLInputElement | null>(null);
+    useEffect(() => { setSleepHoursDraft(String(sleepHours)); }, [sleepHours]);
+    useEffect(() => { setSleepMinutesDraft(String(sleepMinutes)); }, [sleepMinutes]);
+    const commitSleepDraft = () => {
+        // 直接读输入框：blur 可能发生在同一帧里，闭包里的草稿还是上一次的值。
+        const hoursText = sleepHoursInput.current?.value ?? sleepHoursDraft;
+        const minutesText = sleepMinutesInput.current?.value ?? sleepMinutesDraft;
+        const hours = Math.max(0, Math.min(999, Math.floor(Number(hoursText) || 0)));
+        const minutes = Math.max(0, Math.min(59, Math.floor(Number(minutesText) || 0)));
+        setSleepHours(hours);
+        setSleepMinutes(minutes);
+        setSleepHoursDraft(String(hours));
+        setSleepMinutesDraft(String(minutes));
+    };
     const [overlayEnabled, setOverlayEnabled] = useState(Boolean(model.state.overlayEnabled));
     const [overlayAllApps, setOverlayAllApps] = useState(Boolean(model.state.overlayAllApps));
     const [overlayOpacity, setOverlayOpacityState] = useState(model.state.overlayOpacity ?? 1);
@@ -756,6 +829,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         ? {
             ...(getVisualizerTuning(remoteMode)?.read(visualizerTunings) ?? {}),
             ...(remoteStyles.tuningValues ?? {}),
+            // 松手前以本地草稿为准：否则回传值会把滑杆按回去，拖不动。
+            ...lanTuningDraft,
         }
         : undefined;
     const remoteStyleParamsProps: VisualizerSettingsPanelProps | null = remoteStyleEntry?.renderSettingsPanel ? {
@@ -765,7 +840,13 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         controlCardBg: 'var(--st-fill)',
         rangeInputClass: '',
         tuning: remoteTuning as VisualizerSettingsPanelProps['tuning'],
-        onTuningChange: (patch: object) => setLanTuning(remoteMode, patch as Record<string, number | boolean | string>),
+        onTuningChange: (patch: object) => {
+            const values = patch as Record<string, number | boolean | string>;
+            if (!Object.keys(values).length) return;
+            lanTuningPending.current = { ...lanTuningPending.current, ...values };
+            setLanTuningDraft(draft => ({ ...draft, ...values }));
+            setLanTuningDirty(true);
+        },
         settings: settingsWithAvatarApply,
     } : null;
     const stepRemoteMode = (direction: -1 | 1) => {
@@ -1223,7 +1304,12 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                             {t('ui.moreSettings')}
                                             <button
                                                 type="button"
-                                                onClick={() => resetLanStyle()}
+                                                onClick={() => {
+                                                    setLanTuningDraft({});
+                                                    lanTuningPending.current = {};
+                                                    setLanTuningDirty(false);
+                                                    resetLanStyle();
+                                                }}
                                                 className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] text-[color:var(--st-t3)] hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
                                             >
                                                 <RotateCcw size={11} /> {t('lite.common.reset')}
@@ -1630,12 +1716,39 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         ? `${sleepHours > 0 ? `${sleepHours} 小时 ` : ''}${sleepMinutes} 分钟后暂停`
                         : lt("auto.0424b5faff", "到点自动暂停播放")}
                 >
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={onOpenSleepTimer}
-                            className="rounded-lg px-2 py-1 text-[11px] text-[color:var(--st-t2)] transition-colors hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
-                        >{lt("auto.29d0552d2e", "时长")}</button>
+                    {/*
+                     * 直接在这一行里填时长：以前点「时长」会在父弹层下面再开一层，被父层盖住。
+                     * 进度条胶囊上的那个入口还是打开完整面板（LiteSleepTimer），这里不动。
+                     */}
+                    <div className="flex items-center gap-1">
+                        <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={999}
+                            value={sleepHoursDraft}
+                            ref={sleepHoursInput}
+                            aria-label={lt('settings.sleepTimerHours', '小时')}
+                            onChange={event => setSleepHoursDraft(event.target.value)}
+                            onBlur={commitSleepDraft}
+                            onKeyDown={event => { if (event.key === 'Enter') commitSleepDraft(); }}
+                            className="h-8 w-11 rounded-lg bg-[var(--st-fill)] px-1 text-center text-[12px] text-[color:var(--st-t1)] outline-none"
+                        />
+                        <span className="text-[10px] text-[color:var(--st-t3)]">时</span>
+                        <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={59}
+                            value={sleepMinutesDraft}
+                            ref={sleepMinutesInput}
+                            aria-label={lt('settings.sleepTimerMinutes', '分钟')}
+                            onChange={event => setSleepMinutesDraft(event.target.value)}
+                            onBlur={commitSleepDraft}
+                            onKeyDown={event => { if (event.key === 'Enter') commitSleepDraft(); }}
+                            className="h-8 w-11 rounded-lg bg-[var(--st-fill)] px-1 text-center text-[12px] text-[color:var(--st-t1)] outline-none"
+                        />
+                        <span className="text-[10px] text-[color:var(--st-t3)]">分</span>
                         <Toggle
                             checked={sleepEnabled}
                             onChange={value => {
@@ -1647,7 +1760,6 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         />
                     </div>
                 </PanelRow>
-            <div className="mt-3 px-2 text-[11px] font-medium text-[color:var(--st-t2)]">{lt("auto.192d9f2d9a", "悬浮窗与唤醒")}</div>
             </SettingsSection>
 
             <SettingsSection title={lt("auto.192d9f2d9a", "悬浮窗与唤醒")}>
@@ -1774,7 +1886,6 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         ))}
                     </div>
                 </LiteCollapse>
-            <div className="mt-3 px-2 text-[11px] font-medium text-[color:var(--st-t2)]">{lt("auto.b0c4b91e68", "性能与歌词")}</div>
             </SettingsSection>
 
             <SettingsSection title={lt("auto.b0c4b91e68", "性能与歌词")}>
