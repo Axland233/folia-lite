@@ -236,7 +236,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const jumpToSetting = async (entry: LiteSettingEntry) => {
         setSettingSearch('');
         setSettingResults([]);
-        await openSetting(entry);
+        await openSetting(entry, (key, fallback) => (key ? String(t(key, { defaultValue: fallback })) : fallback));
     };
 
     const lanHint = (() => {

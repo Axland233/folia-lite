@@ -67,24 +67,42 @@ const findControl = (root: ParentNode, label: string): HTMLElement | null => {
     ];
     return candidates.find(element => rowLabel(element) === label)
         ?? candidates.find(element => rowLabel(element).startsWith(label))
-        ?? null;
+        ?? (() => {
+            const leaf = Array.from(root.querySelectorAll<HTMLElement>('div, span'))
+                .find(element => element.children.length === 0 && (element.textContent || '').trim() === label);
+            return leaf?.closest<HTMLElement>('[role="group"]') ?? leaf ?? null;
+        })();
 };
 
 const clickRowAction = (row: HTMLElement | null) => {
     if (!row) return;
-    const button = Array.from(row.querySelectorAll<HTMLButtonElement>('button'))
-        .find(item => /^(open|settings|打开|设置|设置…|開啟)$/i.test((item.textContent || '').trim()));
+    if (row.matches('button, [role="button"]')) {
+        row.click();
+        return;
+    }
+    const buttons = Array.from(row.querySelectorAll<HTMLButtonElement>('button'));
+    const button = buttons
+        .find(item => /^(open|settings|打开|设置|设置…|開啟)$/i.test((item.textContent || '').trim()))
+        ?? buttons[buttons.length - 1];
     const popover = row.matches('[aria-haspopup="true"]') ? row : row.querySelector<HTMLElement>('[aria-haspopup="true"]');
     if (button) button.click();
     else popover?.click();
 };
 
-const openSection = async (entry: LiteSettingEntry): Promise<ParentNode> => {
+const openSection = async (entry: LiteSettingEntry, translate: Translate): Promise<ParentNode> => {
     const panel = settingsPanel() ?? document;
     if (!entry.section) return panel;
     const section = entry.displaySection || entry.section;
-    const stripped = section.replace(/(设置|設定|参数|參數|选项|選項|与.*|與.*)$/g, '').trim();
-    let row = findControl(panel, section) ?? (stripped ? findControl(panel, stripped) : null);
+    const stripped = section.replace(/(settings|options|parameters|display|设置|設定|参数|參數|选项|選項|与.*|與.*)$/gi, '').trim();
+    // 分区标题可能和入口行不同名（例如「字幕设置」对「Subtitles」）；用顶层索引项反查入口。
+    const triggerEntry = LITE_SETTINGS.find(item => !item.section && (
+        section.includes(item.label) || (stripped && item.label.includes(stripped))
+    ));
+    const triggerLabel = triggerEntry
+        ? (triggerEntry.labelKey ? translate(triggerEntry.labelKey, triggerEntry.label) : triggerEntry.label)
+        : section;
+    let row = findControl(panel, triggerLabel) ?? findControl(panel, section);
+    if (!row && stripped) row = findControl(panel, stripped);
     if (!row) {
         // 分区入口可能叫「更多」「设置」；按关键字找最近的带按钮的行。
         row = Array.from(panel.querySelectorAll<HTMLElement>('[role="group"]'))
@@ -118,12 +136,12 @@ const openSection = async (entry: LiteSettingEntry): Promise<ParentNode> => {
 };
 
 /** 打开设置所属分区并定位、高亮。返回是否找到目标。 */
-export async function openSetting(entry: LiteSettingEntry): Promise<boolean> {
-    const root = await openSection(entry);
+export async function openSetting(entry: LiteSettingEntry, translate: Translate): Promise<boolean> {
+    const root = await openSection(entry, translate);
     let target = findControl(root, entry.displayLabel || entry.label);
     if (!target) {
-        // 目标可能不在分区弹层里，再回主面板找一次。
-        target = findControl(settingsPanel() ?? document, entry.displayLabel || entry.label);
+        // 目标可能不在分区弹层里，再回整个文档找一次（字幕、字体等弹层不一定是 .lite-modal-in）。
+        target = findControl(document, entry.displayLabel || entry.label);
     }
     if (!target) return false;
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
