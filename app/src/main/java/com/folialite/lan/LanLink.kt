@@ -317,6 +317,8 @@ object LanLink {
                 "code-mismatch" -> "配对码不对，看电脑上的那 6 位"
                 "code-expired" -> "配对码过期了，让电脑刷新一个"
                 "pairing-closed" -> "电脑上关掉了「允许新的手机配对」"
+                "pair-window-closed" -> "电脑上先打开「安卓遥控器」设置页，再扫一次"
+                "pair-blocked" -> "电脑暂停配对了（连续猜错），等一分钟再试"
                 else -> "配对失败（${answer.first}）"
             }
         }
@@ -345,10 +347,13 @@ object LanLink {
         val trustedHost = uri.scheme.equals("https", true) && uri.host.equals("dl.folia-ce.cn", true)
         val customScheme = uri.scheme.equals("folialite", true)
         if (!trustedHost && !customScheme) return false
-        val host = uri.getQueryParameter("h")?.takeIf { it.isNotBlank() } ?: return false
-        val port = uri.getQueryParameter("p")?.toIntOrNull() ?: DEFAULT_PORT
-        val code = uri.getQueryParameter("c")?.filter { it.isDigit() }.orEmpty()
-        val name = uri.getQueryParameter("n").orEmpty()
+        // 参数放在 # 片段里（浏览器不会把它发给网站）；老二维码是 ? 查询，两种都认。
+        val raw = uri.fragment?.takeIf { it.contains("=") } ?: uri.query.orEmpty()
+        val params = runCatching { android.net.Uri.parse("https://folia.invalid/?$raw") }.getOrNull() ?: return false
+        val host = params.getQueryParameter("h")?.takeIf { it.isNotBlank() } ?: return false
+        val port = params.getQueryParameter("p")?.toIntOrNull() ?: DEFAULT_PORT
+        val code = params.getQueryParameter("c")?.filter { it.isDigit() }.orEmpty()
+        val name = params.getQueryParameter("n").orEmpty()
         connectFromLink(host, port, code, name)
         return true
     }
