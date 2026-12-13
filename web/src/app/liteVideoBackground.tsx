@@ -96,7 +96,7 @@ function VideoBackgroundSettings() {
             setUrlDraft(videoAssetUrl(asset.path));
             setMessage(lt("auto.bfb5f94104", "视频已保存到应用私有目录"));
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : '视频导入失败');
+            setMessage(error instanceof Error ? error.message : lt("auto.58fabacf83", "视频导入失败"));
         } finally {
             privateUploadingRef.current = false;
             setBusy(false);
@@ -140,7 +140,7 @@ function VideoBackgroundSettings() {
                     onClick={() => void pick()}
                     className="h-8 rounded-lg bg-[var(--st-fill)] px-3 text-[11px] text-[color:var(--st-t1)] disabled:opacity-50"
                 >
-                    {busy ? '导入中…' : '选择本地视频'}
+                    {busy ? lt("auto.de56a0bf71", "导入中…") : lt("auto.52624610b9", "选择本地视频")}
                 </button>
                 {privateName && (
                     <>

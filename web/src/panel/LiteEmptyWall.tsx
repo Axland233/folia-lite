@@ -69,16 +69,16 @@ export default function LiteEmptyWall({
     const status = lanMode
         ? lanStatus
         : resuming
-            ? '正在唤起上次的音乐 App…'
+            ? lt("auto.0a346b0de3", "正在唤起上次的音乐 App…")
             : noTarget
-                ? '没有找到可恢复的播放'
-                : '由系统选择上次播放的应用';
+                ? lt("auto.a1cb55f31e", "没有找到可恢复的播放")
+                : lt("auto.14dfee3965", "由系统选择上次播放的应用");
     const title = lanMode
-        ? (lanConnected ? '电脑那边没有在播放' : '还没有连上电脑')
-        : '没有正在播放的音乐';
+        ? (lanConnected ? lt("auto.86e019c776", "电脑那边没有在播放") : lt("auto.898246bf72", "还没有连上电脑"))
+        : lt("auto.3b18cdfbc4", "没有正在播放的音乐");
     const action = lanMode
-        ? (lanConnected ? '点一下重新拉取电脑的播放' : '点一下扫描电脑')
-        : '点一下恢复系统播放';
+        ? (lanConnected ? lt("auto.9336a51f46", "点一下重新拉取电脑的播放") : lt("auto.748f4c9c5c", "点一下扫描电脑"))
+        : lt("auto.caa88187d3", "点一下恢复系统播放");
 
     return (
         <div
@@ -94,7 +94,7 @@ export default function LiteEmptyWall({
 
             <div className="flex flex-col">
                 <div className="text-[10px] font-semibold tracking-[0.28em] text-white/35">
-                    {lanMode ? 'FOLIA · 局域网' : 'FOLIA · RADIO'}
+                    {lanMode ? lt("auto.efee71ccda", "FOLIA · 局域网") : 'FOLIA · RADIO'}
                 </div>
 
                 <button
@@ -136,7 +136,7 @@ export default function LiteEmptyWall({
                                     className="h-10 shrink-0 rounded-xl px-4 text-[13px] font-semibold shadow-lg"
                                     style={{ background: 'var(--text-accent)', color: 'var(--text-on-accent)' }}
                                 >
-                                    {connecting ? '连接中…' : '连接'}
+                                    {connecting ? lt("auto.9d02d12157", "连接中…") : lt("auto.7328deebb5", "连接")}
                                 </button>
                             </div>
                         )}
@@ -158,8 +158,8 @@ export default function LiteEmptyWall({
                 )}
 
                 <div className="flex items-center justify-between border-t border-white/10 pt-3 text-[10px] text-white/30">
-                    <span>{lanMode ? '电脑上要装「安卓遥控器」模组' : '点击卡片继续上次的播放'}</span>
-                    <span>{lanMode ? '电脑媒体' : '系统媒体'}</span>
+                    <span>{lanMode ? lt("auto.ca0f3d8b3c", "电脑上要装「安卓遥控器」模组") : lt("auto.cc54923878", "点击卡片继续上次的播放")}</span>
+                    <span>{lanMode ? lt("auto.7ec197dbed", "电脑媒体") : lt("auto.27d894dd20", "系统媒体")}</span>
                 </div>
             </div>
         </div>

@@ -93,9 +93,9 @@ export default function LiteCappellaAssets() {
             if (items.length) {
                 setTuning(kind === 'avatars' ? { avatarSource: 'custom' } : { emojiPackSource: 'custom' });
             }
-            setMessage(items.length ? `已添加 ${items.length} 张图片` : '没有选择图片');
+            setMessage(items.length ? `已添加 ${items.length} 张图片` : lt("auto.80bbeeb19f", "没有选择图片"));
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : '图片选择失败');
+            setMessage(error instanceof Error ? error.message : lt("auto.b740e5c0a8", "图片选择失败"));
         } finally {
             setBusy(null);
         }
@@ -127,7 +127,7 @@ export default function LiteCappellaAssets() {
                     onChange={value => setTuning({ avatarSource: value as CappellaAvatarSource })}
                 />
                 <div className="mt-2 text-[11px] text-[color:var(--st-t2)]">
-                    {avatarImages.length ? `已上传 ${avatarImages.length}` : '还没有自定义头像'}
+                    {avatarImages.length ? `已上传 ${avatarImages.length}` : lt("auto.d9f8b1e4b9", "还没有自定义头像")}
                 </div>
                 <div className="mt-2"><Preview images={avatarImages} round /></div>
                 <div className="mt-2 flex gap-2">
@@ -137,7 +137,7 @@ export default function LiteCappellaAssets() {
                         onClick={() => void upload('avatars')}
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--st-fill)] px-3 text-[11px] text-[color:var(--st-t1)] disabled:opacity-50"
                     >
-                        <ImagePlus size={13} />{busy === 'avatars' ? '导入中…' : '上传自定义头像'}
+                        <ImagePlus size={13} />{busy === 'avatars' ? lt("auto.de56a0bf71", "导入中…") : lt("auto.b791813dd2", "上传自定义头像")}
                     </button>
                     <button
                         type="button"
@@ -167,7 +167,7 @@ export default function LiteCappellaAssets() {
                     onChange={value => setTuning({ emojiPackSource: value === 'custom' ? 'custom' : 'builtin' })}
                 />
                 <div className="mt-2 text-[11px] text-[color:var(--st-t2)]">
-                    {emojiImages.length ? `已上传 ${emojiImages.length}` : '还没有自定义表情包'}
+                    {emojiImages.length ? `已上传 ${emojiImages.length}` : lt("auto.a0bad4a18d", "还没有自定义表情包")}
                 </div>
                 <div className="mt-2"><Preview images={emojiImages} /></div>
                 <div className="mt-2 flex gap-2">
@@ -177,7 +177,7 @@ export default function LiteCappellaAssets() {
                         onClick={() => void upload('emoji')}
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--st-fill)] px-3 text-[11px] text-[color:var(--st-t1)] disabled:opacity-50"
                     >
-                        <ImagePlus size={13} />{busy === 'emoji' ? '导入中…' : '上传自定义表情包'}
+                        <ImagePlus size={13} />{busy === 'emoji' ? lt("auto.de56a0bf71", "导入中…") : lt("auto.f659bc5c52", "上传自定义表情包")}
                     </button>
                     <button
                         type="button"

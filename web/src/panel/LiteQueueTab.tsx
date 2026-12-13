@@ -34,7 +34,7 @@ export default function LiteQueueTab({ model }: { model: LiteModel }) {
                         className="ml-auto flex items-center gap-1 rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)] active:opacity-70 disabled:opacity-40"
                     >
                         <Shuffle size={11} />
-                        {shuffling ? '打乱中' : '打乱'}
+                        {shuffling ? lt("auto.501e0fb072", "打乱中") : lt("auto.ccd6892021", "打乱")}
                     </button>
                 )}
             </div>

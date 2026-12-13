@@ -82,7 +82,7 @@ export default function LiteUiScalePreview({ nativeScale }: Props) {
                 <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-semibold">{lt("auto.6eceeaf924", "界面缩放预览")}{Math.round(pending.preview * 100)}%</div>
                     <div className="mt-0.5 text-[11px] text-white/55">
-                        {confirmed ? '正在保存…' : (countdown > 0 ? `${countdown} 秒后自动恢复原缩放` : '正在恢复…')}
+                        {confirmed ? lt("auto.9ca32f988d", "正在保存…") : (countdown > 0 ? `${countdown} 秒后自动恢复原缩放` : lt("auto.0654d3fc74", "正在恢复…"))}
                     </div>
                 </div>
                 {!confirmed && (

@@ -44,7 +44,7 @@ export default function LiteAiTab({ controller, model }: Props) {
         setPingText('');
         const result = await aiCloudPingNative();
         setPingBusy(false);
-        setPingText(result.ok ? `${result.ms} ms` : '连不上（超时或被拦）');
+        setPingText(result.ok ? `${result.ms} ms` : lt("auto.77948ab816", "连不上（超时或被拦）"));
     };
     const [aiLyricEnabled, setAiLyricEnabled] = useState(Boolean(model.state.aiLyricMatchEnabled));
     const [aiLyricPackages, setAiLyricPackages] = useState<string[]>(() => {
@@ -97,7 +97,7 @@ export default function LiteAiTab({ controller, model }: Props) {
                         className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--st-fill2)] text-[12px] text-[color:var(--st-t1)] disabled:opacity-50"
                     >
                         {controller.generating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                        {controller.generating ? '生成中…' : '用 AI 生成主题'}
+                        {controller.generating ? lt("auto.3a98deb05d", "生成中…") : lt("auto.cce21adc16", "用 AI 生成主题")}
                     </button>
                     <button
                         type="button"
@@ -170,7 +170,7 @@ export default function LiteAiTab({ controller, model }: Props) {
                     <Toggle checked={cloudEnabled} onChange={changeCloudEnabled} />
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--st-line)] pt-2">
-                    <div className="text-[10px] text-[color:var(--st-t2)]">{lt("auto.06fa982ca5", "延迟检测")}{pingText ? `：${pingText}` : '（一次云端往返）'}
+                    <div className="text-[10px] text-[color:var(--st-t2)]">{lt("auto.06fa982ca5", "延迟检测")}{pingText ? `：${pingText}` : lt("auto.b37a56a93d", "（一次云端往返）")}
                     </div>
                     <button
                         type="button"
@@ -179,7 +179,7 @@ export default function LiteAiTab({ controller, model }: Props) {
                         className="flex h-8 items-center gap-1.5 rounded-lg bg-[var(--st-fill2)] px-3 text-[11px] text-[color:var(--st-t2)] disabled:opacity-50"
                     >
                         {pingBusy ? <Loader2 size={13} className="animate-spin" /> : <Gauge size={13} />}
-                        {pingBusy ? '检测中…' : '检测'}
+                        {pingBusy ? lt("auto.f2f55d7401", "检测中…") : lt("auto.b3ff0c7392", "检测")}
                     </button>
                 </div>
             </div>
@@ -188,27 +188,27 @@ export default function LiteAiTab({ controller, model }: Props) {
             {/* 密钥状态：之前只在生成失败时才提「没填密钥」，用户明明填过也看不出到底存没存进去。 */}
             <PanelRow
                 label={lt("auto.4b09e00091", "AI 密钥")}
-                hint={hasKey ? '已保存，生成主题时会用它请求上游' : '还没填；云端没命中时无法现场生成'}
+                hint={hasKey ? lt("auto.545ec6a112", "已保存，生成主题时会用它请求上游") : lt("auto.f4b1eae255", "还没填；云端没命中时无法现场生成")}
             >
                 <div className="flex items-center gap-2">
                     <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
-                        {hasKey ? '已保存' : '未填写'}
+                        {hasKey ? lt("auto.cdfab96f75", "已保存") : lt("auto.287a1d1034", "未填写")}
                     </span>
                     <button
                         type="button"
                         onClick={() => setSettingsOpen(true)}
                         className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
                     >
-                        {hasKey ? '修改' : '填写'}
+                        {hasKey ? lt("auto.c9c77517fe", "修改") : lt("auto.a2272f4d48", "填写")}
                     </button>
                 </div>
             </PanelRow>
             <PanelRow
-                label={lt("auto.c3b14cfbae", "当前主题")}                hint={controller.hasTheme ? controller.cachedName || '已应用' : '暂无主题，沿用上次缓存 / 默认主题'}
+                label={lt("auto.c3b14cfbae", "当前主题")}                hint={controller.hasTheme ? controller.cachedName || '已应用' : lt("auto.e0ab802e10", "暂无主题，沿用上次缓存 / 默认主题")}
             >
                 <div className="flex items-center gap-1.5 text-[11px] text-[color:var(--st-t2)]">
                     <Database size={13} />
-                    {controller.hasTheme ? '已缓存' : '无'}
+                    {controller.hasTheme ? lt("auto.d59b2c34aa", "已缓存") : lt("auto.72077749f7", "无")}
                 </div>
             </PanelRow>
             <PanelRow label={lt("auto.f073390a24", "自动切换主题")} hint={lt("auto.2619695cd1", "切歌时优先恢复这首歌的 AI 主题缓存")}>
@@ -268,7 +268,7 @@ function AiSettingsModal({ onClose }: { onClose: () => void }) {
                     />
                 </label>
                 <label className="mt-3 block text-[11px] text-white/55">
-                    API Key {initial?.hasKey ? '（留空则保留已保存的 Key）' : ''}
+                    API Key {initial?.hasKey ? lt("auto.888cf50b3e", "（留空则保留已保存的 Key）") : ''}
                     <input
                         value={apiKey}
                         onChange={event => setApiKey(event.target.value)}

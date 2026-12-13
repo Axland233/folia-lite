@@ -47,7 +47,7 @@ export default function LiteAppFilter({ kind, title, onClose }: Props) {
                         onClick={() => setMode(value => value === 'allow' ? 'deny' : 'allow')}
                         className="mb-2 w-full rounded-lg bg-[var(--st-fill2)] py-1.5 text-[11px] text-[color:var(--st-t2)]"
                     >
-                        {mode === 'allow' ? '白名单：仅勾选的应用显示' : '黑名单：勾选的应用不显示'}
+                        {mode === 'allow' ? lt("auto.88eb54c100", "白名单：仅勾选的应用显示") : lt("auto.9f4744767f", "黑名单：勾选的应用不显示")}
                     </button>
                 </div>
                 <div className="shrink-0 px-3 py-2">

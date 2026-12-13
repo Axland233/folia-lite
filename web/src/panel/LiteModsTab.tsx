@@ -58,14 +58,14 @@ export default function LiteModsTab() {
                             await refresh();
                             setNotice(lt("auto.425516b373", "导入成功"));
                         } catch (error) {
-                            setNotice(error instanceof Error ? error.message : '导入失败');
+                            setNotice(error instanceof Error ? error.message : lt("auto.a01a8d5393", "导入失败"));
                         } finally {
                             setImporting(false);
                         }
                     }}
                     className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--st-fill2)] px-2 py-1 disabled:opacity-50"
                 >
-                    <Upload size={10} /> {importing ? '导入中…' : '导入 zip'}
+                    <Upload size={10} /> {importing ? lt("auto.de56a0bf71", "导入中…") : lt("auto.1838167ae8", "导入 zip")}
                 </button>
             </div>
             {notice && <div className="mb-2 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[10px] text-[color:var(--st-t2)]">{notice}</div>}

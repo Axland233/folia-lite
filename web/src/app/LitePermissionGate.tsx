@@ -96,8 +96,8 @@ export default function LitePermissionGate({ theme, onRecheck }: Props) {
 
                 <p className="mt-3 text-center text-[11px] leading-5 text-[color:var(--st-t3)]">
                     {opened
-                        ? '系统页面已打开，授权后回到这里就会自动进入'
-                        : '未授权前会一直停在这一页'}
+                        ? lt("auto.de9be2de1c", "系统页面已打开，授权后回到这里就会自动进入")
+                        : lt("auto.5f70f80d43", "未授权前会一直停在这一页")}
                 </p>
             </div>
         </div>

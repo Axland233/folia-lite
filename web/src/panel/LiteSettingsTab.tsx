@@ -1190,18 +1190,18 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         smartBeat && model.state.beatReason
                             ? model.state.beatReason
                             : model.state.folia?.exclusive
-                                ? '数据来自同一台手机上的 Folia'
-                                : 'Folia 未连接，拿不到节拍表'
+                                ? lt("auto.dda7b1e48d", "数据来自同一台手机上的 Folia")
+                                : lt("auto.51e5ce63ee", "Folia 未连接，拿不到节拍表")
                     }
                 >
                     <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
                         {!smartBeat
-                            ? '已关闭'
+                            ? lt("auto.f628761bf5", "已关闭")
                             : model.state.beatReady
-                                ? '已就绪'
+                                ? lt("auto.f2afde8960", "已就绪")
                                 : model.state.beatLoading
-                                    ? '正在读取'
-                                    : '这首没有拍点'}
+                                    ? lt("auto.62e5156191", "正在读取")
+                                    : lt("auto.37d9341f34", "这首没有拍点")}
                     </span>
                 </PanelRow>
                 {smartBeat && beatDebug && (() => {
@@ -1223,7 +1223,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             ? `Folia 拍点表 ${data.frames ?? 0} 帧 / ${Math.round(data.until ?? 0)} 秒`
                             : data.live
                                 ? `实时包络兜底 · 能量 ${data.liveEnvelope ?? 0}`
-                                : '没有动感数据（Folia 未连接或没在播放）';
+                                : lt("auto.41fdc09982", "没有动感数据（Folia 未连接或没在播放）");
                         const section = data.section !== undefined && data.section >= 0
                             ? ` · 段落 ${Math.round(data.section * 100)}%`
                             : '';
@@ -1292,7 +1292,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         <button type="button" onClick={openUsageAccessSettings} className="rounded-lg bg-[var(--st-accent)] px-2 py-1 text-[10px] text-[color:var(--st-on-accent)]">{lt("auto.762ec4b3a1", "去授权")}</button>
                     </div>
                 )}
-                <PanelRow label={remoteFilterMode === 'deny' ? '黑名单应用' : '仅在指定应用显示'} hint={remoteFilterMode === 'deny' ? '这些应用里不显示妙控窗' : '白名单：只在这些应用里显示'}>
+                <PanelRow label={remoteFilterMode === 'deny' ? lt("auto.7ece3cca4d", "黑名单应用") : lt("auto.954c5db889", "仅在指定应用显示")} hint={remoteFilterMode === 'deny' ? lt("auto.ec14d64948", "这些应用里不显示妙控窗") : lt("auto.80c398d7de", "白名单：只在这些应用里显示")}>
                     <div className="flex items-center gap-1.5">
                         <button
                             type="button"
@@ -1303,7 +1303,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             }}
                             className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
                         >
-                            {remoteFilterMode === 'deny' ? '黑名单' : '白名单'}
+                            {remoteFilterMode === 'deny' ? lt("auto.2faec64b3c", "黑名单") : lt("auto.8f74cd015b", "白名单")}
                         </button>
                         <button type="button" onClick={() => { setRemoteOnlyApps(true); setAppFilterKind('remote'); }} className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">{lt("auto.9ec480c1e4", "选择应用")}</button>
                         <Toggle checked={remoteOnlyApps} onChange={value => { setRemoteOnlyApps(value); setAppFilter('remote', value, getAppFilter('remote').packages, remoteFilterMode); if (value) setAppFilterKind('remote'); }} />
@@ -1507,7 +1507,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     label={lt("auto.d0530780e5", "睡眠定时")}
                     hint={sleepEnabled
                         ? `${sleepHours > 0 ? `${sleepHours} 小时 ` : ''}${sleepMinutes} 分钟后暂停`
-                        : '到点自动暂停播放'}
+                        : lt("auto.0424b5faff", "到点自动暂停播放")}
                 >
                     <div className="flex items-center gap-2">
                         <button
@@ -1533,8 +1533,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 <PanelRow
                     label={lt("auto.1727a144e2", "悬浮窗")}
                     hint={overlayEnabled
-                        ? '只显示可视化舞台 · 触摸穿透'
-                        : '在其他应用上叠加当前歌词舞台'}
+                        ? lt("auto.3c5b2c6129", "只显示可视化舞台 · 触摸穿透")
+                        : lt("auto.5e3bab7435", "在其他应用上叠加当前歌词舞台")}
                 >
                     <Toggle
                         checked={overlayEnabled}
@@ -1547,7 +1547,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         <button type="button" onClick={openUsageAccessSettings} className="rounded-lg bg-[var(--st-accent)] px-2 py-1 text-[10px] text-[color:var(--st-on-accent)]">{lt("auto.762ec4b3a1", "去授权")}</button>
                     </div>
                 )}
-                <PanelRow label={overlayFilterMode === 'deny' ? '黑名单应用' : '仅在指定应用显示'} hint={overlayFilterMode === 'deny' ? '这些应用里不显示悬浮窗' : '白名单：只在这些应用里显示'}>
+                <PanelRow label={overlayFilterMode === 'deny' ? lt("auto.7ece3cca4d", "黑名单应用") : lt("auto.954c5db889", "仅在指定应用显示")} hint={overlayFilterMode === 'deny' ? lt("auto.8eac3032ed", "这些应用里不显示悬浮窗") : lt("auto.80c398d7de", "白名单：只在这些应用里显示")}>
                     <div className="flex items-center gap-1.5">
                         <button
                             type="button"
@@ -1558,7 +1558,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                             }}
                             className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]"
                         >
-                            {overlayFilterMode === 'deny' ? '黑名单' : '白名单'}
+                            {overlayFilterMode === 'deny' ? lt("auto.2faec64b3c", "黑名单") : lt("auto.8f74cd015b", "白名单")}
                         </button>
                         <button type="button" onClick={() => { setOverlayOnlyApps(true); setAppFilterKind('overlay'); }} className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">{lt("auto.9ec480c1e4", "选择应用")}</button>
                         <Toggle checked={overlayOnlyApps} onChange={value => { setOverlayOnlyApps(value); setAppFilter('overlay', value, getAppFilter('overlay').packages, overlayFilterMode); if (value) setAppFilterKind('overlay'); }} />
@@ -1578,7 +1578,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         )}
                         <PanelRow
                             label={lt("auto.90d030871f", "在所有应用上显示")}
-                            hint={overlayAllApps ? '所有应用；本应用前台时仍隐藏' : '只在桌面显示'}
+                            hint={overlayAllApps ? lt("auto.bf58ba329c", "所有应用；本应用前台时仍隐藏") : lt("auto.8ec54fddd4", "只在桌面显示")}
                         >
                             <Toggle
                                 checked={overlayAllApps}
@@ -1614,7 +1614,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 )}
                 <PanelRow
                     label={lt("auto.48f51d41cf", "固定唤醒平台")}
-                    hint={fixedWake ? '只唤醒下面选中的音乐 App' : '关：沿用最近播放的平台'}
+                    hint={fixedWake ? lt("auto.5256ba8e94", "只唤醒下面选中的音乐 App") : lt("auto.aa3ead08fd", "关：沿用最近播放的平台")}
                 >
                     <Toggle
                         checked={fixedWake}
@@ -1660,10 +1660,10 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 <PanelRow
                     label={lt("auto.75c6d62b5d", "频谱")}
                     hint={spectrum.linked
-                        ? 'Folia 实时 · 12 段（本地源已暂停）'
+                        ? lt("auto.1b06bfc29c", "Folia 实时 · 12 段（本地源已暂停）")
                         : spectrum.settings.enabled
-                            ? `${spectrum.settings.source === 'file' ? '音频文件' : spectrum.settings.source === 'mic' ? '麦克风' : spectrum.settings.source === 'system' ? '系统音频' : '内置模拟'} · ${spectrum.state === 'running' ? '运行中' : spectrum.state === 'error' ? spectrum.message : '启动中'}`
-                            : '关闭'}
+                            ? `${spectrum.settings.source === 'file' ? lt("auto.1ccf2e3ef0", "音频文件") : spectrum.settings.source === 'mic' ? lt("auto.bbefc72e6f", "麦克风") : spectrum.settings.source === 'system' ? lt("auto.d77225a504", "系统音频") : lt("auto.d8f1d6b3a0", "内置模拟")} · ${spectrum.state === 'running' ? lt("auto.5942497005", "运行中") : spectrum.state === 'error' ? spectrum.message : lt("auto.7e0798ca52", "启动中")}`
+                            : lt("auto.6c14bd7f6f", "关闭")}
                 >
                     <PanelIconButton label={lt("auto.a750bf75a7", "频谱设置")} onClick={() => setSpectrumOpen(true)}>
                         <Activity size={15} />
@@ -1695,7 +1695,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         <Trash2 size={15} />
                     </PanelIconButton>
                 </PanelRow>
-                <PanelRow label={lt("auto.21b2f078f8", "歌词字体")} hint={lyricsCustomFont?.label || lyricsCustomFont?.family || (lyricsFontStyle === 'serif' ? '衬线' : lyricsFontStyle === 'mono' ? '等宽' : '无衬线')}>
+                <PanelRow label={lt("auto.21b2f078f8", "歌词字体")} hint={lyricsCustomFont?.label || lyricsCustomFont?.family || (lyricsFontStyle === 'serif' ? lt("auto.ccf2a47918", "衬线") : lyricsFontStyle === 'mono' ? lt("auto.c49fc647ae", "等宽") : lt("auto.bb5a848bbe", "无衬线"))}>
                     <PanelIconButton label={lt("auto.8a8828d41e", "选择歌词字体")} onClick={() => setFontOpen(true)}>
                         <Type size={15} />
                     </PanelIconButton>
@@ -1715,7 +1715,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 {fontOpen && <LiteFontSettings onClose={() => setFontOpen(false)} />}
             </SettingsSection>
             {appFilterKind && createPortal(
-                <LiteAppFilter kind={appFilterKind} title={appFilterKind === 'overlay' ? '悬浮窗' : '妙控窗'} onClose={() => {
+                <LiteAppFilter kind={appFilterKind} title={appFilterKind === 'overlay' ? lt("auto.1727a144e2", "悬浮窗") : lt("auto.4acf1a0a47", "妙控窗")} onClose={() => {
                     setAppFilter(appFilterKind, true, getAppFilter(appFilterKind).packages, getAppFilter(appFilterKind).mode ?? 'allow');
                     if (appFilterKind === 'overlay') setOverlayOnlyApps(getAppFilter('overlay').enabled);
                     else setRemoteOnlyApps(getAppFilter('remote').enabled);

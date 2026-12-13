@@ -153,7 +153,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
             return;
         }
         if (zipCheck.status !== 'valid') {
-            setNotice(zipCheck.status === 'checking' ? '正在检测压缩包…' : (zipCheck.error || '压缩包缺少 mod.json，不能解压'));
+            setNotice(zipCheck.status === 'checking' ? lt("auto.1a48d84fab", "正在检测压缩包…") : (zipCheck.error || '压缩包缺少 mod.json，不能解压'));
             return;
         }
         const result = fsExtractMod(menu.entry.path);
@@ -255,7 +255,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                                         {entry.mod && <span className="shrink-0 rounded bg-emerald-400/15 px-1 py-0.5 text-[7px] text-emerald-300">{lt("auto.da121cbcd9", "模组")}</span>}
                                     </div>
                                     <div className="text-[8px] text-[color:var(--st-t3)]">
-                                        {entry.dir ? '文件夹' : formatSize(entry.size)}
+                                        {entry.dir ? lt("auto.46ecac2910", "文件夹") : formatSize(entry.size)}
                                     </div>
                                 </div>
                                 {entry.dir && (
@@ -276,7 +276,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                     })}
                 </div>
                 <div className="border-t border-[var(--st-line)] px-2 py-1 text-[8px] text-[color:var(--st-t3)]">
-                    {fixed ? '固定为模组目录' : '可自由切换'}
+                    {fixed ? lt("auto.d450e5d590", "固定为模组目录") : lt("auto.ab61e67fef", "可自由切换")}
                 </div>
             </div>
         );
@@ -330,7 +330,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                             )}
                             {menu.entry.zip && (
                                 <div className={`mt-1 text-[9px] ${zipCheck.status === 'valid' ? 'text-emerald-300' : zipCheck.status === 'invalid' ? 'text-red-300' : 'text-[color:var(--st-t3)]'}`}>
-                                    {zipCheck.status === 'checking' ? '正在检测 mod.json…' : zipCheck.status === 'valid' ? '有效模组压缩包' : zipCheck.status === 'invalid' ? (zipCheck.error || '缺少 mod.json') : ''}
+                                    {zipCheck.status === 'checking' ? lt("auto.068e7d5cf3", "正在检测 mod.json…") : zipCheck.status === 'valid' ? lt("auto.b96797d256", "有效模组压缩包") : zipCheck.status === 'invalid' ? (zipCheck.error || '缺少 mod.json') : ''}
                                 </div>
                             )}
                         </div>

@@ -60,7 +60,7 @@ export default function LiteFontSettings({ onClose }: Props) {
             applyNativeFont(asset);
             onClose();
         } catch (uploadError) {
-            setError(uploadError instanceof Error ? uploadError.message : '字体加载失败');
+            setError(uploadError instanceof Error ? uploadError.message : lt("auto.de257e9f6a", "字体加载失败"));
         } finally {
             setUploading(false);
         }
@@ -124,7 +124,7 @@ export default function LiteFontSettings({ onClose }: Props) {
                     disabled={uploading}
                 >
                     <Upload size={15} />
-                    {uploading ? '正在加载字体…' : '上传自定义字体'}
+                    {uploading ? lt("auto.e5db8e08c6", "正在加载字体…") : lt("auto.f8a3605668", "上传自定义字体")}
                 </button>
                 {customFont && (
                     <div className="mt-2 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-[11px] text-white/70">

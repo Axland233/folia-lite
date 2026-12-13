@@ -63,7 +63,7 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
         try {
             parsed = parseSegmentationImport(importText, model.lyrics);
         } catch (error) {
-            setImportError(error instanceof Error ? error.message : '导入失败');
+            setImportError(error instanceof Error ? error.message : lt("auto.a01a8d5393", "导入失败"));
             return;
         }
         setSaving(true);
@@ -71,7 +71,7 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
             await save(parsed.lines, 'manual');
             setImportText('');
         } catch (error) {
-            setImportError(error instanceof Error ? error.message : '保存失败');
+            setImportError(error instanceof Error ? error.message : lt("auto.40525a7328", "保存失败"));
         } finally {
             setSaving(false);
         }
@@ -88,7 +88,7 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                     <div className="min-w-0 flex-1">
                         <div className="text-sm font-semibold">{lt("auto.9e2d5718bb", "歌词分词")}</div>
                         <div className="truncate text-[11px] text-white/50">
-                            {model.song ? `${model.song.name} · ${record ? '已保存自定义分词' : '默认 icu-folia 分词'}` : '没有正在播放的歌曲'}
+                            {model.song ? `${model.song.name} · ${record ? lt("auto.4bf7ef8749", "已保存自定义分词") : lt("auto.26bdefa43c", "默认 icu-folia 分词")}` : lt("auto.30fd00d8e3", "没有正在播放的歌曲")}
                         </div>
                     </div>
                     <button type="button" onClick={onClose} aria-label={lt("auto.f3bd481b69", "关闭歌词分词")} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white">
@@ -134,7 +134,7 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                             onClick={() => void importNow()}
                             className="rounded-lg bg-white/15 px-3 py-1 text-[11px] text-white/85 disabled:opacity-40"
                         >
-                            {saving ? '保存中…' : '导入并保存'}
+                            {saving ? lt("auto.6644f06197", "保存中…") : lt("auto.851cadb116", "导入并保存")}
                         </button>
                     </div>
                 </div>

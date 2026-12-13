@@ -140,7 +140,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                                                 </div>
                                                 <div className="mt-0.5 text-[10px] text-[color:var(--st-t3)]">
                                                     {group.id}
-                                                    {group.ok ? ` · ${group.count}/${group.capacity} 人` : ' · 人数未知'}
+                                                    {group.ok ? ` · ${group.count}/${group.capacity} 人` : lt("auto.9ca4ad0cab", "· 人数未知")}
                                                 </div>
                                             </div>
                                             {active && <Check size={16} className="shrink-0 text-[var(--st-accent,#8ab4ff)]" />}
@@ -154,8 +154,8 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="flex items-center justify-between gap-3 border-t border-white/10 px-4 py-3">
                     <div className="min-w-0 text-[11px] text-[color:var(--st-t3)]">
                         {selected?.ok
-                            ? `${selected.capacityLabel ?? (selected.capacity === 2000 ? '2000人群' : '1000人群')} · 剩余 ${Math.max(0, selected.capacity - selected.count)}`
-                            : '复制群号后到 QQ 搜索加入'}
+                            ? `${selected.capacityLabel ?? (selected.capacity === 2000 ? lt("auto.b22ca77cef", "2000人群") : lt("auto.3562fdfba0", "1000人群"))} · 剩余 ${Math.max(0, selected.capacity - selected.count)}`
+                            : lt("auto.b099152f30", "复制群号后到 QQ 搜索加入")}
                     </div>
                     <button
                         type="button"
@@ -164,7 +164,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                         className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--st-accent,#8ab4ff)] px-4 py-2 text-[11px] font-medium text-[#111] disabled:opacity-40"
                     >
                         {copied ? <Check size={14} /> : <Copy size={14} />}
-                        {copied ? '已复制' : '复制群号'}
+                        {copied ? lt("auto.e381a5763d", "已复制") : lt("auto.f596ae9e05", "复制群号")}
                     </button>
                 </div>
             </div>
@@ -195,14 +195,14 @@ export default function LiteAboutTab({ model }: Props) {
     }, []);
 
     const updateHint = checking
-        ? '正在检查新版本…'
+        ? lt("auto.36a3492d91", "正在检查新版本…")
         : available
             ? `发现新版本 v${latestVersion}`
             : ignoredVersion && latestVersion && ignoredVersion === latestVersion
                 ? `已忽略 v${latestVersion}`
                 : updateError
-                    ? '检查失败（仓库需公开或配置清单）'
-                    : '已是最新版本';
+                    ? lt("auto.6f3b50e3a0", "检查失败（仓库需公开或配置清单）")
+                    : lt("auto.e0f88c2982", "已是最新版本");
 
     const copyGroup = () => {
         copyText(QQ_GROUP);
@@ -225,7 +225,7 @@ export default function LiteAboutTab({ model }: Props) {
                 <div>
                     <div className="text-base font-semibold leading-6">Folia-Lite</div>
                     <div className="mt-0.5 text-xs text-[color:var(--st-t3)]">
-                        {version ? `v${version}` : 'v1.0.7'} · {geckoBuild ? 'Gecko 内核版' : 'Android 精简版'}
+                        {version ? `v${version}` : 'v1.0.7'} · {geckoBuild ? lt("auto.d2e08c7e8e", "Gecko 内核版") : lt("auto.72d3efd8c5", "Android 精简版")}
                     </div>
                 </div>
             </div>
@@ -267,9 +267,9 @@ export default function LiteAboutTab({ model }: Props) {
 
             <PanelRow
                 label={lt("auto.82df136430", "QQ 群")}
-                hint={copied ? '已复制群号' : `${QQ_GROUP}（点右边复制）`}
+                hint={copied ? lt("auto.6850eda441", "已复制群号") : `${QQ_GROUP}（点右边复制）`}
             >
-                <PanelIconButton label={copied ? '已复制' : '复制群号'} onClick={copyGroup} filled={copied}>
+                <PanelIconButton label={copied ? lt("auto.e381a5763d", "已复制") : lt("auto.f596ae9e05", "复制群号")} onClick={copyGroup} filled={copied}>
                     {copied ? <Check size={15} /> : <Copy size={15} />}
                 </PanelIconButton>
             </PanelRow>

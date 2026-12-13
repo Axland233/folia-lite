@@ -133,11 +133,11 @@ export default function LiteModMarket({ onClose }: Props) {
             return;
         }
         setInstalling(mod.id);
-        setNotice(update ? `正在更新到 v${mod.version}…` : '正在安装…');
+        setNotice(update ? `正在更新到 v${mod.version}…` : lt("auto.e0ce99ef5b", "正在安装…"));
         const result = await installMarketMod(mod.download.url, mod.download.sha256);
         setInstalling('');
         setNotice(result.ok
-            ? (update ? `已更新到 v${mod.version}` : '安装完成')
+            ? (update ? `已更新到 v${mod.version}` : lt("auto.f423573349", "安装完成"))
             : (result.error || '安装失败'));
         await refreshInstalled();
     };
@@ -188,7 +188,7 @@ export default function LiteModMarket({ onClose }: Props) {
                                 const canUpdate = isNewerVersion(mod.version, entry.version);
                                 return (
                                     <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${canUpdate ? 'bg-amber-400/25 text-amber-200' : 'bg-[var(--st-accent)] text-[color:var(--st-on-accent)]'}`}>
-                                        {canUpdate ? `可更新 v${mod.version}` : '已安装'}
+                                        {canUpdate ? `可更新 v${mod.version}` : lt("auto.eb88ff57c9", "已安装")}
                                     </span>
                                 );
                             })()}
@@ -230,7 +230,7 @@ export default function LiteModMarket({ onClose }: Props) {
                                             onClick={() => void installOrUpdate(selected, true)}
                                             className="rounded-lg bg-[var(--st-accent)] px-3 py-1.5 text-[11px] text-[color:var(--st-on-accent)] disabled:opacity-50"
                                         >
-                                            {installing === selected.id ? '更新中…' : `更新到 v${selected.version}`}
+                                            {installing === selected.id ? lt("auto.711389be2e", "更新中…") : `更新到 v${selected.version}`}
                                         </button>
                                     )}
                                     <button type="button" onClick={() => { removeMod(selected.id); void refreshInstalled(); setNotice(lt("auto.c2ad33781c", "已卸载")); }} className="rounded-lg bg-red-500/20 px-3 py-1.5 text-[11px] text-red-300">{lt("auto.200cf1550d", "卸载")}</button>
@@ -242,7 +242,7 @@ export default function LiteModMarket({ onClose }: Props) {
                                     onClick={() => void installOrUpdate(selected, false)}
                                     className="rounded-lg bg-[var(--st-accent)] px-3 py-1.5 text-[11px] text-[color:var(--st-on-accent)] disabled:opacity-50"
                                 >
-                                    {installing === selected.id ? '安装中…' : '安装'}
+                                    {installing === selected.id ? lt("auto.b2c6913616", "安装中…") : lt("auto.087db63ab1", "安装")}
                                 </button>
                             )}
                         </div>

@@ -32,7 +32,7 @@ export default function LiteLyricsTab({ model }: Props) {
         <div>
             <PanelRow
                 label={t('localMusic.lyrics')}
-                hint={matching ? t('localMusic.matching') : `${sourceLabel}${manual ? ' · 手动' : ''}`}
+                hint={matching ? t('localMusic.matching') : `${sourceLabel}${manual ? lt("auto.7733eb541b", "· 手动") : ''}`}
             >
                 <PanelIconButton
                     size="s"

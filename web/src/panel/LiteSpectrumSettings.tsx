@@ -66,7 +66,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
 
                     <div>
                         <div className="mb-2 text-[11px] text-white/45">
-                            {linked ? '来源（联动时由 Folia 提供，本地源暂停）' : '来源（任选一种）'}
+                            {linked ? lt("auto.8d005743dd", "来源（联动时由 Folia 提供，本地源暂停）") : lt("auto.dae2e94cda", "来源（任选一种）")}
                         </div>
                         <div className={`grid grid-cols-2 gap-2 ${linked ? 'pointer-events-none opacity-40' : ''}`}>
                             {SOURCES.map(item => {
@@ -141,7 +141,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                         </div>
                     </div>
 
-                    <div className="rounded-lg bg-white/5 px-3 py-2 text-[11px] text-white/55">{lt("auto.bf0ac89783", "状态：")}{state === 'running' ? (message || '运行中') : state === 'error' ? message : state === 'starting' ? (message || '启动中…') : '已停止'}
+                    <div className="rounded-lg bg-white/5 px-3 py-2 text-[11px] text-white/55">{lt("auto.bf0ac89783", "状态：")}{state === 'running' ? (message || '运行中') : state === 'error' ? message : state === 'starting' ? (message || '启动中…') : lt("auto.75dddf524e", "已停止")}
                     </div>
                 </div>
             </div>
