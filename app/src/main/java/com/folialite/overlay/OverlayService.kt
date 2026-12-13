@@ -302,10 +302,6 @@ class OverlayService : Service() {
             isHorizontalScrollBarEnabled = false
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(message: ConsoleMessage): Boolean {
-                    android.util.Log.d(
-                        "FoliaOverlayWeb",
-                        "${message.messageLevel()} ${message.message()} @${message.sourceId()}:${message.lineNumber()}",
-                    )
                     return true
                 }
 
@@ -327,10 +323,6 @@ class OverlayService : Service() {
                 ): android.webkit.WebResourceResponse? {
                     val response = assetLoader.shouldInterceptRequest(request.url)
                         ?: super.shouldInterceptRequest(view, request)
-                    android.util.Log.d(
-                        "FoliaOverlayWeb",
-                        "request ${request.url} => ${if (response == null) "network" else response.mimeType}",
-                    )
                     return response
                 }
 
@@ -339,10 +331,6 @@ class OverlayService : Service() {
                     request: android.webkit.WebResourceRequest?,
                     error: android.webkit.WebResourceError?,
                 ) {
-                    android.util.Log.e(
-                        "FoliaOverlayWeb",
-                        "error ${request?.url} ${error?.errorCode} ${error?.description}",
-                    )
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -353,7 +341,6 @@ class OverlayService : Service() {
                     view?.evaluateJavascript(
                         "(function(){return document.readyState+'|'+location.href+'|'+document.body.innerText.slice(0,240)})()",
                     ) { value ->
-                        android.util.Log.d("FoliaOverlayWeb", "pageFinished $url => $value")
                     }
                 }
             }
@@ -450,12 +437,6 @@ class OverlayService : Service() {
     }
 
     private fun baseShouldShow(): Boolean {
-        android.util.Log.d(
-            "FoliaOverlay",
-            "base enabled=${Prefs.overlayEnabled} draw=${Settings.canDrawOverlays(this)} fg=$appForeground " +
-                "playing=${MediaRepo.playing} current=${MediaRepo.current != null} lyrics=${LyricRepo.hasLyrics()} " +
-                "matching=${LyricRepo.matching} allApps=${Prefs.overlayAllApps}",
-        )
         if (!Prefs.overlayEnabled || !Settings.canDrawOverlays(this) || appForeground) return false
         // 悬浮窗不渲染场景：WebView 侧固定走歌词样式，场景开关不再拦悬浮窗。
         val keyguard = getSystemService(KeyguardManager::class.java)
@@ -518,11 +499,6 @@ class OverlayService : Service() {
 
     private fun setVisible(show: Boolean) {
         val view = webView ?: return
-        android.util.Log.d(
-            "FoliaOverlay",
-            "setVisible show=$show visible=$visible pageLoaded=$pageLoaded contentReady=$contentReady " +
-                "view=${view.visibility} alpha=${view.alpha} attached=${view.isAttachedToWindow}",
-        )
         if (show == visible) return
         visible = show
         // 妙控窗锁定且两个窗口都在显示时，把妙控窗并到这个窗口里画（见 RemoteWindowService.syncOverlayMerge）。

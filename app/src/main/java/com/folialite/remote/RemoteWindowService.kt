@@ -1,4 +1,4 @@
-package com.folialite.remote
+﻿package com.folialite.remote
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -323,13 +323,6 @@ class RemoteWindowService : Service() {
         updateUnlockPosition()
         // 锁定/解锁会改变「要不要并进悬浮窗舞台」，立刻同步一次。
         syncOverlayMerge(this)
-        if (DEBUG_LOCK) {
-            val text = "妙控窗锁定=${if (locked) "开" else "关"} · flags=0x${Integer.toHexString(params.flags)} " +
-                "· alpha=${String.format("%.2f", params.alpha)}" +
-                " · max=${String.format("%.2f", maxObscuringOpacityForTouch())} · w=${params.width}"
-            android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
-            android.util.Log.i("FoliaRemoteLock", text)
-        }
     }
 
     /** 舞台把妙控窗画出来了就收自己的窗口（GONE 的窗口不参与遮挡），否则恢复按名单显示。 */
@@ -564,8 +557,6 @@ class RemoteWindowService : Service() {
     companion object {
         private const val CHANNEL = "folia_remote_window"
         private const val NOTIFICATION_ID = 1002
-        /** 锁定/解锁时弹一条调试提示：排查「锁定后不穿透」用，确认参数真的落到了窗口上。 */
-        private const val DEBUG_LOCK = false
         /**
          * 锁定时窗口 alpha 取系统上限的这个比例。文档说「不透明度 ≤ 上限」就放行，
          * 但 0.8 正好压在上限时实测仍有 ROM 拦触摸，所以再压一半留余量。
