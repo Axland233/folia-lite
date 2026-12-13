@@ -565,7 +565,7 @@ class RemoteWindowService : Service() {
         private const val CHANNEL = "folia_remote_window"
         private const val NOTIFICATION_ID = 1002
         /** 锁定/解锁时弹一条调试提示：排查「锁定后不穿透」用，确认参数真的落到了窗口上。 */
-        private const val DEBUG_LOCK = true
+        private const val DEBUG_LOCK = false
         /**
          * 锁定时窗口 alpha 取系统上限的这个比例。文档说「不透明度 ≤ 上限」就放行，
          * 但 0.8 正好压在上限时实测仍有 ROM 拦触摸，所以再压一半留余量。

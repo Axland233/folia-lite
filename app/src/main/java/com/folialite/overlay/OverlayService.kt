@@ -538,6 +538,9 @@ class OverlayService : Service() {
         if (show) {
             overlayRoot.visibility = View.VISIBLE
             view.visibility = View.VISIBLE
+            // WebView 建出来时是 alpha=0，靠旧的「淡入 WebView」逻辑才亮起来；现在淡入挂在根布局上，
+            // 这里必须把它本身恢复成不透明，否则窗口可见、里面全透明——看着就是「悬浮窗不显示」。
+            view.alpha = 1f
             // 后台里 WebView 的渲染/定时器可能被冻结：显示前主动恢复，并让页面重新拉一次原生状态。
             runCatching {
                 view.onResume()
