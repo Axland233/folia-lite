@@ -109,7 +109,9 @@ export function useLiteFloatingControls(
                 trackKey: getPlaybackSongKey(song),
                 nextUp: null,
                 isNextUp: false,
-                mode: 'always',
+                // 墙上不再用「正在播放」挂件（它的按钮是原版的定位，精简版定位不到东西）；
+                // 让胶囊本身留在底部，播放/暂停、切歌、面板都从胶囊走。
+                mode: 'never',
                 timeoutSec: 10,
                 onActivate: onNavigateToPlayer,
                 activateLabel: t('ui.backToHome'),

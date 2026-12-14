@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import Lattice from '@/components/app/lattice/Lattice';
 import type { LatticePlaybackActions } from '@/components/app/lattice/LatticePlaybackProvider';
-import { locatePlayingSongOnWall } from '@/components/app/lattice/wallLocate';
-import NowPlayingToast from '@/components/app/overlays/NowPlayingToast';
 import FloatingPlayerControls from '@/components/FloatingPlayerControls';
-import { useLatticeControlsStore } from '@/stores/useLatticeControlsStore';
 import { useLatticeSettingsStore } from '@/stores/useLatticeSettingsStore';
 import type { SongResult } from '@/types';
 import { getPlaybackSongKey } from '@/utils/appPlaybackGuards';
@@ -46,9 +42,7 @@ const withWallCardKey = (song: SongResult, card: number): SongResult => ({
 });
 
 export default function LiteWallPage({ model, onOpenPlayer }: Props) {
-    const { t } = useTranslation();
-    const isCurrentSongPosterVisible = useLatticeControlsStore(state => state.isCurrentSongPosterVisible);
-    const floating = useLiteFloatingControls(model, 'lattice', onOpenPlayer, locatePlayingSongOnWall);
+    const floating = useLiteFloatingControls(model, 'lattice', onOpenPlayer, onOpenPlayer);
     const lan = model.state.lan;
     // 总开关关掉（enabled=false）时，就算目标还停在「电脑版」，也要回到系统播放那张卡。
     const lanMode = lan?.enabled === true && lan?.target === 'lan';
@@ -57,6 +51,7 @@ export default function LiteWallPage({ model, onOpenPlayer }: Props) {
     const [noTarget, setNoTarget] = useState(false);
     const [revealing, setRevealing] = useState(false);
     const [emptyPanelOpen, setEmptyPanelOpen] = useState(false);
+    const [panelOpen, setPanelOpen] = useState(false);
 
     const songKey = model.song ? getPlaybackSongKey(model.song) : '';
     const [deck, setDeck] = useState<WallDeck>(() => ({
@@ -283,26 +278,22 @@ export default function LiteWallPage({ model, onOpenPlayer }: Props) {
                 </>
             )}
 
-            {isCurrentSongPosterVisible ? (
-                model.song ? (
-                    <NowPlayingToast
-                        song={{
-                            title: model.song.name,
-                            artist: model.song.artists?.[0]?.name ?? null,
-                            coverUrl: model.coverUrl,
-                            album: model.song.album?.name ?? null,
-                        }}
-                        trackKey={model.song.id}
-                        isDaylight={false}
-                        theme={model.theme}
-                        mode="auto"
-                        timeoutSec={10}
-                        onActivate={locatePlayingSongOnWall}
-                        activateLabel={t('home.latticeRadioBackToNow')}
-                    />
-                ) : null
-            ) : floating ? (
-                <FloatingPlayerControls {...floating} />
+            {/*
+             * 精简版墙上只有「当前卡 + ? 卡」，原版那个「定位正在播放」小卡在这里永远定位不到
+             * 任何东西：它会在右下角常驻一个吃指针的胶囊，把播放条和面板把手都压在下面。
+             * 所以墙上固定用底部播放条，面板也一起给出来（原版只有播放页才有）。
+             */}
+            {floating ? <FloatingPlayerControls {...floating} /> : null}
+            {model.song ? (
+                <LitePanel
+                    model={model}
+                    isOpen={panelOpen}
+                    onToggle={() => setPanelOpen(open => !open)}
+                    onOpenSubtitleSettings={() => {}}
+                    onStartHud={() => {}}
+                    onOpenSleepTimer={() => {}}
+                    onClosePanel={() => setPanelOpen(false)}
+                />
             ) : null}
         </div>
     );
