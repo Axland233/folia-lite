@@ -9,6 +9,7 @@ type LiteText = Record<string, string>;
 
 export const liteLocales: Record<LiteLanguage, LiteText> = {
     'zh-CN': {
+        'noTrack.ready': '已唤起播放',
         'noTrack.idle': '请使用任意音乐播放器播放音乐',
         'noTrack.wake': '唤起操作',
         'noTrack.waking': '正在唤起系统播放器…',
@@ -72,6 +73,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '读取中…',
     },
     'zh-TW': {
+        'noTrack.ready': '已喚起播放',
         'noTrack.idle': '請使用任意音樂播放器播放音樂',
         'noTrack.wake': '喚起操作',
         'noTrack.waking': '正在喚起系統播放器…',
@@ -135,6 +137,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '讀取中…',
     },
     en: {
+        'noTrack.ready': 'Playing',
         'noTrack.idle': 'Play something in any music player',
         'noTrack.wake': 'Wake it up',
         'noTrack.waking': 'Waking the system player…',
@@ -198,6 +201,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Reading…',
     },
     in: {
+        'noTrack.ready': 'Sudah dibangkitkan',
         'noTrack.idle': 'Putar musik di pemutar mana pun',
         'noTrack.wake': 'Bangkitkan',
         'noTrack.waking': 'Membangunkan pemutar sistem…',
@@ -261,6 +265,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Membaca…',
     },
     vi: {
+        'noTrack.ready': 'Đã đánh thức',
         'noTrack.idle': 'Hãy phát nhạc bằng trình phát bất kỳ',
         'noTrack.wake': 'Đánh thức',
         'noTrack.waking': 'Đang đánh thức trình phát hệ thống…',
