@@ -2,8 +2,15 @@ import { useEffect, useRef } from 'react';
 import { getLiteModValues, liteModFieldLabel, setLiteModValue, subscribeLiteModSettings, useLiteModValues, type LiteModSettingField } from '../app/liteModSettings';
 import type { LiteModRegistration } from '../app/liteMods';
 
+import { ColorField } from '@/components/modal/settings/kit/ColorField';
 import { lt } from '../i18n/liteT';
 type Props = { registration: LiteModRegistration };
+
+/** 模组给的颜色值：只认 #rgb / #rrggbb，别的（transparent、空）当成黑色给取色器用。 */
+const colorOf = (value: unknown): string => {
+    const text = String(value ?? '').trim();
+    return /^#[0-9a-f]{3}$/i.test(text) || /^#[0-9a-f]{6}$/i.test(text) ? text : '#000000';
+};
 
 /** Minimal renderer for a mod's declared settings schema (number / boolean / select / text). */
 export default function LiteModSettingsPanel({ registration }: Props) {
@@ -96,6 +103,21 @@ export default function LiteModSettingsPanel({ registration }: Props) {
                                     </option>
                                 ))}
                             </select>
+                        ) : field.type === 'color' ? (
+                            <div className="flex shrink-0 items-center gap-1.5">
+                                <input
+                                    value={String(value ?? '')}
+                                    onChange={event => setLiteModValue(registration.mode, fields, field.key, event.target.value)}
+                                    aria-label={label}
+                                    className="w-[86px] rounded-md bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t1)]"
+                                />
+                                {/* 和设置页同一个取色器：点色块弹出调色盘，拖的时候实时预览，选好就写值。 */}
+                                <ColorField
+                                    value={colorOf(value)}
+                                    onChange={color => setLiteModValue(registration.mode, fields, field.key, color)}
+                                    label={label}
+                                />
+                            </div>
                         ) : (
                             <input
                                 value={String(value ?? '')}
