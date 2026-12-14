@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Lattice from '@/components/app/lattice/Lattice';
 import type { LatticePlaybackActions } from '@/components/app/lattice/LatticePlaybackProvider';
 import FloatingPlayerControls from '@/components/FloatingPlayerControls';
+import { useBottomDockStore } from '@/stores/useBottomDockStore';
 import { useLatticeSettingsStore } from '@/stores/useLatticeSettingsStore';
 import type { SongResult } from '@/types';
 import { getPlaybackSongKey } from '@/utils/appPlaybackGuards';
@@ -43,6 +44,27 @@ const withWallCardKey = (song: SongResult, card: number): SongResult => ({
 
 export default function LiteWallPage({ model, onOpenPlayer }: Props) {
     const floating = useLiteFloatingControls(model, 'lattice', onOpenPlayer, onOpenPlayer);
+
+    /*
+     * 撤掉原版登记在这面墙上的「定位正在播放」。
+     *
+     * 原版 Lattice 会把定位动作交给底部那一排（紧凑档画成胶囊左端那颗圆按钮），按下时向墙要
+     * 「正在播放这首歌的封面在哪一页」。精简版的墙只有当前卡 + ? 卡、没有歌单页，这问题永远
+     * 答不上来，于是每次都弹「这里没有正在播放的歌」，按钮却一直挂在那儿。
+     *
+     * LatticeFocusButton 会在切歌时重新登记，所以这里订阅 store、发现它又回来就再撤一次。
+     */
+    useEffect(() => {
+        const clearLocate = () => {
+            const store = useBottomDockStore.getState();
+            if (store.wallLocates.some(entry => entry.owner === 'lattice')) {
+                store.setWallLocate('lattice', null);
+            }
+        };
+        clearLocate();
+        return useBottomDockStore.subscribe(clearLocate);
+    }, []);
+
     const lan = model.state.lan;
     // 总开关关掉（enabled=false）时，就算目标还停在「电脑版」，也要回到系统播放那张卡。
     const lanMode = lan?.enabled === true && lan?.target === 'lan';
