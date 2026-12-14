@@ -44,7 +44,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                 </div>
                 <div className="space-y-3 px-4 py-4 text-[12px]">
                     {linked && (
-                        <div className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-200/90">{lt("auto.61ac65caef", "已连接 Folia，频谱正在读取实时音频（12 段）。此时本地的音频文件 / 麦克风 / 模拟源都已暂停，断开联动后自动恢复。")}</div>
+                        <div className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-200/90">{lt("auto.61ac65caef", "已连接 Folia，频谱改用实时音频，本地音源已暂停。")}</div>
                     )}
 
                     <div className="flex items-center justify-between">
@@ -67,7 +67,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
 
                     <div>
                         <div className="mb-2 text-[11px] text-white/45">
-                            {linked ? lt("auto.8d005743dd", "来源（联动时由 Folia 提供，本地源暂停）") : lt("auto.dae2e94cda", "来源（任选一种）")}
+                            {linked ? lt("auto.8d005743dd", "来源（联动时用 Folia，本地暂停）") : lt("auto.dae2e94cda", "来源（任选一种）")}
                         </div>
                         <div className={`grid grid-cols-2 gap-2 ${linked ? 'pointer-events-none opacity-40' : ''}`}>
                             {sources.map(item => {
@@ -105,13 +105,13 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                     )}
 
                     {settings.source === 'mic' && (
-                        <div className="rounded-xl bg-white/5 p-3 text-[11px] text-white/55">{lt("auto.82b7aa3636", "首次使用会请求录音权限。部分设备上麦克风与扬声器同时工作可能产生回声。")}</div>
+                        <div className="rounded-xl bg-white/5 p-3 text-[11px] text-white/55">{lt("auto.82b7aa3636", "首次使用要授权录音。部分设备外放时可能有回声。")}</div>
                     )}
 
                     {settings.source === 'system' && (
                         <div className="rounded-xl bg-white/5 p-3">
                             <div className="flex items-center justify-between gap-2">
-                                <div className="text-[11px] text-white/55">{lt("auto.7d75e4fa6d", "需要系统投屏授权。只捕获其他应用且允许被捕获的媒体音频；本应用自己播放的声音不会出现在这里。")}</div>
+                                <div className="text-[11px] text-white/55">{lt("auto.7d75e4fa6d", "需要投屏授权，只采集其他应用允许采集的媒体声音。")}</div>
                                 <button
                                     type="button"
                                     onClick={() => { setSpectrumSettings({ source: 'system', enabled: true }); }}

@@ -35,6 +35,7 @@ const HARDCODED_BLACKLIST = new Set([
     'random-pool-plus',
     'huajian',
     'lyric-ai-director-plus',
+    'all-mode-director',
 ]);
 const BLACKLIST_API = 'https://dl.folia-ce.cn/mods-blacklist.json';
 
@@ -162,7 +163,7 @@ export default function LiteModMarket({ onClose }: Props) {
             </div>
             <div className="mb-2 flex items-start gap-2 rounded-lg border border-amber-400/20 bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200/90">
                 <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-                <span>{lt("auto.46260d6bf3", "仅支持歌词动画和背景模组。其他类型模组即使安装也不会生效，可能导致播放页崩溃。")}</span>
+                <span>{lt("auto.46260d6bf3", "只支持歌词动画和背景模组，其他可能让播放页崩溃。")}</span>
             </div>
             {loading && <div className="mb-2 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[11px] text-[color:var(--st-t2)]">{lt("auto.b08776cffc", "正在获取模组…")}</div>}
             {notice && <div className="mb-2 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[11px] text-[color:var(--st-t2)]">{notice}</div>}

@@ -143,7 +143,7 @@ object AiClient {
             }
             if (content.isBlank()) {
                 val finish = choice?.optString("finish_reason").orEmpty()
-                return Result(false, error = "AI 返回内容为空（finish_reason=$finish）")
+                return Result(false, error = "AI 返回为空（$finish）")
             }
             return Result(true, content = stripFence(content))
         } finally {

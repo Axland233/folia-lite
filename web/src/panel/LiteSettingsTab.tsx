@@ -296,12 +296,12 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         const translate = (key: string, fallback: string) => (key ? String(t(key, { defaultValue: fallback })) : fallback);
         const result = await openSetting(entry, translate);
         if (result.status === 'gated') {
-            setSearchHint(ltp('search.gated', '「{{setting}}」要先打开「{{gate}}」才会出现', {
+            setSearchHint(ltp('search.gated', '「{{setting}}」需先开「{{gate}}」', {
                 setting: entry.displayLabel,
                 gate: result.gateLabel ?? '',
             }));
         } else if (result.status === 'missing') {
-            setSearchHint(lt('search.missing', '没找到这一项，已打开它所在的分区'));
+            setSearchHint(lt('search.missing', '没找到，已打开所在分区'));
         } else {
             setSearchHint('');
         }
@@ -1331,7 +1331,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                             </button>
                                         </div>
                                         {remoteCurrentMode?.kind === 'mod' ? (
-                                            <div className="py-2 text-[11px] leading-4 text-[color:var(--st-t2)]">{lt("auto.6b0253998b", "模组样式自己的参数在电脑的模组设置里改；手机这边只能切换样式和动画强度。")}</div>
+                                            <div className="py-2 text-[11px] leading-4 text-[color:var(--st-t2)]">{lt("auto.6b0253998b", "模组样式的参数在电脑上改，手机只能切样式和强度。")}</div>
                                         ) : remoteStyleEntry?.renderSettingsPanel && remoteStyleParamsProps ? (
                                             remoteStyleEntry.renderSettingsPanel(remoteStyleParamsProps)
                                         ) : (
@@ -1381,12 +1381,12 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 {/* 以下是 KT 版（同一台手机上的 Folia）专属：选电脑版时全部收起，免得看一堆用不上的开关。 */}
                 <LiteCollapse open={foliaLink && lanTarget === 'device'}>
                     <>
-                <PanelRow label={lt("auto.045859e792", "当前状态")} hint={model.state.folia?.error || lt('settings.linkNeedsBoth', '需要两端同时开启，且安装包使用同一签名')}>
+                <PanelRow label={lt("auto.045859e792", "当前状态")} hint={model.state.folia?.error || lt('settings.linkNeedsBoth', '需要两端都开启，且签名一致')}>
                     <span className="rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)]">
                         {model.state.folia?.label ?? lt('settings.foliaNotInstalled', '未安装 Folia')}
                     </span>
                 </PanelRow>
-                <PanelRow label={lt("auto.7a68345a03", "打开 Folia")} hint={lt("auto.a5584bb063", "跳到 Folia 主界面；没安装时点了不会有反应")}>
+                <PanelRow label={lt("auto.7a68345a03", "打开 Folia")} hint={lt("auto.a5584bb063", "打开 Folia，没安装时不会有反应")}>
                     <button
                         type="button"
                         onClick={openFolia}
@@ -1395,7 +1395,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 </PanelRow>
             {/* 智能动感：节拍表来自 Folia（它已经用模型分析并存好了），时钟在原生侧推进，
                 网页只把每帧两个包络值交给歌词动画。没开「Folia 专属遥控器」时没有数据。 */}
-                <PanelRow label={lt("auto.5334113a6b", "随拍律动")} hint={lt("auto.d236f85615", "歌词动画跟着节拍呼吸、脉冲、摆镜；需要 Folia 侧也打开联动，且两端同签名")}>
+                <PanelRow label={lt("auto.5334113a6b", "随拍律动")} hint={lt("auto.d236f85615", "歌词跟着节拍动；需 Folia 开联动、同签名")}>
                     <Toggle
                         checked={smartBeat}
                         onChange={value => {
@@ -1607,7 +1607,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                                 ))}
                             </div>
                         </PanelRow>
-                        <PanelRow label={lt("auto.371aff3576", "锁定妙控窗")} hint={lt("auto.531d5e8a31", "锁定时窗口触摸穿透，右上角保留解锁按钮")}>
+                        <PanelRow label={lt("auto.371aff3576", "锁定妙控窗")} hint={lt("auto.531d5e8a31", "锁定后触摸穿透，到 设置 → 妙控窗与显示 解锁")}>
                             <Toggle
                                 checked={remoteLocked}
                                 onChange={value => {
@@ -1878,7 +1878,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 <LiteCollapse open={fixedWake}>
                     <div className="mb-1 space-y-1">
                         {knownApps.length === 0 ? (
-                            <p className="px-1 py-2 text-[12px] leading-relaxed text-[color:var(--st-t3)]">{lt("auto.0bb18dcfd6", "还没有记录到播放通知。播放一次音乐后，平台会自动出现在这里。")}</p>
+                            <p className="px-1 py-2 text-[12px] leading-relaxed text-[color:var(--st-t3)]">{lt("auto.0bb18dcfd6", "还没有播放记录，播放一次音乐后会出现在这里。")}</p>
                         ) : knownApps.map(app => (
                             <button
                                 key={app.package}
@@ -1915,7 +1915,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 <PanelRow
                     label={lt("auto.75c6d62b5d", "频谱")}
                     hint={spectrum.linked
-                        ? lt("auto.1b06bfc29c", "Folia 实时 · 12 段（本地源已暂停）")
+                        ? lt("auto.1b06bfc29c", "Folia 实时 · 12 段")
                         : spectrum.settings.enabled
                             ? `${spectrum.settings.source === 'file' ? lt("auto.1ccf2e3ef0", "音频文件") : spectrum.settings.source === 'mic' ? lt("auto.bbefc72e6f", "麦克风") : spectrum.settings.source === 'system' ? lt("auto.d77225a504", "系统音频") : lt("auto.d8f1d6b3a0", "内置模拟")} · ${spectrum.state === 'running' ? lt("auto.5942497005", "运行中") : spectrum.state === 'error' ? spectrum.message : lt("auto.7e0798ca52", "启动中")}`
                             : lt("auto.6c14bd7f6f", "关闭")}

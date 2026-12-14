@@ -613,7 +613,7 @@ class OverlayService : Service() {
             if (!Settings.canDrawOverlays(context)) return "缺少「显示在其他应用上层」权限"
             if (!running) return "悬浮窗服务没起来"
             if (instance?.visible == true) return "正在显示"
-            if (instance?.appForeground == true) return "Folia 在前台时悬浮窗按设计隐藏"
+            if (instance?.appForeground == true) return "Folia 在前台时悬浮窗会隐藏"
             if (com.folialite.media.MediaRepo.current == null) return "没有接上正在播放的歌"
             if (!com.folialite.media.MediaRepo.playing) return "播放已暂停"
             if (com.folialite.lyrics.LyricRepo.matching) return "正在匹配歌词"

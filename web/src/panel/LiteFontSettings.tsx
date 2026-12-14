@@ -134,7 +134,7 @@ export default function LiteFontSettings({ onClose }: Props) {
                     </div>
                 )}
                 {error && <div className="mt-2 rounded-lg bg-red-500/15 px-3 py-2 text-[11px] text-red-300">{error}</div>}
-                <p className="mt-3 text-[10px] leading-4 text-white/35">{lt("auto.9bb8271f1f", "自定义字体只用于歌词舞台，切换后悬浮窗会自动重新加载。")}</p>
+                <p className="mt-3 text-[10px] leading-4 text-white/35">{lt("auto.9bb8271f1f", "自定义字体只用于歌词，切换后悬浮窗会重新加载。")}</p>
             </div>
         </div>,
         document.body,

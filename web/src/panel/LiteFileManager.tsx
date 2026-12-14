@@ -119,7 +119,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
             return;
         }
         if (!menu.entry.dir || !menu.entry.mod) {
-            setNotice(lt("auto.9cbc3532f3", "只能复制或移动有效模组文件夹（含 mod.json）"));
+            setNotice(lt("auto.9cbc3532f3", "只能复制或移动含 mod.json 的模组文件夹"));
             return;
         }
         const target = menu.side === 'left' ? right.path : left.path;
@@ -352,7 +352,7 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                 {pane('right', right, lt("auto.89266e3edc", "存储空间"), false)}
             </div>
 
-            <div className="px-3 pb-2 text-[8px] text-[color:var(--st-t3)]">{lt("auto.5781315333", "单击文件夹直接进入 · 长按文件或文件夹进行操作")}</div>
+            <div className="px-3 pb-2 text-[8px] text-[color:var(--st-t3)]">{lt("auto.5781315333", "点文件夹进入，长按可操作")}</div>
 
             {menu && (
                 <div

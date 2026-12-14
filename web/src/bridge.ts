@@ -1103,7 +1103,7 @@ export function generateAiThemeNative(prompt: string, timeoutMs = 600_000): Prom
         const id = `lite-ai-${Date.now()}-${aiCallbackSeq++}`;
         const timer = window.setTimeout(() => {
             aiCallbacks.delete(id);
-            reject(new Error('AI 生成超时（歌曲剩余不足 10 秒）'));
+            reject(new Error('AI 生成超时（剩余不足 10 秒）'));
         }, Math.max(5_000, timeoutMs));
         aiCallbacks.set(id, payload => {
             window.clearTimeout(timer);

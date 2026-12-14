@@ -103,7 +103,7 @@ class SystemAudioService : Service() {
             }
             runCatching { startForegroundWithNotification(isMicrophone = true) }
                 .onFailure { error ->
-                    pushState("error", "麦克风前台服务启动失败：${error.message}")
+                    pushState("error", "麦克风服务启动失败：${error.message}")
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -124,7 +124,7 @@ class SystemAudioService : Service() {
         }
         runCatching { startForegroundWithNotification() }
             .onFailure { error ->
-                pushState("error", "系统音频前台服务启动失败：${error.message}")
+                pushState("error", "系统音频服务启动失败：${error.message}")
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -260,7 +260,7 @@ class SystemAudioService : Service() {
             .onFailure { error ->
                 record.release()
                 this.record = null
-                throw IllegalStateException("系统音频采集启动失败：${error.message}")
+                throw IllegalStateException("系统音频启动失败：${error.message}")
             }
         running = true
         channelCount = channels
@@ -314,7 +314,7 @@ class SystemAudioService : Service() {
             pushSpectrum(re, im)
             if (!silenceReported && now - startedAt > 8000 && peakSeen < 300) {
                 silenceReported = true
-                pushState("error", "$inputLabel 没有信号：请确认权限和音频来源")
+                pushState("error", "$inputLabel 没有信号，检查权限和音源")
             }
         }
     }

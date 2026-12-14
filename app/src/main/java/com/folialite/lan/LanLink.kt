@@ -262,7 +262,7 @@ object LanLink {
                             scanning = false
                             peers.clear()
                             peers.addAll(found.sortedBy { it.host })
-                            if (peers.isEmpty()) error = "没找到电脑：确认桌面版开了「Folia 联动」，且在同一 Wi-Fi"
+                            if (peers.isEmpty()) error = "没找到电脑：确认电脑已开联动且在同一 Wi-Fi"
                         }
                     }
                 }
@@ -318,7 +318,7 @@ object LanLink {
                 "code-expired" -> "配对码过期了，让电脑刷新一个"
                 "pairing-closed" -> "电脑上关掉了「允许新的手机配对」"
                 "pair-window-closed" -> "电脑上先打开「安卓遥控器」设置页，再扫一次"
-                "pair-blocked" -> "电脑暂停配对了（连续猜错），等一分钟再试"
+                "pair-blocked" -> "配对已暂停，等一分钟再试"
                 else -> "配对失败（${answer.first}）"
             }
         }
@@ -434,7 +434,7 @@ object LanLink {
         val answer = request("http://$host:${Prefs.lanPort}/api/state", "GET", null, token, REQUEST_TIMEOUT_MS)
         if (answer.first == 401) {
             connected = false
-            error = "配对失效了，重新扫一次并用新配对码连"
+            error = "配对失效，请重新扫码"
             Prefs.lanToken = null
             return false
         }

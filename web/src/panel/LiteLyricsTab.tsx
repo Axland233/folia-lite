@@ -81,7 +81,7 @@ export default function LiteLyricsTab({ model }: Props) {
 
             <GroupLine />
 
-            <div className="px-1 py-2 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.8b49167beb", "在线搜索：网易云音乐 · QQ 音乐 · 酷狗音乐")}<br />{lt("auto.68702daae7", "自动匹配优先逐字歌词，没有逐字时用逐行")}</div>
+            <div className="px-1 py-2 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.8b49167beb", "在线搜索：网易云音乐 · QQ 音乐 · 酷狗音乐")}<br />{lt("auto.68702daae7", "匹配优先逐字歌词，没有时用逐行")}</div>
 
             {/* 原版窗口是 fixed 的：面板的玻璃层带 transform/filter，会把它困在面板里，所以挂到 body。 */}
             {matchOpen && createPortal(

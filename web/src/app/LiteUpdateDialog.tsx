@@ -44,7 +44,7 @@ export default function LiteUpdateDialog({ version, url, onLater, onIgnore }: Pr
                     </button>
                 </div>
 
-                <p className="mt-4 text-[12px] leading-5 text-white/60">{lt("auto.6b553772bd", "有新版本可以更新。下载后覆盖安装即可，播放与设置都会保留。")}</p>
+                <p className="mt-4 text-[12px] leading-5 text-white/60">{lt("auto.6b553772bd", "有新版本，下载后覆盖安装，数据和设置会保留。")}</p>
 
                 <button
                     type="button"

@@ -111,7 +111,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-5">
                     <div>
                         <div className="text-[14px] font-semibold">{lt("auto.37f93489f1", "加入 Folia 交流群")}</div>
-                        <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c2e5ca221a", "正在自动检测群人数，优先选择最靠前的未满群")}</div>
+                        <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c2e5ca221a", "正在检测群人数，优先选最靠前的未满群")}</div>
                     </div>
                     <button type="button" onClick={close} className="rounded-full p-1.5 opacity-60 hover:bg-white/10 hover:opacity-100" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
                         <X size={17} />
@@ -124,7 +124,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                     ) : (
                         <>
                             {failed && (
-                                <div className="mx-1 mb-2 rounded-xl bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200/80">{lt("auto.04dbe1482f", "暂时无法检测群人数，已使用默认群。仍可复制群号后到 QQ 搜索加入。")}</div>
+                                <div className="mx-1 mb-2 rounded-xl bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200/80">{lt("auto.04dbe1482f", "暂时查不到群人数，先用默认群。群号仍可复制。")}</div>
                             )}
                             <div className="space-y-1.5">
                                 {groups.map((group, index) => {
@@ -257,7 +257,7 @@ export default function LiteAboutTab({ model }: Props) {
 
             <PanelRow
                 label={lt("about.joinGroup", "加入 QQ 群")}
-                hint={lt("auto.fe26dc9aa3", "自动检测人数 · 优先最靠前的未满群")}
+                hint={lt("auto.fe26dc9aa3", "自动检测人数 · 优先未满群")}
             >
                 <PanelIconButton label={lt("about.joinGroup", "加入 QQ 群")} onClick={() => setGroupOpen(true)} filled>
                     <Users size={15} />

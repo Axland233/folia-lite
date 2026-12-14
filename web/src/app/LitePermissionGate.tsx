@@ -18,8 +18,8 @@ type Props = {
 
 const STEPS = [
     lt("auto.dc84eb7a8e", "点下面的按钮，打开系统的「通知使用权」页面"),
-    lt("auto.53dd787535", "在列表里找到「Folia-Lite」，打开右边的开关"),
-    lt("auto.57b832f80e", "回到这里，会自动继续（不用重开 App）"),
+    lt("auto.53dd787535", "找到「Folia-Lite」，打开右侧开关"),
+    lt("auto.57b832f80e", "回来后会自动继续（不用重开 App）"),
 ];
 
 export default function LitePermissionGate({ theme, onRecheck }: Props) {
@@ -62,7 +62,7 @@ export default function LitePermissionGate({ theme, onRecheck }: Props) {
                 </div>
 
                 <h1 id="lite-permission-title" className="mt-5 text-[19px] font-bold leading-6">{lt("auto.7d412a3e65", "需要通知访问权限")}</h1>
-                <p className="mt-2 text-[13px] leading-6 text-[color:var(--st-t2)]">{lt("auto.d6d128742a", "Folia-Lite 通过系统通知读取当前播放的音乐（歌名、歌手、进度、封面），\n                    才能显示封面、歌词和控制播放。没有这个权限，里面什么都用不了。")}</p>
+                <p className="mt-2 text-[13px] leading-6 text-[color:var(--st-t2)]">{lt("auto.d6d128742a", "Folia-Lite 靠通知使用权读取当前歌曲，用来显示歌词和控制播放。没有权限就用不了。")}</p>
 
                 <ol className="mt-4 space-y-2.5">
                     {STEPS.map((step, index) => (
@@ -96,7 +96,7 @@ export default function LitePermissionGate({ theme, onRecheck }: Props) {
 
                 <p className="mt-3 text-center text-[11px] leading-5 text-[color:var(--st-t3)]">
                     {opened
-                        ? lt("auto.de9be2de1c", "系统页面已打开，授权后回到这里就会自动进入")
+                        ? lt("auto.de9be2de1c", "已打开系统页面，授权后返回即可")
                         : lt("auto.5f70f80d43", "未授权前会一直停在这一页")}
                 </p>
             </div>

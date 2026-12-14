@@ -190,7 +190,7 @@ export default function LiteCappellaAssets() {
             </div>
 
             {message && <div className="text-[10px] text-[color:var(--st-t2)]">{message}</div>}
-            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">{lt("auto.a8620a9d5b", "图片会复制到应用私有目录，播放页和悬浮窗共用；重启后仍然保留。")}</div>
+            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">{lt("auto.a8620a9d5b", "图片存到应用目录，播放页和悬浮窗共用。")}</div>
         </div>
     );
 }

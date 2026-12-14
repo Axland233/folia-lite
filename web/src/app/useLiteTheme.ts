@@ -404,7 +404,7 @@ export function useLiteTheme(
         try {
             const remainingMs = Math.max(0, durationMs - positionMs);
             if (durationMs > 0 && remainingMs <= 10_000) {
-                throw new Error('这首歌只剩不到 10 秒，已停止生成');
+                throw new Error('只剩不到 10 秒，已停止生成');
             }
             // 允许等到歌曲只剩 10 秒；没有时长信息时给一个较长的固定上限。
             const timeoutMs = durationMs > 0

@@ -109,7 +109,7 @@ object BeatClock {
             val parsed = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
 
             if (parsed == null) {
-                fail(wantKey, "Folia 没有给出这首歌的分析（未开联动、签名不符，或歌名/歌手对不上）")
+                fail(wantKey, "Folia 没有给出这首歌的分析（检查联动或签名）")
                 return@execute
             }
 
@@ -133,7 +133,7 @@ object BeatClock {
             if (beats.length() < 2 && drums == null) {
                 fail(
                     wantKey,
-                    if (beats.length() == 0) "Folia 有这首歌的档案，但还没跑出拍点，也没有鼓点"
+                    if (beats.length() == 0) "Folia 有这首歌的档案，但还没跑出拍点"
                     else "Folia 的拍点不足两拍，也没有鼓点",
                 )
                 return@execute

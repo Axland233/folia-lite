@@ -204,7 +204,7 @@ const tickFolia = () => {
     if (!raw) {
         foliaMisses += 1;
         if (foliaMisses === 6) {
-            setStatus('error', 'Folia 没有返回实时频谱（需要 Folia 0.0.6+，且两端都已开启联动）');
+            setStatus('error', 'Folia 没返回实时频谱（需要 0.0.6+ 且开启联动）');
         }
         return;
     }
@@ -691,7 +691,7 @@ export const restartSpectrum = () => {
             setStatus('error', /NotAllowed|Permission/i.test(text)
                 ? '没有麦克风权限'
                 : /Could not start audio source|NotReadable/i.test(text)
-                    ? '麦克风启动失败：系统没有给出可用的录音源。请确认录音权限已允许，或改用音频文件/内置模拟'
+                    ? '麦克风启动失败：检查录音权限，或改用音频文件/内置模拟'
                     : text);
         }
     })();
