@@ -83,7 +83,7 @@ export default function LiteAiTab({ controller, model }: Props) {
             <div className="mb-3 rounded-2xl border border-[var(--st-line)] bg-[var(--st-fill)] px-4 py-4">
                 <div className="flex items-center gap-2 text-[13px] font-semibold text-[color:var(--st-t1)]">
                     <Sparkles size={15} />{lt("auto.cf2ef064bd", "AI 主题")}</div>
-                <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t2)]">{lt("auto.a267bb6f4f", "主题乐园可改亮暗配色、名称和关键词色；AI 页能复制提示词、贴回 JSON。主题按歌缓存。")}</div>
+                <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t2)]">{lt("auto.a267bb6f4f", "主题乐园可改配色、名称和关键词色；AI 页能复制提示词、贴回 JSON。")}</div>
                 <button
                     type="button"
                     onClick={controller.openEditor}
