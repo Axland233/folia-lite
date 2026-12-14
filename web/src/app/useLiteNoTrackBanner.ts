@@ -4,7 +4,6 @@ import {
     completeStatusLoading,
     failStatusLoading,
     setStatusMessage,
-    updateStatusChannel,
     type StatusMessage,
 } from '@/stores/useStatusMessageStore';
 import { lt } from '../i18n/liteT';
@@ -51,7 +50,7 @@ export function useLiteNoTrackBanner(hasTrack: boolean): void {
     const dismissCard = () => {
         const card = cardRef.current;
         cardRef.current = null;
-        updateStatusChannel(CHANNEL, current => (current === card ? null : current));
+        setStatusMessage(current => (current === card ? null : current));
     };
 
     /** 画提示卡：一句说明 + 取消 + 唤起操作；到点自动唤起。 */
