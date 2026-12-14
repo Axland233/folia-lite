@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { resolveModText } from './liteMods';
 
 export type LiteModSettingField = {
     key: string;
@@ -19,14 +20,7 @@ const listeners = new Set<() => void>();
 let snapshot = new Map<string, Values>();
 let loaded = false;
 
-const text = (value: unknown, fallback: string): string => {
-    if (typeof value === 'string') return value;
-    if (value && typeof value === 'object') {
-        const record = value as Record<string, unknown>;
-        return String(record['zh-CN'] ?? record.en ?? fallback);
-    }
-    return fallback;
-};
+const text = (value: unknown, fallback: string): string => resolveModText(value, fallback);
 
 const load = () => {
     if (loaded) return;

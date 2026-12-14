@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { listMods, type InstalledMod } from '../bridge';
 import { getRecentCompletedLine, getUpcomingLine, getUpcomingLines } from '@/components/visualizer/runtime';
 import { buildWordColorRanges, resolveWordColor } from '@/components/visualizer/wordColoring';
@@ -36,28 +37,57 @@ const notify = () => {
     listeners.forEach(listener => listener());
 };
 
-const labelOf = (label: unknown, fallback: string): string => {
-    if (typeof label === 'string') return label;
+/**
+ * 模组给的 FoliumLabel（{ 'zh-CN': …, en: …, 'zh-TW': … }）按当前界面语言取。
+ *
+ * 以前这里只挑 zh、设置项那边只认 zh-CN，所以切换语言后模组的设置名和选项都不动。
+ * 现在按 当前语言 → 另一档中文 → 英文 → 第一个有译文的 顺序回落，且每次取值都重新算，
+ * 语言一变（LiteApp 会整棵树重画）显示的文字就跟着换。
+ */
+const MOD_LANGUAGE_ORDER = ['zh-CN', 'zh-TW', 'en', 'in', 'vi'];
+
+const currentModLanguage = (): string => {
+    const language = String(i18n.language || document.documentElement.lang || 'zh-CN');
+    const lower = language.toLowerCase();
+    const exact = MOD_LANGUAGE_ORDER.find(code => code.toLowerCase() === lower);
+    if (exact) return exact;
+    if (lower.startsWith('zh-hant') || lower === 'zh-tw' || lower === 'zh-hk') return 'zh-TW';
+    if (lower.startsWith('zh')) return 'zh-CN';
+    if (lower === 'in' || lower === 'id') return 'in';
+    return 'en';
+};
+
+export const resolveModText = (label: unknown, fallback: string): string => {
+    if (typeof label === 'string') return label.trim() ? label : fallback;
     if (label && typeof label === 'object') {
         const value = label as Record<string, unknown>;
-        const zhKey = Object.keys(value).find(key => key.toLowerCase().startsWith('zh'));
-        const first = (zhKey ? value[zhKey] : null) ?? value.en ?? Object.values(value)[0];
-        return typeof first === 'string' && first.trim() ? first : fallback;
+        const language = currentModLanguage();
+        const order = [language, language === 'zh-TW' ? 'zh-CN' : 'zh-TW', 'en', 'zh-CN', ...MOD_LANGUAGE_ORDER];
+        for (const code of order) {
+            const text = value[code];
+            if (typeof text === 'string' && text.trim()) return text;
+        }
+        const first = Object.values(value).find(item => typeof item === 'string' && item.trim());
+        return typeof first === 'string' ? first : fallback;
     }
     return fallback;
 };
+
+const labelOf = resolveModText;
 
 const register = (kind: LiteModRegistration['kind'], modId: string) => (def: Record<string, unknown>) => {
     const id = String(def.id ?? '');
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`${kind}.register: invalid id`);
     if (typeof def.mount !== 'function') throw new Error(`${kind}.register: mount must be a function`);
     const mode = `mod:${modId}:${id}`;
+    const fallbackLabel = `${modId}:${id}`;
     registrations.set(mode, {
         kind,
         modId,
         id,
         mode,
-        label: labelOf(def.label, `${modId}:${id}`),
+        // getter：每次读都按当前语言重新解析，切语言后样式名跟着变。
+        get label() { return labelOf(def.label, fallbackLabel); },
         def,
     });
     notify();
