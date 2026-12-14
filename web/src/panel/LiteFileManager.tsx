@@ -59,10 +59,18 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
     const load = useCallback(async (side: Side, path: string) => {
         setLoading(true);
         const listing = fsList(path);
-        if (side === 'left') setLeft(listing);
-        else setRight(listing);
+        if (listing.ok) {
+            if (side === 'left') setLeft(listing);
+            else setRight(listing);
+        } else {
+            /*
+             * 失败的路径不能当成当前目录：原生回的失败项 `parent == path`，一 adopt 就会让
+             * 「上一级」永久变灰，卡在那个目录里出不来（例如从 /storage/emulated 再往上到
+             * /storage 被拒绝之后）。这里只提示错误，目录停在原处。
+             */
+            setNotice(fsErrorText(listing, 'fs.error.read_failed'));
+        }
         setMenu(null);
-        if (!listing.ok) setNotice(fsErrorText(listing, 'fs.error.read_failed'));
         setLoading(false);
     }, []);
 
@@ -218,7 +226,10 @@ export default function LiteFileManager({ onClose }: { onClose: () => void }) {
                 <div className="flex items-center gap-1 border-b border-[var(--st-line)] px-2 py-1.5">
                     <button
                         type="button"
-                        disabled={(fixed && listing.path === root) || !listing.parent || listing.parent === listing.path}
+                        disabled={(fixed && listing.path === root) || !listing.parent || listing.parent === listing.path
+                            // /storage 和 /storage/emulated 是存储的「零级」目录，再往上必然没有读取权限，
+                            // 直接禁用「上一级」，而不是让人点一次吃一次错。
+                            || listing.path === '/storage' || listing.path === '/storage/emulated'}
                         onClick={() => setPathFor(side, listing.parent)}
                         className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[color:var(--st-t2)] disabled:opacity-25"
                         aria-label={lt("auto.53addb32d4", "上一级")}
