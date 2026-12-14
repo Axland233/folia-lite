@@ -31,7 +31,7 @@ export default function LiteUpdateDialog({ version, url, onLater, onIgnore }: Pr
                         <Sparkles size={20} />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <div className="text-[16px] font-semibold leading-6">{lt("auto.01047404ef", "发现新版本")}</div>
+                        <div className="text-[16px] font-semibold leading-6">{lt("auto.01047404ef", "有新版本了")}</div>
                         <div className="mt-0.5 text-[12px] text-white/55">Folia-Lite v{version}</div>
                     </div>
                     <button
@@ -44,7 +44,7 @@ export default function LiteUpdateDialog({ version, url, onLater, onIgnore }: Pr
                     </button>
                 </div>
 
-                <p className="mt-4 text-[12px] leading-5 text-white/60">{lt("auto.6b553772bd", "有新版本，下载后覆盖安装，数据和设置会保留。")}</p>
+                <p className="mt-4 text-[12px] leading-5 text-white/60">{lt("auto.6b553772bd", "有新版本，下载后覆盖安装就行，数据和设置会留着")}</p>
 
                 <button
                     type="button"
@@ -68,7 +68,7 @@ export default function LiteUpdateDialog({ version, url, onLater, onIgnore }: Pr
                         onClick={ignore.close}
                         className="flex h-9 flex-1 items-center justify-center gap-1 rounded-xl text-[12px] text-white/45 transition-colors hover:bg-white/10 hover:text-white/80"
                     >
-                        <BellOff size={13} />{lt("auto.5c957afe1d", "此版本不再提示")}</button>
+                        <BellOff size={13} />{lt("auto.5c957afe1d", "这个版本不再提示")}</button>
                 </div>
             </div>
         </div>,

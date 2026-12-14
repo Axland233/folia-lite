@@ -359,12 +359,12 @@ const useMount = (model: LiteModel, registration: LiteModRegistration, withTime:
                     })
                     .catch(reason => {
                         console.warn(`[LiteMod] ${registration.mode} mount rejected`, reason);
-                        if (!disposed) setError(lt("auto.d022700fb0", "模组挂载失败"));
+                        if (!disposed) setError(lt("auto.d022700fb0", "模组加载失败"));
                     });
             }
         } catch (reason) {
             console.warn(`[LiteMod] ${registration.mode} mount failed`, reason);
-            setError(lt("auto.96a165efb4", "模组渲染失败"));
+            setError(lt("auto.96a165efb4", "模组显示出错"));
         }
         return () => {
             disposed = true;

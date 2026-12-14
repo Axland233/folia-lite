@@ -110,8 +110,8 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
             >
                 <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-5">
                     <div>
-                        <div className="text-[14px] font-semibold">{lt("auto.37f93489f1", "加入 Folia 交流群")}</div>
-                        <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c2e5ca221a", "正在检测群人数，优先选最靠前的未满群")}</div>
+                        <div className="text-[14px] font-semibold">{lt("auto.37f93489f1", "加 Folia 交流群")}</div>
+                        <div className="mt-1 text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c2e5ca221a", "正在查群人数，优先选靠前的未满群")}</div>
                     </div>
                     <button type="button" onClick={close} className="rounded-full p-1.5 opacity-60 hover:bg-white/10 hover:opacity-100" aria-label={lt("auto.6c14bd7f6f", "关闭")}>
                         <X size={17} />
@@ -120,11 +120,11 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="max-h-[52vh] overflow-y-auto px-3 pb-2">
                     {loading ? (
                         <div className="flex items-center justify-center gap-2 py-10 text-[12px] text-[color:var(--st-t2)]">
-                            <Loader2 size={16} className="animate-spin" />{lt("auto.9a945f439f", "正在检测群人数…")}</div>
+                            <Loader2 size={16} className="animate-spin" />{lt("auto.9a945f439f", "正在查群人数…")}</div>
                     ) : (
                         <>
                             {failed && (
-                                <div className="mx-1 mb-2 rounded-xl bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200/80">{lt("auto.04dbe1482f", "暂时查不到群人数，先用默认群。群号仍可复制。")}</div>
+                                <div className="mx-1 mb-2 rounded-xl bg-amber-400/10 px-3 py-2 text-[10px] leading-4 text-amber-200/80">{lt("auto.04dbe1482f", "没查到群人数")}</div>
                             )}
                             <div className="space-y-1.5">
                                 {groups.map((group, index) => {
@@ -160,8 +160,8 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className="flex items-center justify-between gap-3 border-t border-white/10 px-4 py-3">
                     <div className="min-w-0 text-[11px] text-[color:var(--st-t3)]">
                         {selected?.ok
-                            ? `${selected.capacityLabel ?? (selected.capacity === 2000 ? lt("auto.b22ca77cef", "2000人群") : lt("auto.3562fdfba0", "1000人群"))}${ltp('about.groupRemaining', ' · 剩余 {{count}}', { count: Math.max(0, selected.capacity - selected.count) })}`
-                            : lt("auto.b099152f30", "复制群号后到 QQ 搜索加入")}
+                            ? `${selected.capacityLabel ?? (selected.capacity === 2000 ? lt("auto.b22ca77cef", "2000 人群") : lt("auto.3562fdfba0", "1000 人群"))}${ltp('about.groupRemaining', ' · 还差 {{count}} 人满', { count: Math.max(0, selected.capacity - selected.count) })}`
+                            : lt("auto.b099152f30", "复制群号后去 QQ 搜着加")}
                     </div>
                     <button
                         type="button"
@@ -200,14 +200,14 @@ export default function LiteAboutTab({ model }: Props) {
     }, []);
 
     const updateHint = checking
-        ? lt("auto.36a3492d91", "正在检查新版本…")
+        ? lt("auto.36a3492d91", "正在查新版本…")
         : available
             ? `发现新版本 v${latestVersion}`
             : ignoredVersion && latestVersion && ignoredVersion === latestVersion
                 ? `已忽略 v${latestVersion}`
                 : updateError
-                    ? lt("auto.6f3b50e3a0", "检查失败（仓库需公开或配置清单）")
-                    : lt("auto.e0f88c2982", "已是最新版本");
+                    ? lt("auto.6f3b50e3a0", "检查失败（仓库得是公开的，或者带清单文件）")
+                    : lt("auto.e0f88c2982", "已经是最新版了");
 
     return (
         <div>
@@ -243,7 +243,7 @@ export default function LiteAboutTab({ model }: Props) {
                 )}
             </PanelRow>
 
-            <PanelRow label={lt("auto.d1bf0f4018", "下载页")} hint={lt("auto.44d7254775", "内嵌下载站 · 线路测速 · 自动安装")}>
+            <PanelRow label={lt("auto.d1bf0f4018", "下载页")} hint={lt("auto.44d7254775", "内置下载站 · 测线路 · 自动装")}>
                 <PanelIconButton label={lt("auto.90ef710913", "打开下载页")} onClick={() => openDownloadPage()}>
                     <Download size={15} />
                 </PanelIconButton>
@@ -256,17 +256,17 @@ export default function LiteAboutTab({ model }: Props) {
             </PanelRow>
 
             <PanelRow
-                label={lt("about.joinGroup", "加入 QQ 群")}
-                hint={lt("auto.fe26dc9aa3", "自动检测人数 · 优先未满群")}
+                label={lt("about.joinGroup", "加 QQ 群")}
+                hint={lt("auto.fe26dc9aa3", "自动查人数 · 优先挑没满的群")}
             >
-                <PanelIconButton label={lt("about.joinGroup", "加入 QQ 群")} onClick={() => setGroupOpen(true)} filled>
+                <PanelIconButton label={lt("about.joinGroup", "加 QQ 群")} onClick={() => setGroupOpen(true)} filled>
                     <Users size={15} />
                 </PanelIconButton>
             </PanelRow>
 
             <GroupJoinModal open={groupOpen} onClose={() => setGroupOpen(false)} />
 
-            <div className="px-1 pb-2 pt-3 text-center text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c7bd17666c", "界面组件来自 Folia 原版")}<br />{lt("auto.9456c01268", "by maimai · 开源协议 AGPL-3.0")}</div>
+            <div className="px-1 pb-2 pt-3 text-center text-[11px] leading-5 text-[color:var(--st-t3)]">{lt("auto.c7bd17666c", "界面组件来自 Folia 原版")}<br />{lt("auto.9456c01268", "by maimai · AGPL-3.0 开源协议")}</div>
         </div>
     );
 }

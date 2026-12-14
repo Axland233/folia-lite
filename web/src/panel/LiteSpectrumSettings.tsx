@@ -44,13 +44,13 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                 </div>
                 <div className="space-y-3 px-4 py-4 text-[12px]">
                     {linked && (
-                        <div className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-200/90">{lt("auto.61ac65caef", "已连接 Folia，频谱改用实时音频，本地音源已暂停。")}</div>
+                        <div className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-200/90">{lt("auto.61ac65caef", "已连上 Folia，频谱改用实时音频，本地音频已暂停")}</div>
                     )}
 
                     <div className="flex items-center justify-between">
                         <div>
                             <div className="text-white/85">{lt("auto.7e0a1903b2", "启用频谱")}</div>
-                            <div className="mt-0.5 text-[11px] text-white/45">{lt("auto.7f3ebc2698", "关闭后模组和内置样式读到的频谱为 0")}</div>
+                            <div className="mt-0.5 text-[11px] text-white/45">{lt("auto.7f3ebc2698", "关掉后，模组和内置样式拿到的频谱值都是 0")}</div>
                         </div>
                         <button
                             type="button"
@@ -67,7 +67,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
 
                     <div>
                         <div className="mb-2 text-[11px] text-white/45">
-                            {linked ? lt("auto.8d005743dd", "来源（联动时用 Folia，本地暂停）") : lt("auto.dae2e94cda", "来源（任选一种）")}
+                            {linked ? lt("auto.8d005743dd", "音源（联动时走 Folia，本地先暂停）") : lt("auto.dae2e94cda", "音源（随便挑一种）")}
                         </div>
                         <div className={`grid grid-cols-2 gap-2 ${linked ? 'pointer-events-none opacity-40' : ''}`}>
                             {sources.map(item => {
@@ -97,21 +97,21 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                             <div className="flex items-center justify-between gap-2">
                                 <div className="min-w-0">
                                     <div className="truncate text-white/80">{settings.fileName || lt('settings.spectrum.noFile', '还没有选择音频文件')}</div>
-                                    <div className="mt-0.5 text-[10px] text-white/40">{lt("auto.c50f5661d9", "音频只用于分析，不会外放")}</div>
+                                    <div className="mt-0.5 text-[10px] text-white/40">{lt("auto.c50f5661d9", "音频只做本地分析，不会外放")}</div>
                                 </div>
-                                <button type="button" onClick={() => pickSpectrumAudio()} className="shrink-0 rounded-lg bg-white/15 px-3 py-1.5 text-[11px] text-white/85">{lt("auto.21a6f5a8d9", "选择文件")}</button>
+                                <button type="button" onClick={() => pickSpectrumAudio()} className="shrink-0 rounded-lg bg-white/15 px-3 py-1.5 text-[11px] text-white/85">{lt("auto.21a6f5a8d9", "选文件")}</button>
                             </div>
                         </div>
                     )}
 
                     {settings.source === 'mic' && (
-                        <div className="rounded-xl bg-white/5 p-3 text-[11px] text-white/55">{lt("auto.82b7aa3636", "首次使用要授权录音。部分设备外放时可能有回声。")}</div>
+                        <div className="rounded-xl bg-white/5 p-3 text-[11px] text-white/55">{lt("auto.82b7aa3636", "第一次用要授权麦克风，部分手机外放时可能有回声")}</div>
                     )}
 
                     {settings.source === 'system' && (
                         <div className="rounded-xl bg-white/5 p-3">
                             <div className="flex items-center justify-between gap-2">
-                                <div className="text-[11px] text-white/55">{lt("auto.7d75e4fa6d", "需要投屏授权，只采集其他应用允许采集的媒体声音。")}</div>
+                                <div className="text-[11px] text-white/55">{lt("auto.7d75e4fa6d", "需要录屏/投屏授权，只抓取其他应用允许录制的声音")}</div>
                                 <button
                                     type="button"
                                     onClick={() => { setSpectrumSettings({ source: 'system', enabled: true }); }}
@@ -142,7 +142,7 @@ export default function LiteSpectrumSettings({ onClose }: { onClose: () => void 
                         </div>
                     </div>
 
-                    <div className="rounded-lg bg-white/5 px-3 py-2 text-[11px] text-white/55">{lt("auto.bf0ac89783", "状态：")}{state === 'running' ? (message || lt('settings.spectrum.running', '运行中')) : state === 'error' ? message : state === 'starting' ? (message || lt('settings.spectrum.starting', '启动中…')) : lt("auto.75dddf524e", "已停止")}
+                    <div className="rounded-lg bg-white/5 px-3 py-2 text-[11px] text-white/55">{lt("auto.bf0ac89783", "状态：")}{state === 'running' ? (message || lt('settings.spectrum.running', '运行中')) : state === 'error' ? message : state === 'starting' ? (message || lt('settings.spectrum.starting', '启动中…')) : lt("auto.75dddf524e", "已停用")}
                     </div>
                 </div>
             </div>

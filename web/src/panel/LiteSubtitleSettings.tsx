@@ -24,7 +24,7 @@ export default function LiteSubtitleSettings({ theme, onClose }: Props) {
                         <div className="text-sm font-semibold text-white">{lt("auto.140a1e618f", "字幕设置")}</div>
                         <div className="truncate text-[11px] text-white/45">{lt("auto.9a93a07e6c", "底部字幕")}</div>
                     </div>
-                    <button type="button" onClick={close} aria-label={lt("auto.694dbd9ec6", "关闭字幕设置")} className="rounded-lg p-1.5 text-white/65 transition-colors hover:bg-white/10 hover:text-white">
+                    <button type="button" onClick={close} aria-label={lt("auto.694dbd9ec6", "关掉字幕设置")} className="rounded-lg p-1.5 text-white/65 transition-colors hover:bg-white/10 hover:text-white">
                         <X size={18} />
                     </button>
                 </div>

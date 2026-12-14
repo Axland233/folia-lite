@@ -19,7 +19,7 @@ export default class LiteErrorBoundary extends React.Component<Props, State> {
     render() {
         if (this.state.failed) {
             return this.props.fallback ?? (
-                <div className="p-4 text-[12px] text-[color:var(--st-t2)]">{lt("auto.fb945c17a0", "这个设置页加载失败，请返回后重试。")}</div>
+                <div className="p-4 text-[12px] text-[color:var(--st-t2)]">{lt("auto.fb945c17a0", "这个设置页没加载出来，退回去再试一次")}</div>
             );
         }
         return this.props.children;

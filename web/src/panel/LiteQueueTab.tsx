@@ -23,7 +23,7 @@ export default function LiteQueueTab({ model }: { model: LiteModel }) {
     return (
         <div className="flex min-h-0 flex-col gap-2 px-1 py-2">
             <div className="flex items-center gap-2 px-2 text-[11px] text-[color:var(--st-t2)]">
-                <ListMusic size={14} />{lt("auto.494625a5c7", "原生队列 · 共")}{entries.length}{lt("auto.fe7df3634e", "首")}{exclusive && entries.length > 1 && (
+                <ListMusic size={14} />{lt("auto.494625a5c7", "系统队列 · 共")}{entries.length}{lt("auto.fe7df3634e", "首")}{exclusive && entries.length > 1 && (
                     <button
                         type="button"
                         disabled={shuffling}
@@ -34,7 +34,7 @@ export default function LiteQueueTab({ model }: { model: LiteModel }) {
                         className="ml-auto flex items-center gap-1 rounded-lg bg-[var(--st-fill2)] px-2 py-1 text-[10px] text-[color:var(--st-t2)] active:opacity-70 disabled:opacity-40"
                     >
                         <Shuffle size={11} />
-                        {shuffling ? lt("auto.501e0fb072", "打乱中") : lt("auto.ccd6892021", "打乱")}
+                        {shuffling ? lt("auto.501e0fb072", "正在打乱…") : lt("auto.ccd6892021", "打乱")}
                     </button>
                 )}
             </div>
@@ -68,7 +68,7 @@ export default function LiteQueueTab({ model }: { model: LiteModel }) {
                     );
                 })}
                 {entries.length === 0 && (
-                    <div className="px-3 py-8 text-center text-[12px] text-[color:var(--st-t3)]">{lt("auto.1afb4f8666", "还没有记录到播放队列")}</div>
+                    <div className="px-3 py-8 text-center text-[12px] text-[color:var(--st-t3)]">{lt("auto.1afb4f8666", "播放队列里还没有歌")}</div>
                 )}
             </div>
             {model.state.queue?.error && (

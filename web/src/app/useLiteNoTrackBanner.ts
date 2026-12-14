@@ -25,12 +25,12 @@ const WAKE_TIMEOUT_MS = 6500;
 const CHANNEL = 'playback-load' as const;
 
 const TEXT = {
-    idle: () => lt('noTrack.idle', '请在后台播放音乐'),
+    idle: () => lt('noTrack.idle', '去后台放首歌吧'),
     autoWake: () => lt('noTrack.autoWake', '10 秒后自动唤起'),
-    wake: () => lt('noTrack.wake', '唤起操作'),
+    wake: () => lt('noTrack.wake', '唤起播放'),
     cancel: () => lt('noTrack.cancel', '取消'),
     waking: () => lt('noTrack.waking', '正在唤起系统播放器…'),
-    trying: () => lt('noTrack.trying', '正在尝试唤起…'),
+    trying: () => lt('noTrack.trying', '正在试着唤起…'),
     ready: () => lt('noTrack.ready', '已唤起播放'),
     manual: () => lt('noTrack.manual', '请手动唤起'),
 };

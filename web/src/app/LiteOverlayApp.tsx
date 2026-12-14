@@ -241,7 +241,7 @@ export default function LiteOverlayApp() {
         >
             <PlayerBottomBarLayoutContext.Provider value>
                 {mode.startsWith('mod:') && !modVisualizer && areLiteModsLoaded() ? (
-                    <div className="absolute inset-0 z-0 flex items-center justify-center bg-transparent px-6 text-center text-[12px] text-white/55">{lt("auto.ef5b18873a", "模组未加载或已禁用，请切换歌词样式")}</div>
+                    <div className="absolute inset-0 z-0 flex items-center justify-center bg-transparent px-6 text-center text-[12px] text-white/55">{lt("auto.ef5b18873a", "模组没加载或已关掉，换个歌词样式试试")}</div>
                 ) : (
                     <>
                         {outgoingTheme && renderStage(outgoingTheme, 1)}

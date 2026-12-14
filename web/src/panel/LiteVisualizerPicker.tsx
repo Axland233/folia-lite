@@ -77,7 +77,7 @@ export default function LiteVisualizerPicker({ theme, onClose }: Props) {
                     <button
                         type="button"
                         onClick={close}
-                        aria-label={lt("auto.418b4e8cf8", "关闭歌词动画")}
+                        aria-label={lt("auto.418b4e8cf8", "关掉歌词动画")}
                         className="st-t-fast rounded-lg p-1.5 text-[color:var(--st-t3)] transition-colors hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
                     >
                         <X size={18} />
@@ -103,7 +103,7 @@ export default function LiteVisualizerPicker({ theme, onClose }: Props) {
                         />
                     </LyricPreviewProvider>
                 </div>
-                <div className="shrink-0 px-4 pb-3 pt-1 text-center text-[11px] text-[color:var(--st-t3)]">{lt("auto.a0583f03e8", "点一个直接切换，预览会跟着动")}</div>
+                <div className="shrink-0 px-4 pb-3 pt-1 text-center text-[11px] text-[color:var(--st-t3)]">{lt("auto.a0583f03e8", "点一个就能切，预览会跟着变")}</div>
             </div>
         </div>
     );

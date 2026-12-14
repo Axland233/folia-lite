@@ -90,16 +90,16 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                     <div className="min-w-0 flex-1">
                         <div className="text-sm font-semibold">{lt("auto.9e2d5718bb", "歌词分词")}</div>
                         <div className="truncate text-[11px] text-white/50">
-                            {model.song ? `${model.song.name} · ${record ? lt("auto.4bf7ef8749", "已保存自定义分词") : lt("auto.26bdefa43c", "默认 icu-folia 分词")}` : lt("auto.30fd00d8e3", "没有正在播放的歌曲")}
+                            {model.song ? `${model.song.name} · ${record ? lt("auto.4bf7ef8749", "已保存自定义分词") : lt("auto.26bdefa43c", "默认 icu-folia 分词")}` : lt("auto.30fd00d8e3", "现在没在放歌")}
                         </div>
                     </div>
-                    <button type="button" onClick={close} aria-label={lt("auto.f3bd481b69", "关闭歌词分词")} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white">
+                    <button type="button" onClick={close} aria-label={lt("auto.f3bd481b69", "关掉歌词分词")} className="rounded-lg p-1.5 text-white/60 hover:bg-white/10 hover:text-white">
                         <X size={18} />
                     </button>
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col">
                     {model.lyrics ? (
-                        <Suspense fallback={<div className="p-4 text-[12px] text-white/50">{lt("auto.8891a62ad4", "正在加载分词面板…")}</div>}>
+                        <Suspense fallback={<div className="p-4 text-[12px] text-white/50">{lt("auto.8891a62ad4", "正在打开分词面板…")}</div>}>
                             <SurfaceView
                                 isDaylight={false}
                                 theme={theme}
@@ -117,14 +117,14 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                             />
                         </Suspense>
                     ) : (
-                        <div className="p-4 text-[12px] text-white/50">{lt("auto.ac887c989d", "当前没有歌词，先播放一首歌。")}</div>
+                        <div className="p-4 text-[12px] text-white/50">{lt("auto.ac887c989d", "现在没有歌词，先放首歌吧")}</div>
                     )}
                 </div>
                 <div className="shrink-0 border-t border-white/10 px-4 py-2">
                     <textarea
                         value={importText}
                         onChange={event => setImportText(event.target.value)}
-                        placeholder={lt("auto.26261fddaf", "粘贴用 / 分隔的分词结果，每行一句歌词")}
+                        placeholder={lt("auto.26261fddaf", "粘贴用 / 分隔的分词，每行一句歌词")}
                         rows={2}
                         className="w-full resize-none rounded-lg bg-white/5 px-2 py-1.5 text-[11px] text-white/85 outline-none placeholder:text-white/30"
                     />
@@ -136,7 +136,7 @@ export default function LiteSegmentationEditor({ model, theme, onClose }: Props)
                             onClick={() => void importNow()}
                             className="rounded-lg bg-white/15 px-3 py-1 text-[11px] text-white/85 disabled:opacity-40"
                         >
-                            {saving ? lt("auto.6644f06197", "保存中…") : lt("auto.851cadb116", "导入并保存")}
+                            {saving ? lt("auto.6644f06197", "正在保存…") : lt("auto.851cadb116", "导入并保存")}
                         </button>
                     </div>
                 </div>

@@ -194,7 +194,7 @@ export default function LiteLyricMatch({ model, onClose }: Props) {
             fallback={(
                 <div className="fixed inset-0 z-[200] grid place-items-center bg-black/80 p-6 text-center text-[13px] text-white/80">
                     <div>
-                        <div>{lt('match.failed', '歌词匹配窗口加载失败，请返回重试。')}</div>
+                        <div>{lt('match.failed', '歌词匹配窗口没加载出来，退回去再试')}</div>
                         <button type="button" onClick={close} className="mt-3 rounded-lg bg-white/15 px-4 py-2 text-white">{lt("auto.6c14bd7f6f", "关闭")}</button>
                     </div>
                 </div>

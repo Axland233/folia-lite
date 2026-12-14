@@ -299,7 +299,7 @@ export function useLiteTheme(
             setCacheCheckedKey(key);
             setStatusMessage({
                 type: 'success',
-                text: ltp('toast.cloudTheme', '已应用云端主题：{{name}}', { name: theme.dark.name || theme.light.name || lt('auto.cf2ef064bd', 'AI 主题') }),
+                text: ltp('toast.cloudTheme', '已用上云端主题：{{name}}', { name: theme.dark.name || theme.light.name || lt('auto.cf2ef064bd', 'AI 主题') }),
             });
             return true;
         } catch {
@@ -364,8 +364,8 @@ export function useLiteTheme(
     const generateTheme = useCallback(async (text?: string) => {
         const source = (text ?? lyricsText).trim().slice(0, 6000);
         if (!source) {
-            setAiError(lt('toast.noLyricsTheme', '当前没有歌词，无法生成主题'));
-            setStatusMessage({ type: 'error', text: lt('toast.noLyricsTheme', '当前没有歌词，无法生成主题') });
+            setAiError(lt('toast.noLyricsTheme', '现在没有歌词，没法生成主题'));
+            setStatusMessage({ type: 'error', text: lt('toast.noLyricsTheme', '现在没有歌词，没法生成主题') });
             return false;
         }
         // 先看原生缓存，三端共用，避免重复请求。
@@ -376,7 +376,7 @@ export function useLiteTheme(
                 if (hasKeywordColors(theme)) {
                     persist(theme, 'ai', String(songKey));
                     setSongHasCache(true);
-                    setStatusMessage({ type: 'success', text: ltp('toast.cachedTheme', '已应用缓存的主题：{{name}}', { name: theme.dark.name || lt('auto.cf2ef064bd', 'AI 主题') }) });
+                    setStatusMessage({ type: 'success', text: ltp('toast.cachedTheme', '已用上缓存主题：{{name}}', { name: theme.dark.name || lt('auto.cf2ef064bd', 'AI 主题') }) });
                     return true;
                 }
                 // 旧缓存没有 wordColors，不能当成可用主题；继续走生成。
@@ -400,7 +400,7 @@ export function useLiteTheme(
          */
         setGenerating(true);
         setAiError('');
-        setStatusMessage({ type: 'info', text: lt('toast.themeThinking', '主题构想中…') });
+        setStatusMessage({ type: 'info', text: lt('toast.themeThinking', '正在想主题…') });
         try {
             const remainingMs = Math.max(0, durationMs - positionMs);
             if (durationMs > 0 && remainingMs <= 10_000) {
@@ -426,13 +426,13 @@ export function useLiteTheme(
             }
             setStatusMessage({
                 type: 'success',
-                text: ltp('toast.appliedTheme', '已应用主题：{{name}}', { name: applied.dark.name || applied.light.name || lt('auto.cf2ef064bd', 'AI 主题') }),
+                text: ltp('toast.appliedTheme', '已用上主题：{{name}}', { name: applied.dark.name || applied.light.name || lt('auto.cf2ef064bd', 'AI 主题') }),
             });
             return true;
         } catch (error) {
             const message = error instanceof Error ? error.message : 'AI 请求失败';
             setAiError(message);
-            setStatusMessage({ type: 'error', text: lt('toast.themeFailed', '主题生成失败。') });
+            setStatusMessage({ type: 'error', text: lt('toast.themeFailed', '主题没生成出来') });
             return false;
         } finally {
             setGenerating(false);

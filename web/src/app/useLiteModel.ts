@@ -378,7 +378,7 @@ export function useLiteModel(): LiteModel {
         if (state.lyricStatus === '匹配中…' || aiPicking) {
             if (!loading) {
                 const nextLoading = beginStatusLoading(
-                    aiPicking ? lt('toast.aiPicking', 'AI 正在挑选歌词') : lt('toast.matching', '正在匹配歌词'),
+                    aiPicking ? lt('toast.aiPicking', 'AI 正在挑歌词…') : lt('toast.matching', '正在匹配歌词…'),
                     // 上游把「加载提示」改成按频道管理，第二参数必填；少传会 destructure undefined 直接崩。
                     { channel: 'best-lyric-match' },
                 );
@@ -391,11 +391,11 @@ export function useLiteModel(): LiteModel {
         if (!loading) return;
         lyricLoadingRef.current = null;
         if (state.lyricStatus.includes('不是歌曲')) {
-            failStatusLoading(loading, lt('toast.notSong', '不是歌曲，无法匹配'));
+            failStatusLoading(loading, lt('toast.notSong', '这不是歌曲，没法匹配'));
         } else if (state.lyricStatus.includes('未找到') || state.lyricStatus.includes('失败')) {
             failStatusLoading(loading, lt('toast.noTrack', '没找到合适的歌词'));
         } else {
-            completeStatusLoading(loading, lt('toast.matched', '已匹配歌词'));
+            completeStatusLoading(loading, lt('toast.matched', '歌词匹配好了'));
         }
     }, [state.track?.key, state.lyricStatus, state.lyricRev]);
 

@@ -93,9 +93,9 @@ export default function LiteCappellaAssets() {
             if (items.length) {
                 setTuning(kind === 'avatars' ? { avatarSource: 'custom' } : { emojiPackSource: 'custom' });
             }
-            setMessage(items.length ? `已添加 ${items.length} 张图片` : lt("auto.80bbeeb19f", "没有选择图片"));
+            setMessage(items.length ? `已添加 ${items.length} 张图片` : lt("auto.80bbeeb19f", "还没选图片"));
         } catch (error) {
-            setMessage(error instanceof Error ? error.message : lt("auto.b740e5c0a8", "图片选择失败"));
+            setMessage(error instanceof Error ? error.message : lt("auto.b740e5c0a8", "选图片失败"));
         } finally {
             setBusy(null);
         }
@@ -109,7 +109,7 @@ export default function LiteCappellaAssets() {
     };
 
     if (!hasNativeCappellaAssets()) {
-        return <div className="py-2 text-[11px] text-[color:var(--st-t2)]">{lt("auto.5f3a0cd1a3", "当前版本不支持原生图片选择。")}</div>;
+        return <div className="py-2 text-[11px] text-[color:var(--st-t2)]">{lt("auto.5f3a0cd1a3", "当前版本不支持直接选系统图片")}</div>;
     }
 
     return (
@@ -137,7 +137,7 @@ export default function LiteCappellaAssets() {
                         onClick={() => void upload('avatars')}
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--st-fill)] px-3 text-[11px] text-[color:var(--st-t1)] disabled:opacity-50"
                     >
-                        <ImagePlus size={13} />{busy === 'avatars' ? lt("auto.de56a0bf71", "导入中…") : lt("auto.b791813dd2", "上传自定义头像")}
+                        <ImagePlus size={13} />{busy === 'avatars' ? lt("auto.de56a0bf71", "正在导入…") : lt("auto.b791813dd2", "传自定义头像")}
                     </button>
                     <button
                         type="button"
@@ -177,7 +177,7 @@ export default function LiteCappellaAssets() {
                         onClick={() => void upload('emoji')}
                         className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--st-fill)] px-3 text-[11px] text-[color:var(--st-t1)] disabled:opacity-50"
                     >
-                        <ImagePlus size={13} />{busy === 'emoji' ? lt("auto.de56a0bf71", "导入中…") : lt("auto.f659bc5c52", "上传自定义表情包")}
+                        <ImagePlus size={13} />{busy === 'emoji' ? lt("auto.de56a0bf71", "正在导入…") : lt("auto.f659bc5c52", "传自定义表情包")}
                     </button>
                     <button
                         type="button"
@@ -190,7 +190,7 @@ export default function LiteCappellaAssets() {
             </div>
 
             {message && <div className="text-[10px] text-[color:var(--st-t2)]">{message}</div>}
-            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">{lt("auto.a8620a9d5b", "图片存到应用目录，播放页和悬浮窗共用。")}</div>
+            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">{lt("auto.a8620a9d5b", "图片存在应用目录里，播放页和悬浮窗一起用")}</div>
         </div>
     );
 }

@@ -34,7 +34,7 @@ export default function LiteSleepTimer({ theme, onClose }: Props) {
                 <button
                     type="button"
                     onClick={close}
-                    aria-label={lt("auto.7955b3ee1b", "关闭睡眠定时")}
+                    aria-label={lt("auto.7955b3ee1b", "关掉睡眠定时")}
                     className="absolute right-3 top-3 z-10 rounded-lg p-1.5 text-white/65 transition-colors hover:bg-white/10 hover:text-white"
                 >
                     <X size={18} />

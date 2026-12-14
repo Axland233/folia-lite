@@ -38,7 +38,7 @@ export default function LiteModsTab() {
         <div className="flex h-full min-h-0 flex-col px-1 pb-3">
             <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
-                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--st-t1)]"><Boxes size={15} />{lt("auto.fb98f1331b", "已安装模组")}</div>
+                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[color:var(--st-t1)]"><Boxes size={15} />{lt("auto.fb98f1331b", "已装模组")}</div>
                     <div className="text-[10px] text-[color:var(--st-t2)]">{lt("auto.ba2abe5434", "背景与歌词动画")}</div>
                 </div>
                 <div className="flex items-center gap-1">
@@ -65,13 +65,13 @@ export default function LiteModsTab() {
                     }}
                     className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--st-fill2)] px-2 py-1 disabled:opacity-50"
                 >
-                    <Upload size={10} /> {importing ? lt("auto.de56a0bf71", "导入中…") : lt("auto.1838167ae8", "导入 zip")}
+                    <Upload size={10} /> {importing ? lt("auto.de56a0bf71", "正在导入…") : lt("auto.1838167ae8", "导入 zip")}
                 </button>
             </div>
             {notice && <div className="mb-2 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[10px] text-[color:var(--st-t2)]">{notice}</div>}
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
                 {installed.filter(mod => !mod.hasMain).length === 0 && (
-                    <div className="rounded-xl bg-[var(--st-fill)] px-3 py-4 text-[11px] text-[color:var(--st-t2)]">{lt("auto.0e95bbf746", "尚未安装模组")}</div>
+                    <div className="rounded-xl bg-[var(--st-fill)] px-3 py-4 text-[11px] text-[color:var(--st-t2)]">{lt("auto.0e95bbf746", "还没装模组")}</div>
                 )}
                 {installed.filter(mod => !mod.hasMain).map(mod => (
                     <div key={mod.id} className="rounded-xl border border-[var(--st-line)] bg-[var(--st-fill)] p-3">
@@ -96,7 +96,7 @@ export default function LiteModsTab() {
                     </div>
                 ))}
             </div>
-            <div className="mt-2 shrink-0 text-[9px] text-[color:var(--st-t2)]">{lt("auto.21c257d744", "已注册：歌词动画")}{registrations.filter(item => item.kind === 'visualizer').length}{lt("auto.7aa383b53f", "/ 背景")}{registrations.filter(item => item.kind === 'background').length}</div>
+            <div className="mt-2 shrink-0 text-[9px] text-[color:var(--st-t2)]">{lt("auto.21c257d744", "已启用歌词动画")}{registrations.filter(item => item.kind === 'visualizer').length}{lt("auto.7aa383b53f", "/ 背景")}{registrations.filter(item => item.kind === 'background').length}</div>
         </div>
     );
 }

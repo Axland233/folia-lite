@@ -88,7 +88,7 @@ export default function LiteUiScalePreview({ nativeScale }: Props) {
                 {!confirmed && (
                     <>
                         <button type="button" onClick={cancel} className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-[11px] text-white/75">{lt("auto.4d0b4688c7", "取消")}</button>
-                        <button type="button" onClick={confirm} className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-[11px] font-medium text-black">{lt("auto.b56d9ac6c5", "确认")}</button>
+                        <button type="button" onClick={confirm} className="shrink-0 rounded-lg bg-white px-3 py-1.5 text-[11px] font-medium text-black">{lt("auto.b56d9ac6c5", "确定")}</button>
                     </>
                 )}
             </div>

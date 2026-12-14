@@ -45,7 +45,7 @@ export default class LiteFatalBoundary extends React.Component<Props, State> {
                 className="grid h-full w-full place-items-center p-6 text-center"
             >
                 <div>
-                    <div className="text-[14px] leading-6">{lt('fatal.failed', '界面加载失败，请重试。')}</div>
+                    <div className="text-[14px] leading-6">{lt('fatal.failed', '页面没加载出来，请重试')}</div>
                     <button
                         type="button"
                         onClick={() => window.location.reload()}

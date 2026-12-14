@@ -109,13 +109,13 @@ function VideoBackgroundSettings() {
         setPrivateName('');
         video.setUrl('');
         setUrlDraft('');
-        setMessage(lt("auto.35d0764ecb", "已清除本地视频"));
+        setMessage(lt("auto.35d0764ecb", "已删掉本地视频"));
     };
 
     return (
         <div className="space-y-3 py-2">
             <div>
-                <div className="mb-1 text-[11px] text-[color:var(--st-t2)]">{lt("auto.5087ad8850", "视频 URL")}</div>
+                <div className="mb-1 text-[11px] text-[color:var(--st-t2)]">{lt("auto.5087ad8850", "视频链接")}</div>
                 <input
                     type="url"
                     value={urlDraft}
@@ -140,7 +140,7 @@ function VideoBackgroundSettings() {
                     onClick={() => void pick()}
                     className="h-8 rounded-lg bg-[var(--st-fill)] px-3 text-[11px] text-[color:var(--st-t1)] disabled:opacity-50"
                 >
-                    {busy ? lt("auto.de56a0bf71", "导入中…") : lt("auto.52624610b9", "选择本地视频")}
+                    {busy ? lt("auto.de56a0bf71", "正在导入…") : lt("auto.52624610b9", "选本地视频")}
                 </button>
                 {privateName && (
                     <>
@@ -168,7 +168,7 @@ function VideoBackgroundSettings() {
                     onChange={value => video.setFit(value === 'contain' ? 'contain' : 'cover')}
                 />
             </div>
-            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">{lt("auto.ad9fe4b1a1", "本地视频会复制到应用私有目录，最大")}{MAX_VIDEO_LABEL}{lt("auto.e6544a135a", "，重启和悬浮窗都可用。")}</div>
+            <div className="text-[10px] leading-4 text-[color:var(--st-t3)]">{lt("auto.ad9fe4b1a1", "本地视频会复制到应用私有目录，最大")}{MAX_VIDEO_LABEL}{lt("auto.e6544a135a", "，重启和悬浮窗都能用")}</div>
         </div>
     );
 }

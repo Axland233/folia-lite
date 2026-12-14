@@ -40,7 +40,7 @@ export default function LiteAppFilter({ kind, title, onClose }: Props) {
         <div className={`lite-overlay fixed inset-0 z-[350] flex items-center justify-center bg-black/60 p-4${closing ? ' lite-overlay-out' : ''}`} onClick={close}>
             <div className="lite-ui-zoom flex h-[70vh] w-full max-w-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--st-line2)] bg-[var(--st-win)]" onClick={event => event.stopPropagation()}>
                 <div className="flex shrink-0 items-center justify-between border-b border-[var(--st-line)] px-4 py-3">
-                    <div className="text-[14px] font-semibold text-[color:var(--st-t1)]">{title}{lt("auto.5d96f06419", "· 选择应用")}</div>
+                    <div className="text-[14px] font-semibold text-[color:var(--st-t1)]">{title}{lt("auto.5d96f06419", "· 选应用")}</div>
                     <button type="button" onClick={close} aria-label={lt("auto.6c14bd7f6f", "关闭")} className="text-[color:var(--st-t2)]"><X size={18} /></button>
                 </div>
                 <div className="shrink-0 px-3 pt-2">
@@ -49,18 +49,18 @@ export default function LiteAppFilter({ kind, title, onClose }: Props) {
                         onClick={() => setMode(value => value === 'allow' ? 'deny' : 'allow')}
                         className="mb-2 w-full rounded-lg bg-[var(--st-fill2)] py-1.5 text-[11px] text-[color:var(--st-t2)]"
                     >
-                        {mode === 'allow' ? lt("auto.88eb54c100", "白名单：仅勾选的应用显示") : lt("auto.9f4744767f", "黑名单：勾选的应用不显示")}
+                        {mode === 'allow' ? lt("auto.88eb54c100", "白名单：只让勾上的应用显示") : lt("auto.9f4744767f", "黑名单：勾上的应用不显示")}
                     </button>
                 </div>
                 <div className="shrink-0 px-3 py-2">
                     <div className="flex items-center gap-2 rounded-lg bg-[var(--st-fill)] px-2 py-1.5">
                         <Search size={14} className="text-[color:var(--st-t2)]" />
-                        <input value={query} onChange={event => setQuery(event.target.value)} placeholder={lt("auto.897fdfef89", "搜索应用")} className="w-full bg-transparent text-[12px] text-[color:var(--st-t1)] outline-none" />
+                        <input value={query} onChange={event => setQuery(event.target.value)} placeholder={lt("auto.897fdfef89", "搜应用")} className="w-full bg-transparent text-[12px] text-[color:var(--st-t1)] outline-none" />
                     </div>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto px-2">
-                    {loading && <div className="p-3 text-[11px] text-[color:var(--st-t2)]">{lt("auto.c2960cabef", "正在获取应用列表…")}</div>}
-                    {!loading && list.length === 0 && <div className="p-3 text-[11px] text-[color:var(--st-t2)]">{lt("auto.af884c19fe", "没有找到应用")}</div>}
+                    {loading && <div className="p-3 text-[11px] text-[color:var(--st-t2)]">{lt("auto.c2960cabef", "正在读取应用列表…")}</div>}
+                    {!loading && list.length === 0 && <div className="p-3 text-[11px] text-[color:var(--st-t2)]">{lt("auto.af884c19fe", "没找到应用")}</div>}
                     {list.map(app => (
                         <button
                             key={app.package}

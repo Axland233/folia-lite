@@ -49,7 +49,7 @@ export default function LiteFontSettings({ onClose }: Props) {
     /** 跟随系统：主题里放 system-ui，歌词和字幕都按系统默认字体渲染。 */
     const chooseSystem = () => {
         clearActiveFont();
-        setCustomFont({ source: 'system', family: SYSTEM_FONT_FAMILY, label: lt("auto.f4bbd91f79", "跟随系统") });
+        setCustomFont({ source: 'system', family: SYSTEM_FONT_FAMILY, label: lt("auto.f4bbd91f79", "跟系统") });
         close();
     };
 
@@ -98,7 +98,7 @@ export default function LiteFontSettings({ onClose }: Props) {
                                 : 'border-white/10 bg-white/5'
                         }`}
                         style={{ fontFamily: SYSTEM_FONT_FAMILY }}
-                    >{lt("auto.adba9bf2ba", "Aa 字体")}<span className="mt-1 block text-[10px] text-white/45">{lt("auto.f4bbd91f79", "跟随系统")}</span>
+                    >{lt("auto.adba9bf2ba", "Aa 字体")}<span className="mt-1 block text-[10px] text-white/45">{lt("auto.f4bbd91f79", "跟系统")}</span>
                     </button>
                     {styles.map(style => (
                         <button
@@ -125,7 +125,7 @@ export default function LiteFontSettings({ onClose }: Props) {
                     disabled={uploading}
                 >
                     <Upload size={15} />
-                    {uploading ? lt("auto.e5db8e08c6", "正在加载字体…") : lt("auto.f8a3605668", "上传自定义字体")}
+                    {uploading ? lt("auto.e5db8e08c6", "正在加载字体…") : lt("auto.f8a3605668", "传自定义字体")}
                 </button>
                 {customFont && (
                     <div className="mt-2 flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-[11px] text-white/70">
@@ -134,7 +134,7 @@ export default function LiteFontSettings({ onClose }: Props) {
                     </div>
                 )}
                 {error && <div className="mt-2 rounded-lg bg-red-500/15 px-3 py-2 text-[11px] text-red-300">{error}</div>}
-                <p className="mt-3 text-[10px] leading-4 text-white/35">{lt("auto.9bb8271f1f", "自定义字体只用于歌词，切换后悬浮窗会重新加载。")}</p>
+                <p className="mt-3 text-[10px] leading-4 text-white/35">{lt("auto.9bb8271f1f", "自定义字体只管歌词，换完后悬浮窗会重新加载")}</p>
             </div>
         </div>,
         document.body,

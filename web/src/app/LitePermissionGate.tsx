@@ -17,9 +17,9 @@ type Props = {
 };
 
 const STEPS = [
-    lt("auto.dc84eb7a8e", "点下面的按钮，打开系统的「通知使用权」页面"),
+    lt("auto.dc84eb7a8e", "点下面按钮，去系统「通知使用权」里开启"),
     lt("auto.53dd787535", "找到「Folia-Lite」，打开右侧开关"),
-    lt("auto.57b832f80e", "回来后会自动继续（不用重开 App）"),
+    lt("auto.57b832f80e", "切回来会自动继续，不用重开 App"),
 ];
 
 export default function LitePermissionGate({ theme, onRecheck }: Props) {
@@ -61,8 +61,8 @@ export default function LitePermissionGate({ theme, onRecheck }: Props) {
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />{lt("auto.86bddceb9d", "未授权")}</span>
                 </div>
 
-                <h1 id="lite-permission-title" className="mt-5 text-[19px] font-bold leading-6">{lt("auto.7d412a3e65", "需要通知访问权限")}</h1>
-                <p className="mt-2 text-[13px] leading-6 text-[color:var(--st-t2)]">{lt("auto.d6d128742a", "Folia-Lite 需要通知使用权来读取歌曲、显示歌词和控制播放。")}</p>
+                <h1 id="lite-permission-title" className="mt-5 text-[19px] font-bold leading-6">{lt("auto.7d412a3e65", "需要通知使用权")}</h1>
+                <p className="mt-2 text-[13px] leading-6 text-[color:var(--st-t2)]">{lt("auto.d6d128742a", "Folia-Lite 需要通知使用权，才能认出歌曲、显示歌词和控制播放")}</p>
 
                 <ol className="mt-4 space-y-2.5">
                     {STEPS.map((step, index) => (
@@ -83,7 +83,7 @@ export default function LitePermissionGate({ theme, onRecheck }: Props) {
                     }}
                     className="st-t-fast mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--st-accent)] text-[14px] font-semibold text-[color:var(--st-on-accent)] transition-opacity active:opacity-90"
                 >
-                    <ExternalLink size={16} />{lt("auto.f89bc54aef", "打开系统授权页")}</button>
+                    <ExternalLink size={16} />{lt("auto.f89bc54aef", "去系统授权页")}</button>
 
                 <div className="mt-2 flex items-center justify-center">
                     <button
@@ -91,13 +91,13 @@ export default function LitePermissionGate({ theme, onRecheck }: Props) {
                         onClick={onRecheck}
                         className="st-t-fast inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] text-[color:var(--st-t2)] transition-colors hover:bg-[var(--st-fill)] hover:text-[color:var(--st-t1)]"
                     >
-                        <RefreshCw size={13} />{lt("auto.4bbaac3770", "已授权，重新检查")}</button>
+                        <RefreshCw size={13} />{lt("auto.4bbaac3770", "已授权，点此重查")}</button>
                 </div>
 
                 <p className="mt-3 text-center text-[11px] leading-5 text-[color:var(--st-t3)]">
                     {opened
-                        ? lt("auto.de9be2de1c", "已打开系统页面，授权后返回即可")
-                        : lt("auto.5f70f80d43", "未授权前会一直停在这一页")}
+                        ? lt("auto.de9be2de1c", "系统页面已打开，授完权回来就行")
+                        : lt("auto.5f70f80d43", "没授权前会一直停在这一页")}
                 </p>
             </div>
         </div>
