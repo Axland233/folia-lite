@@ -6,7 +6,7 @@ import { useBottomLayoutTracking } from '@/hooks/useBottomLayoutTracking';
 import { useSleepTimer } from '@/hooks/useSleepTimer';
 import { resolveTextOnAccent } from '@/components/app/presentation/buildAppStyle';
 import { selectSleepTimerSnapshot, useSleepTimerStore } from '@/stores/useSleepTimerStore';
-import { control, checkForUpdate, exitLockScreen, ignoreUpdate, notifySettingsChanged, reloadOverlay, setFrameRate } from '../bridge';
+import { control, checkForUpdate, exitApp, exitLockScreen, ignoreUpdate, notifySettingsChanged, reloadOverlay, setFrameRate } from '../bridge';
 import { subscribeLiteModSettings } from './liteModSettings';
 import { useVisualizerSettingsStore } from '@/stores/useVisualizerSettingsStore';
 import { usePlayerChromeSettingsStore } from '@/stores/usePlayerChromeSettingsStore';
@@ -27,10 +27,10 @@ import { useLiteAssets } from './useLiteAssets';
 import { useLiteVideoBackground } from './liteVideoBackground';
 import LitePermissionGate from './LitePermissionGate';
 import LiteStatusToast from './LiteStatusToast';
+import { useStatusMessageStore } from '@/stores/useStatusMessageStore';
 import LiteUpdateDialog from './LiteUpdateDialog';
 import LiteRemotePage from '../pages/LiteRemotePage';
 import LiteThemeEditorHost from '../panel/LiteThemeEditorHost';
-import LiteWallPage from '../pages/LiteWallPage';
 import LitePlayerPage from '../pages/LitePlayerPage';
 import LiteLyricMatch from '../panel/LiteLyricMatch';
 
@@ -38,16 +38,13 @@ import LiteLyricMatch from '../panel/LiteLyricMatch';
 // 精简版的整页外壳：只有原版的两页——电台墙（lattice）和播放页（player）。
 // 页面里的东西全部来自 folia-major，这里只负责：轮询原生桥、把视图写回原版 store、在墙上打开播放页。
 
-type Page = 'wall' | 'player';
-
-const START_PAGE: Page = new URLSearchParams(window.location.search).get('page') === 'stage' ? 'player' : 'wall';
 const LOCK_MODE = new URLSearchParams(window.location.search).get('lock') === '1';
 const REMOTE_MODE = new URLSearchParams(window.location.search).get('page') === 'remote';
 const MATCH_ONLY = new URLSearchParams(window.location.search).get('match') === '1';
 
-const readPageFromUrl = (): Page => (
-    new URLSearchParams(window.location.search).get('page') === 'stage' ? 'player' : 'wall'
-);
+
+/** 没有接到系统媒体会话时顶部常驻的提示。 */
+const NO_TRACK_HINT = '请使用任意音乐播放器播放音乐';
 
 export default function LiteApp() {
     const model = useLiteModel();
@@ -88,9 +85,15 @@ export default function LiteApp() {
         publishLiteModLive(live as never);
         return () => clearLiteModLive(live as never);
     }, []);
-    const [page, setPage] = useState<Page>(START_PAGE);
     installAndroidBack();
-    useAndroidBack(page === 'player', () => setPage('wall'));
+    // 没有电台墙了：返回键就是退出（锁屏模式下退出锁屏）。
+    useAndroidBack(true, () => {
+        if (LOCK_MODE) {
+            exitLockScreen();
+            return;
+        }
+        exitApp();
+    });
     const promptedUpdateRef = useRef('');
     const [updateDialog, setUpdateDialog] = useState<string | null>(null);
 
@@ -190,48 +193,24 @@ export default function LiteApp() {
     // 底部胶囊/面板按窗口宽度在紧凑档和桌面档之间切，原版靠这个 hook 写进 store。
     useBottomLayoutTracking();
     // 原版组件读自己的 store：这里把桥的数据同步进去，并把当前视图写对。
-    useFoliaSync(model, page === 'player' ? 'player' : 'lattice', LOCK_MODE);
+    useFoliaSync(model, 'player', LOCK_MODE);
     // 联动副作用（智能动感 / 频谱源 / 预览时钟）收拢在 useLiteFx，每块显示歌词的 App 都要接。
     useLiteFx(model);
 
-    // 进播放页压一条历史记录，播放页的返回和 Android 返回键都能回到电台墙。
-    const navigate = (next: Page, replace = false) => {
-        setPage(next);
-        const query = new URLSearchParams(window.location.search);
-        query.set('page', next === 'player' ? 'stage' : 'wall');
-        const url = `${window.location.pathname}?${query.toString()}`;
-        if (replace) window.history.replaceState({ foliaPage: next }, '', url);
-        else window.history.pushState({ foliaPage: next }, '', url);
-    };
-    usePlayerBottomBarPositioningEntry(() => navigate('player'));
-
-    const backToWall = () => {
-        if (LOCK_MODE) {
-            exitLockScreen();
+    /*
+     * 没有接到任何正在播放的音乐时，顶部常驻一条提示（和「正在匹配最佳歌词」同一个浮层），
+     * 只要还没接上就一直显示；接上歌或者暂停了都算「解决了」，提示自己撤掉。
+     */
+    const hasTrack = Boolean(model.song);
+    useEffect(() => {
+        const store = useStatusMessageStore.getState();
+        const isNoTrackBanner = (message: { text?: string } | null) => message?.text === NO_TRACK_HINT;
+        if (hasTrack) {
+            store.setMessage(previous => (isNoTrackBanner(previous) ? null : previous));
             return;
         }
-        const state = window.history.state as { foliaPage?: Page } | null;
-        if (state?.foliaPage === 'player') window.history.back();
-        else navigate('wall', true);
-    };
-
-    useEffect(() => {
-        const onPop = () => setPage(readPageFromUrl());
-        window.addEventListener('popstate', onPop);
-        return () => window.removeEventListener('popstate', onPop);
-    }, []);
-
-    // 设置里选了「启动直接进入歌词动画」：原生打开的是 ?page=stage。给 WebView 补一条电台墙的
-    // 历史记录，播放页的返回和 Android 返回键都能回到墙，不会一按就退到后台。
-    useEffect(() => {
-        if (START_PAGE !== 'player' || LOCK_MODE) return;
-        const query = new URLSearchParams(window.location.search);
-        const playerUrl = `${window.location.pathname}?${query.toString()}`;
-        query.set('page', 'wall');
-        const wallUrl = `${window.location.pathname}?${query.toString()}`;
-        window.history.replaceState({ foliaPage: 'wall' }, '', wallUrl);
-        window.history.pushState({ foliaPage: 'player' }, '', playerUrl);
-    }, []);
+        store.setMessage(previous => (isNoTrackBanner(previous) ? previous : { type: 'info', text: NO_TRACK_HINT, persistent: true }));
+    }, [hasTrack]);
 
     // 原生 onResume 会调它：从系统授权页回来时立刻重读状态，不等下一次 700ms 轮询。
     useEffect(() => {
@@ -291,18 +270,17 @@ export default function LiteApp() {
                 // 电台墙 ↔ 播放页也走淡入淡出：以前两个页面直接互换，点开播放页像闪一下。
                 <AnimatePresence mode="wait" initial={false}>
                     <motion.div
-                        key={page === 'wall' ? 'wall' : 'player'}
+                        key="player"
                         className="absolute inset-0"
                         initial={{ opacity: 0, scale: 0.995 }}
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.995 }}
                         transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
                     >
-                        {page === 'wall' ? (
-                            <LiteWallPage model={model} onOpenPlayer={() => navigate('player')} />
-                        ) : (
-                            <LitePlayerPage model={model} onBackToWall={backToWall} lockMode={LOCK_MODE} />
-                        )}
+                        <LitePlayerPage model={model} onBackToWall={() => {
+                            if (LOCK_MODE) exitLockScreen();
+                            else exitApp();
+                        }} lockMode={LOCK_MODE} />
                     </motion.div>
                 </AnimatePresence>
             )}

@@ -58,7 +58,6 @@ export const LITE_SETTINGS: StaticSettingEntry[] = [
 
     // ── 播放与屏幕 ────────────────────────────────────────────────
     { id: 'keep-awake', labelKey: 'lite.settings.keepAwake', label: '保持屏幕常亮', path: PLAYBACK, kind: 'toggle' },
-    { id: 'start-in-player', labelKey: 'lite.settings.startInPlayer', label: '启动直接进入歌词动画', path: PLAYBACK, kind: 'toggle' },
     { id: 'lock-screen-visualizer', labelKey: 'lite.settings.lockVisualizer', label: '锁屏显示可视化', path: PLAYBACK, kind: 'toggle' },
     { id: 'double-tap-pause', labelKey: 'lite.settings.doubleTap', label: '双击暂停/播放', path: PLAYBACK, kind: 'toggle' },
     { id: 'swipe-to-skip', labelKey: 'lite.settings.swipe', label: '左右滑动切歌', path: PLAYBACK, kind: 'toggle' },
