@@ -9,7 +9,7 @@ type LiteText = Record<string, string>;
 
 export const liteLocales: Record<LiteLanguage, LiteText> = {
     'zh-CN': {
-        'noTrack.countdown': '{{seconds}} 秒后自动唤起',
+        'noTrack.autoWake': '10 秒后自动唤起',
         'noTrack.cancel': '取消',
         'noTrack.ready': '已唤起播放',
         'noTrack.idle': '请在后台播放音乐',
@@ -75,7 +75,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '读取中…',
     },
     'zh-TW': {
-        'noTrack.countdown': '{{seconds}} 秒後自動喚起',
+        'noTrack.autoWake': '10 秒後自動喚起',
         'noTrack.cancel': '取消',
         'noTrack.ready': '已喚起播放',
         'noTrack.idle': '請在背景播放音樂',
@@ -141,7 +141,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '讀取中…',
     },
     en: {
-        'noTrack.countdown': 'Auto wake in {{seconds}}s',
+        'noTrack.autoWake': 'Auto wake in 10s',
         'noTrack.cancel': 'Cancel',
         'noTrack.ready': 'Playing',
         'noTrack.idle': 'Play music in the background',
@@ -207,7 +207,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Reading…',
     },
     in: {
-        'noTrack.countdown': 'Bangkit otomatis dalam {{seconds}} dtk',
+        'noTrack.autoWake': 'Bangkit otomatis dalam 10 dtk',
         'noTrack.cancel': 'Batal',
         'noTrack.ready': 'Sudah dibangkitkan',
         'noTrack.idle': 'Putar musik di latar belakang',
@@ -273,7 +273,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Membaca…',
     },
     vi: {
-        'noTrack.countdown': 'Tự đánh thức sau {{seconds}} giây',
+        'noTrack.autoWake': 'Tự đánh thức sau 10 giây',
         'noTrack.cancel': 'Huỷ',
         'noTrack.ready': 'Đã đánh thức',
         'noTrack.idle': 'Hãy phát nhạc ở chế độ nền',

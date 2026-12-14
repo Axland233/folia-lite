@@ -1332,6 +1332,15 @@ export function openFolia() {
     }
 }
 
+/** 把精简版自己拉回前台（唤起系统播放器、接上歌之后用）。 */
+export function bringToFront() {
+    try {
+        bridge?.bringToFront?.();
+    } catch (_) {
+        // ignore
+    }
+}
+
 /* ---------------------------------------------------------------- 局域网联动 */
 
 /** 扫同一 Wi-Fi 上的电脑；扫描在原生后台跑，结果从 state().lan 里读。 */
