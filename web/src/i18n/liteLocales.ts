@@ -9,8 +9,10 @@ type LiteText = Record<string, string>;
 
 export const liteLocales: Record<LiteLanguage, LiteText> = {
     'zh-CN': {
+        'noTrack.countdown': '{{seconds}} 秒后自动唤起',
+        'noTrack.cancel': '取消',
         'noTrack.ready': '已唤起播放',
-        'noTrack.idle': '请使用任意音乐播放器播放音乐',
+        'noTrack.idle': '请在后台播放音乐',
         'noTrack.wake': '唤起操作',
         'noTrack.waking': '正在唤起系统播放器…',
         'noTrack.manual': '请手动唤起',
@@ -73,8 +75,10 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '读取中…',
     },
     'zh-TW': {
+        'noTrack.countdown': '{{seconds}} 秒後自動喚起',
+        'noTrack.cancel': '取消',
         'noTrack.ready': '已喚起播放',
-        'noTrack.idle': '請使用任意音樂播放器播放音樂',
+        'noTrack.idle': '請在背景播放音樂',
         'noTrack.wake': '喚起操作',
         'noTrack.waking': '正在喚起系統播放器…',
         'noTrack.manual': '請手動喚起',
@@ -137,8 +141,10 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '讀取中…',
     },
     en: {
+        'noTrack.countdown': 'Auto wake in {{seconds}}s',
+        'noTrack.cancel': 'Cancel',
         'noTrack.ready': 'Playing',
-        'noTrack.idle': 'Play something in any music player',
+        'noTrack.idle': 'Play music in the background',
         'noTrack.wake': 'Wake it up',
         'noTrack.waking': 'Waking the system player…',
         'noTrack.manual': 'Please wake it up manually',
@@ -201,8 +207,10 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Reading…',
     },
     in: {
+        'noTrack.countdown': 'Bangkit otomatis dalam {{seconds}} dtk',
+        'noTrack.cancel': 'Batal',
         'noTrack.ready': 'Sudah dibangkitkan',
-        'noTrack.idle': 'Putar musik di pemutar mana pun',
+        'noTrack.idle': 'Putar musik di latar belakang',
         'noTrack.wake': 'Bangkitkan',
         'noTrack.waking': 'Membangunkan pemutar sistem…',
         'noTrack.manual': 'Tolong bangkitkan secara manual',
@@ -265,8 +273,10 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Membaca…',
     },
     vi: {
+        'noTrack.countdown': 'Tự đánh thức sau {{seconds}} giây',
+        'noTrack.cancel': 'Huỷ',
         'noTrack.ready': 'Đã đánh thức',
-        'noTrack.idle': 'Hãy phát nhạc bằng trình phát bất kỳ',
+        'noTrack.idle': 'Hãy phát nhạc ở chế độ nền',
         'noTrack.wake': 'Đánh thức',
         'noTrack.waking': 'Đang đánh thức trình phát hệ thống…',
         'noTrack.manual': 'Hãy đánh thức thủ công',
