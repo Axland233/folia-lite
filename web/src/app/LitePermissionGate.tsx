@@ -62,7 +62,7 @@ export default function LitePermissionGate({ theme, onRecheck }: Props) {
                 </div>
 
                 <h1 id="lite-permission-title" className="mt-5 text-[19px] font-bold leading-6">{lt("auto.7d412a3e65", "需要通知访问权限")}</h1>
-                <p className="mt-2 text-[13px] leading-6 text-[color:var(--st-t2)]">{lt("auto.d6d128742a", "Folia-Lite 通过系统通知读取当前播放的音乐（歌名、歌手、进度、封面），\n                    才能显示电台墙、歌词和控制播放。没有这个权限，里面什么都用不了。")}</p>
+                <p className="mt-2 text-[13px] leading-6 text-[color:var(--st-t2)]">{lt("auto.d6d128742a", "Folia-Lite 通过系统通知读取当前播放的音乐（歌名、歌手、进度、封面），\n                    才能显示封面、歌词和控制播放。没有这个权限，里面什么都用不了。")}</p>
 
                 <ol className="mt-4 space-y-2.5">
                     {STEPS.map((step, index) => (

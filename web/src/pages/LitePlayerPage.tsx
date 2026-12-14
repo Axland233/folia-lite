@@ -19,6 +19,7 @@ import { useLiteFloatingControls } from '../app/useLiteFloatingControls';
 import { usePlayerBottomBarOffset } from '@/hooks/usePlayerBottomBarOffset';
 import { usePlayerChromeSettingsStore } from '@/stores/usePlayerChromeSettingsStore';
 import LitePanel from '../panel/LitePanel';
+import { LiteLyricFilterQuickAction } from '../panel/LiteLyricFilterHost';
 import LiteSubtitleSettings from '../panel/LiteSubtitleSettings';
 import LiteVisualizerPicker from '../panel/LiteVisualizerPicker';
 import LiteSleepTimer from '../panel/LiteSleepTimer';
@@ -375,7 +376,7 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
 
     return (
         <div
-            className={`lite-player absolute inset-0 overflow-hidden${hudActive ? ' hud-active' : ''}${model.state.systemBarsAlwaysVisible ? ' system-bars-visible' : ''}${uiHidden ? ' lite-ui-hidden' : ''}`}
+            className={`lite-player absolute inset-0 overflow-hidden${hudActive ? ' hud-active' : ''}${model.state.systemBarsAlwaysVisible ? ' system-bars-visible' : ''}${uiHidden ? ' lite-ui-hidden' : ''}${panelOpen ? ' lite-panel-open' : ''}`}
             style={hudActive ? { transform: 'scaleX(-1)' } : undefined}
         >
             {!hudActive && (
@@ -453,7 +454,7 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
                     aria-label={lt("auto.8c1fc13d56", "HUD 投影")}
                     tabIndex={uiHidden ? -1 : 0}
                     onClick={() => setHudActive(true)}
-                    className="lite-ui-zoom lite-chrome-item absolute right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white/60 backdrop-blur-md transition-colors hover:bg-black/50 hover:text-white active:scale-95"
+                    className="lite-hud-toggle lite-ui-zoom lite-chrome-item absolute right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white/60 backdrop-blur-md transition-colors hover:bg-black/50 hover:text-white active:scale-95"
                     style={{ top: 'calc(var(--lite-safe-top, 0px) + 12px)' }}
                 >
                     <Projector size={18} />
@@ -471,16 +472,19 @@ export default function LitePlayerPage({ model, onBackToWall, lockMode = false }
                 </div>
             )}
             {!hudActive && (
-                <LitePanel
-                    model={model}
-                    isOpen={panelOpen}
-                    onToggle={() => setPanelOpen(open => !open)}
-                    onOpenSubtitleSettings={() => setSubtitleOpen(true)}
-                    onStartHud={() => setHudActive(true)}
-                    onOpenSleepTimer={() => setSleepOpen(true)}
-                    onClosePanel={() => setPanelOpen(false)}
-                    hidePanelHandle={lockMode}
-                />
+                <>
+                    <LiteLyricFilterQuickAction />
+                    <LitePanel
+                        model={model}
+                        isOpen={panelOpen}
+                        onToggle={() => setPanelOpen(open => !open)}
+                        onOpenSubtitleSettings={() => setSubtitleOpen(true)}
+                        onStartHud={() => setHudActive(true)}
+                        onOpenSleepTimer={() => setSleepOpen(true)}
+                        onClosePanel={() => setPanelOpen(false)}
+                        hidePanelHandle={lockMode}
+                    />
+                </>
             )}
             {subtitleOpen && !hudActive && (
                 <LiteSubtitleSettings theme={model.theme} onClose={() => setSubtitleOpen(false)} />

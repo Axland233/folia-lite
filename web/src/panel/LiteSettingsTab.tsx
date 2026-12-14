@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignJustify, Captions, Check, ChevronRight, Languages, Maximize2, Projector, RotateCcw, Search, SlidersHorizontal, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
+import { AlignJustify, Captions, Check, ChevronRight, Languages, Maximize2, Projector, RotateCcw, Search, SlidersHorizontal, Trash2, Type, Volume2, VolumeX, WholeWord, Activity, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { VisualizerBackgroundMode, VisualizerMode } from '@/types';
 import { Segmented } from '@/components/modal/settings/kit';
@@ -868,7 +868,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     };
 
     return (
-        <div>
+        <div className="lite-settings-content">
+            <div className="lite-settings-top">
             <PanelRow
                 label={(
                     <span className="inline-flex items-center gap-1.5">
@@ -928,7 +929,19 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                     <div className="mt-1 rounded-lg bg-[var(--st-fill)] px-3 py-2 text-[11px] leading-4 text-[color:var(--st-t2)]">{searchHint}</div>
                 )}
             </div>
+            {/* 横屏设置页会藏掉歌曲头，关闭入口就放在这行的最右边。 */}
+            <button
+                type="button"
+                className="lite-settings-close"
+                aria-label={lt('auto.6c14bd7f6f', '关闭')}
+                onClick={onClosePanel}
+            >
+                <X size={16} />
+            </button>
+            </div>
 
+            <div className="lite-settings-columns">
+            <div className="lite-settings-col lite-settings-col--look">
                 <SceneRow
                     open={scenePickerOpen}
                     onOpenChange={setScenePickerOpen}
@@ -1104,7 +1117,9 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         <Maximize2 size={15} />
                     </PanelIconButton>
                 </PanelRow>
+            </div>
 
+            <div className="lite-settings-col lite-settings-col--settings">
             <SettingsSection title={t('lite.settings.playbackSection')}>
                 <PanelRow label={t('lite.settings.autoWakeOnStart')} hint={t('lite.settings.autoWakeOnStartHint')}>
                     <Toggle
@@ -1954,6 +1969,8 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 </PanelRow>
                 {fontOpen && <LiteFontSettings onClose={() => setFontOpen(false)} />}
             </SettingsSection>
+            </div>
+            </div>
             {appFilterKind && createPortal(
                 <LiteAppFilter kind={appFilterKind} title={appFilterKind === 'overlay' ? lt("auto.1727a144e2", "悬浮窗") : lt("auto.4acf1a0a47", "妙控窗")} onClose={() => {
                     setAppFilter(appFilterKind, true, getAppFilter(appFilterKind).packages, getAppFilter(appFilterKind).mode ?? 'allow');

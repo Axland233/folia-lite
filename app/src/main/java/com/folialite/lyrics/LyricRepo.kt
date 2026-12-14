@@ -40,6 +40,12 @@ object LyricRepo {
     @Volatile var doc: LyricDoc? = null
         private set
     @Volatile var revision: Int = 0
+
+    /** 过滤规则（网页通过 bridge.setLyricFilter 推过来）。 */
+    @Volatile private var filterSettings = LyricFilterSettings()
+
+    /** 过滤之前的文档；doc 永远是它套上规则之后的那份。 */
+    private var rawDoc: LyricDoc? = null
         private set
     @Volatile var status: String = "等待播放"
         private set
@@ -119,6 +125,7 @@ object LyricRepo {
 
     private fun clear(reason: String) {
         doc = null
+        rawDoc = null
         manual = false
         status = reason
         matchedKey = ""
@@ -301,10 +308,12 @@ object LyricRepo {
             if (aiEligible) {
                 val cleaned = aiExtractTrack(track)
                 if (cleaned.notSong) {
-                    status = "这个不是歌曲，无法匹配"
-                    matching = false
-                    revision++
-                    notifyListeners()
+                    if (isStillCurrentTrack(track.key)) {
+                        status = "这个不是歌曲，无法匹配"
+                        matching = false
+                        revision++
+                        notifyListeners()
+                    }
                     return@execute
                 }
                 val searchTrack = cleaned.track ?: track
@@ -331,10 +340,12 @@ object LyricRepo {
                     setDoc(ctx, cached, track.key, false)
                     return@execute
                 }
-                status = "未找到歌词"
-                matching = false
-                revision++
-                notifyListeners()
+                if (isStillCurrentTrack(track.key)) {
+                    status = "未找到歌词"
+                    matching = false
+                    revision++
+                    notifyListeners()
+                }
                 return@execute
             }
             /*
@@ -707,12 +718,25 @@ object LyricRepo {
     }
 
     /** 返回是否真的把这份文档装上了（空歌词、被手动/远端锁挡掉都算没装上）。 */
+    /** 这次匹配结果对应的是不是当前还在播的那首。 */
+    private fun isStillCurrentTrack(trackKey: String): Boolean = MediaRepo.current?.key == trackKey
+
     private fun setDoc(
         ctx: Context,
         result: LyricDoc,
         trackKey: String,
         manualMatch: Boolean,
     ): Boolean {
+        /*
+         * 切歌太快时，上一首的搜索结果会在这时候才回来。它不属于现在的歌，不能套到屏幕上；
+         * 顺手确认当前这首是不是还没开始匹配（切歌 8 秒内的同 App 快速切歌会跳过自动匹配），
+         * 没匹配就让它重新匹配一次。
+         */
+        if (!isStillCurrentTrack(trackKey)) {
+            val now = MediaRepo.current
+            if (now != null && matchedKey != now.key) matchAuto(now)
+            return false
+        }
         // 手动匹配是用户明确选的，不让自动结果覆盖；电脑屏幕上那份除外（联动时以电脑为准）。
         if (!manualMatch && manual && result.source != REMOTE_SOURCE) return false
         // 电脑发来的那份更准：本地在线匹配的迟到结果不许盖掉它。
@@ -726,7 +750,8 @@ object LyricRepo {
             notifyListeners()
             return false
         }
-        doc = clean
+        rawDoc = clean
+        doc = LyricFilter.apply(clean, filterSettings)
         manual = manualMatch
         matching = false
         status = buildString {
@@ -1092,6 +1117,35 @@ object LyricRepo {
         return lines
     }
 
+    /** 网页推来新的过滤规则：重新过滤现有文档，版本号加一，所有界面一起换。 */
+    fun setFilter(json: String?) {
+        val next = LyricFilter.parse(json)
+        if (next == filterSettings) return
+        filterSettings = next
+        val raw = rawDoc ?: return
+        doc = LyricFilter.apply(raw, next)
+        revision++
+        notifyListeners()
+    }
+
+    /** 过滤之前的文档（歌词过滤窗口的预览要用它，不然被删掉的行看不见）。 */
+    fun rawDocJson(): String {
+        val raw = rawDoc
+        return JSONObject().apply {
+            put("rev", revision)
+            put("trackKey", currentTrack?.key ?: "")
+            put("wordLevel", raw?.wordLevel ?: false)
+            put("lines", if (raw == null) JSONArray() else linesToJson(raw.lines))
+        }.toString()
+    }
+
+    /** 重新匹配当前正在播的这一首（丢掉旧文档，重新走一遍自动匹配）。 */
+    fun retryCurrent() {
+        val track = MediaRepo.current ?: return
+        matchedKey = ""
+        matchAuto(track)
+    }
+
     fun hasLyrics(): Boolean = doc?.lines?.isNotEmpty() == true
 
     fun docJson(): String {
@@ -1105,6 +1159,7 @@ object LyricRepo {
             put("matching", matching)
             put("offset", Prefs.lyricOffsetMs)
             put("wordLevel", currentDoc?.wordLevel ?: false)
+            put("trackKey", currentTrack?.key ?: "")
             put("lines", if (currentDoc == null) JSONArray() else linesToJson(currentDoc.lines))
         }.toString()
     }

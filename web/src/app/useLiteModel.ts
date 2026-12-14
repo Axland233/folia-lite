@@ -18,7 +18,9 @@ import { applyLyricStaffPolicy } from '@/utils/lyrics/staffCreditsPolicy';
 import { useLyricSettingsStore } from '@/stores/useLyricSettingsStore';
 import {
     readLyric,
+    readLyricRaw,
     readState,
+    retryLyric,
     type LineData,
     type LyricData as NativeLyricData,
     type StateData,
@@ -39,6 +41,8 @@ export type LiteModel = {
     /** 墙上只有正在播放的这一首；上一首/下一首用控制条切。 */
     queue: SongResult[];
     lyrics: LyricData | null;
+    /** 过滤规则跑之前的歌词：歌词过滤窗口的预览与「删除 N 行」要用它，否则被删的行再也看不见。 */
+    sourceLyrics: LyricData | null;
     lines: Line[];
     currentLineIndex: number;
     playerState: PlayerState;
@@ -246,7 +250,16 @@ export function useLiteModel(): LiteModel {
 
     const song = useMemo(() => toSong(state.track), [state.track?.key, state.track?.title, state.track?.artist, state.track?.album, state.track?.duration, state.track?.cover]);
     const queue = useMemo<SongResult[]>(() => (song ? [song] : []), [song]);
-    // 上游「歌词过滤」的规则与制作人员信息策略：和播放页一致，在把歌词交给舞台之前先过一遍。
+    // 过滤前的原始文档只给「歌词过滤」窗口的预览用（被删掉的行也就能看见）。
+    const sourceLyrics = useMemo(
+        () => toFoliaLyric(readLyricRaw(), song?.name ?? '', song?.artists?.[0]?.name ?? ''),
+        [nativeLyric.rev, song?.name, song?.artists?.[0]?.name],
+    );
+    /*
+     * 过滤同时在原生做（LyricRepo + LyricFilter，广播给悬浮窗/锁屏/联动），这里再用上游那份实现
+     * 过一遍：两边对同一份规则是一致的，重复过滤是幂等的，保证屏幕和「歌词过滤」窗口算出来的
+     * 删除结果完全一样。
+     */
     const lyricLineRules = useLyricSettingsStore(state => state.lyricLineRules);
     const lyricStaffPolicy = useLyricSettingsStore(state => state.lyricStaffPolicy);
     const lyricStaffMinDwellSeconds = useLyricSettingsStore(state => state.lyricStaffMinDwellSeconds);
@@ -334,6 +347,12 @@ export function useLiteModel(): LiteModel {
         // 歌词文档可能很大：只有原生说它有新版本时才重新取、重新解析。
         if (next.lyricRev !== lyricRef.current.rev) {
             const nextLyric = readLyric();
+            // 切歌太快时拿到的是上一首的歌词（trackKey 对不上）：丢掉它，并让原生重新匹配
+            // 当前这首，别把旧歌词套在新歌上。
+            if (nextLyric.trackKey && key && nextLyric.trackKey !== key) {
+                retryLyric();
+                return;
+            }
             lyricRef.current = nextLyric;
             setNativeLyric(nextLyric);
         }
@@ -442,6 +461,7 @@ export function useLiteModel(): LiteModel {
         song,
         queue,
         lyrics,
+        sourceLyrics,
         lines,
         currentLineIndex,
         playerState,

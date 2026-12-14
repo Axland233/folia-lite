@@ -879,3 +879,144 @@ input[type='range'],
     animation: lite-setting-flash 1.15s ease-out;
     border-radius: 12px;
 }
+
+/* 面板头部包一层，横屏抽屉时右上角放关闭按钮；默认不显示，竖屏仍用右下角那颗把手。 */
+.lite-panel-header {
+    position: relative;
+}
+.lite-panel-close,
+.lite-settings-close {
+    display: none;
+}
+
+/* 横屏矮窗口（手机横屏）：播放条挂的控制面板改成右侧整高抽屉。
+   以前面板只长在播放胶囊和把手上面的一小截里，横屏只有两三百像素高，设置页看不到几行；
+   现在按视口铺高，设置页再分成两列（外观 / 其余设置），一屏能看的东西多一倍左右。 */
+@media (orientation: landscape) and (max-height: 600px) {
+    /* 面板外壳原本是右下角 absolute，改成整块右侧抽屉。左边留 64px 给返回键。 */
+    .lite-panel:has([data-testid='unified-panel-surface']) > div {
+        position: fixed !important;
+        inset:
+            max(8px, env(safe-area-inset-top))
+            max(8px, env(safe-area-inset-right))
+            max(8px, env(safe-area-inset-bottom))
+            max(64px, calc(env(safe-area-inset-left) + 64px)) !important;
+        z-index: 70 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-end !important;
+        justify-content: flex-start !important;
+        pointer-events: none;
+    }
+
+    /* 紧凑档挂在胶囊右端的那段 translate 会把这个抽屉带偏，也会成为 fixed 的参照。 */
+    .lite-panel .dock-companion--panel-surface {
+        translate: none !important;
+        transition: none !important;
+        width: 100% !important;
+        height: 100% !important;
+        display: flex !important;
+        justify-content: flex-end !important;
+        align-items: flex-start !important;
+    }
+
+    .lite-panel .dock-companion--panel-surface > [data-testid='unified-panel-surface'] {
+        width: 100% !important;
+        max-width: 480px !important;
+        max-height: 100% !important;
+        margin-bottom: 0 !important;
+        --pn-under: 0px !important;
+        /* 封面页的 header 只能用「抽屉高度 - 上下内边距 - 底部页签行」这么多，
+           之前直接给整屏高度，封面把页签行挤到下面、要下滑才看得到按钮。 */
+        --pn-room: calc(100dvh - 88px) !important;
+        --pn-tab-room: calc(100dvh - 157px) !important;
+    }
+
+    /* 设置页需要两列，面板给它更宽。 */
+    .lite-panel--settings .dock-companion--panel-surface > [data-testid='unified-panel-surface'] {
+        max-width: 780px !important;
+    }
+
+    /* 抽屉打开时原来的把手/胶囊会被盖住：把手藏掉，关闭按钮放到面板右上角。 */
+    .lite-panel:has([data-testid='unified-panel-surface']) [data-testid='panel-toggle'] {
+        display: none !important;
+    }
+    .lite-panel-close {
+        display: grid;
+        position: absolute;
+        top: 0;
+        right: 0;
+        z-index: 5;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 10px;
+        color: var(--st-t2, rgba(255, 255, 255, 0.62));
+        background: var(--st-fill, rgba(255, 255, 255, 0.08));
+    }
+    .lite-panel-close:active {
+        background: var(--st-fill2, rgba(255, 255, 255, 0.15));
+    }
+
+    /* 设置页横屏：歌曲头（48px）直接让位给设置内容，关闭按钮并入顶部一行。
+       语言、搜索、关闭排成一行，剩下的高度全都给两列设置。 */
+    .lite-panel--settings .lite-panel-header {
+        display: none !important;
+    }
+    .lite-settings-top {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px;
+        column-gap: 12px;
+        align-items: center;
+    }
+    .lite-settings-top > div[role='group'] {
+        min-height: 0;
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+    /* 语言行的说明在半宽里会折成三行，横屏只留一行（当前语言在下拉框里已经能看到）。 */
+    .lite-settings-top > div[role='group'] > div:first-child > div + div {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+    .lite-settings-top > [data-lite-search] {
+        margin: 0 !important;
+    }
+    .lite-settings-close {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 10px;
+        color: var(--st-t2, rgba(255, 255, 255, 0.62));
+        background: var(--st-fill, rgba(255, 255, 255, 0.08));
+    }
+    .lite-settings-close:active {
+        background: var(--st-fill2, rgba(255, 255, 255, 0.15));
+    }
+
+    /* 抽屉打开时底部的播放胶囊和右上角 HUD 让位，免得从面板边缘露出来。 */
+    .lite-player.lite-panel-open [data-ponder='player-bar'],
+    .lite-player.lite-panel-open .lite-hud-toggle {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    /* 设置页横屏两列：左边是外观（歌词样式/背景/字幕/HUD），右边是其余设置。 */
+    .lite-settings-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        column-gap: 16px;
+        align-items: start;
+    }
+    .lite-settings-col {
+        min-width: 0;
+    }
+
+    /* 设置分区弹窗横屏时也放宽一点，矮窗口里高度铺满。 */
+    .lite-overlay .st-window {
+        max-width: 760px !important;
+        max-height: calc(100dvh - 16px) !important;
+    }
+}

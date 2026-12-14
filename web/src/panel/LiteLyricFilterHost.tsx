@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { LyricData } from '@/types';
 import LyricFilterSettingsModal from '@/components/modal/LyricFilterSettingsModal';
 import { useLyricSettingsStore } from '@/stores/useLyricSettingsStore';
 import { setStatusMessage } from '@/stores/useStatusMessageStore';
+import { Filter } from 'lucide-react';
 import { lt } from '../i18n/liteT';
 
 // src/panel/LiteLyricFilterHost.tsx
@@ -61,5 +62,41 @@ export default function LiteLyricFilterHost({ lyrics, songTitle }: { lyrics: Lyr
             }}
         />,
         document.body,
+    );
+}
+
+
+/**
+ * 「歌词过滤」入口：portal 进胶囊展开后那一排快捷按钮的末尾，和它们同一行、同一尺寸。
+ * 那一排没展开时什么也不画（入口在设置 → 性能与歌词 里也有一个）。
+ */
+export function LiteLyricFilterQuickAction() {
+    const [row, setRow] = useState<HTMLElement | null>(null);
+
+    useEffect(() => {
+        const find = () => {
+            const group = document.querySelector('[data-testid="capsule-quick-actions"] [role="group"]');
+            setRow(group instanceof HTMLElement ? group : null);
+        };
+        find();
+        const observer = new MutationObserver(find);
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+        return () => observer.disconnect();
+    }, []);
+
+    if (!row) return null;
+
+    const label = lt('settings.lyricFilter', '歌词过滤');
+    return createPortal(
+        <button
+            type="button"
+            onClick={() => openLiteLyricFilter()}
+            title={label}
+            aria-label={label}
+            className="rounded-full p-3 opacity-70 transition-colors hover:bg-current/10 hover:opacity-100"
+        >
+            <Filter size={20} />
+        </button>,
+        row,
     );
 }

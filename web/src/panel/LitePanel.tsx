@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Boxes, Disc, FileText, Info, ListMusic, Settings, Sparkles } from 'lucide-react';
+import { Boxes, Disc, FileText, Info, ListMusic, Settings, Sparkles, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import PanelShell from '@/components/panelTab/shell/PanelShell';
 import PanelHandle from '@/components/panelTab/shell/PanelHandle';
@@ -16,6 +16,7 @@ import { useAndroidBack } from '../app/androidBack';
 import LiteModsTab from './LiteModsTab';
 import LiteQueueTab from './LiteQueueTab';
 import LiteErrorBoundary from './LiteErrorBoundary';
+import { lt } from '../i18n/liteT';
 
 // src/panel/LitePanel.tsx
 // 播放页右下那块面板：外壳、歌曲头、页签行、圆形把手全部是原版 panelTab/shell 的组件，
@@ -60,7 +61,7 @@ export default function LitePanel({ model, isOpen, onToggle, onOpenSubtitleSetti
     ];
 
     return (
-        <div className="lite-panel lite-ui-zoom">
+        <div className={`lite-panel lite-ui-zoom lite-panel--${tab}${isOpen ? ' lite-panel--open' : ''}`}>
             <PanelShell
                 isOpen={isOpen}
                 hasHandle
@@ -69,24 +70,35 @@ export default function LitePanel({ model, isOpen, onToggle, onOpenSubtitleSetti
                 theme={model.theme}
                 isDaylight={false}
                 header={(
-                    <SongHeader
-                        isBig={isCover}
-                        currentSong={model.song}
-                        coverUrl={model.coverUrl}
-                        like={like}
-                        onShowCover={() => setTab('cover')}
-                    >
-                        <SongCredits
+                    <div className="lite-panel-header">
+                        <SongHeader
+                            isBig={isCover}
                             currentSong={model.song}
-                            onAlbumSelect={() => {}}
-                            onSelectArtist={() => {}}
-                            onOpenCurrentLocalAlbum={() => {}}
-                            onOpenCurrentLocalArtist={() => {}}
-                            onOpenCurrentNavidromeAlbum={() => {}}
-                            onOpenCurrentNavidromeArtist={() => {}}
-                            onCopySongInfoSuccess={() => {}}
-                        />
-                    </SongHeader>
+                            coverUrl={model.coverUrl}
+                            like={like}
+                            onShowCover={() => setTab('cover')}
+                        >
+                            <SongCredits
+                                currentSong={model.song}
+                                onAlbumSelect={() => {}}
+                                onSelectArtist={() => {}}
+                                onOpenCurrentLocalAlbum={() => {}}
+                                onOpenCurrentLocalArtist={() => {}}
+                                onOpenCurrentNavidromeAlbum={() => {}}
+                                onOpenCurrentNavidromeArtist={() => {}}
+                                onCopySongInfoSuccess={() => {}}
+                            />
+                        </SongHeader>
+                        {/* 横屏矮窗口里面板改成整高抽屉，原先把手的关闭按钮会被面板盖住，这里补一颗。 */}
+                        <button
+                            type="button"
+                            className="lite-panel-close"
+                            aria-label={lt('auto.6c14bd7f6f', '关闭')}
+                            onClick={onClosePanel}
+                        >
+                            <X size={16} />
+                        </button>
+                    </div>
                 )}
                 dock={<TabDock tabs={tabs} currentTab={tab} onTabChange={setTab} />}
                 handle={(

@@ -32,8 +32,12 @@ object MediaRepo {
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private val coverCache = LruCache<String, String>(8)
 
-    /** 一次唤起最多试几个 App。 */
-    private val CALL_WAKE_MAX_ATTEMPTS = 4
+    /** 唤起后补点播放键的总时长和间隔：有些播放器带开屏广告，要等几秒才有会话。 */
+    private val WAKE_RETRY_MS = 5_000L
+    private val WAKE_RETRY_INTERVAL_MS = 500L
+
+    /** 每开始一轮新的唤起就 +1；上一轮的定时重试看到数字变了就停。 */
+    private var wakeAttempt = 0
 
     /** 常见音乐 App（国内靠前）：没有活动会话、也没有「上次放歌的 App」时按这个顺序试。 */
     private val KNOWN_MUSIC_PACKAGES = listOf(
@@ -247,6 +251,9 @@ object MediaRepo {
      */
     fun resumeSystemPlayback(): Boolean {
         val ctx = context ?: return false
+        // 通知使用权没给时读不到任何媒体会话，也不该替用户去拉起别的音乐 App；
+        // 授权成功后网页侧会再试一次。
+        if (!hasNotificationAccess(ctx)) return false
         val manager = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
         val active = try {
             manager?.getActiveSessions(component(ctx)).orEmpty()
@@ -265,9 +272,11 @@ object MediaRepo {
                 ?: active.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
                 ?: active.firstOrNull()
         }
+        val attempt = ++wakeAttempt
         if (target != null) {
             runCatching { target.transportControls.play() }
-            main.postDelayed({ pollOnce() }, 150)
+            main.post { pollOnce() }
+            scheduleWakeRetries(attempt, target.packageName)
             return true
         }
 
@@ -278,47 +287,54 @@ object MediaRepo {
             audio?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
             audio?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
         }
-        // 先拉「上次放歌的 App」；没有记录或没起来，就按内置的主流音乐 App 列表挨个试。
-        val launched = launchMusicApp(preferred) || launchKnownMusicApp(0)
-        main.postDelayed({
-            playActiveSession(if (fixed) preferred else null)
-            pollOnce()
-        }, if (launched) 1400 else 800)
+        // 只拉起一个目标 App（固定唤醒 > 上次放歌的 App > 内置列表第一个装了的），
+        // 不再因为启动慢就接着拉下一个，免得一次唤起同时打开两个音乐 App。
+        val pkg = pickWakeApp(ctx, preferred)
+        if (pkg != null) launchMusicApp(pkg)
+        main.post { pollOnce() }
+        scheduleWakeRetries(attempt, pkg)
         return true
     }
 
     /**
-     * 按内置列表把已安装的音乐 App 挨个拉起来，直到其中一个有了可播的会话。
-     * 一次唤起最多试 CALL_WAKE_MAX_ATTEMPTS 个，免得把一圈 App 全点开。
+     * 唤起后每 0.5 秒补一次播放键，最多 5 秒；只点这一个目标 App，不再拉起别的 App。
+     * 有开屏广告 / 启动慢的音乐 App 要过几秒才会交出会话，这段时间先别把界面拉回前台。
      */
-    private fun launchKnownMusicApp(startIndex: Int): Boolean {
-        val ctx = context ?: return false
-        if (startIndex >= CALL_WAKE_MAX_ATTEMPTS) return false
+    private fun scheduleWakeRetries(attempt: Int, packageName: String?) {
+        val startedAt = SystemClock.elapsedRealtime()
+        fun retry() {
+            if (attempt != wakeAttempt) return
+            val ctx = context ?: return
+            if (anySessionPlaying(ctx)) {
+                main.post { pollOnce() }
+                return
+            }
+            playActiveSession(packageName)
+            main.post { pollOnce() }
+            if (SystemClock.elapsedRealtime() - startedAt < WAKE_RETRY_MS) {
+                main.postDelayed({ retry() }, WAKE_RETRY_INTERVAL_MS)
+            }
+        }
+        main.postDelayed({ retry() }, 350L)
+    }
+
+    private fun anySessionPlaying(ctx: Context): Boolean {
+        val manager = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return false
+        val active = runCatching { manager.getActiveSessions(component(ctx)) }.getOrDefault(emptyList())
+        return active.any { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+    }
+
+    /** 选一个要拉起的 App：固定唤醒 > 上次放歌的 App > 内置列表；只选第一个装了的。 */
+    private fun pickWakeApp(ctx: Context, preferred: String?): String? {
+        val pm = ctx.packageManager
         val candidates = buildList {
+            preferred?.takeIf { it.isNotBlank() }?.let { add(it) }
             (Prefs.lastMusicPackage ?: "").takeIf { it.isNotBlank() }?.let { add(it) }
             addAll(KNOWN_MUSIC_PACKAGES)
         }.distinct().filter { it != ctx.packageName }
-        val pm = ctx.packageManager
-        var index = startIndex
-        while (index < candidates.size) {
-            val pkg = candidates[index]
-            val intent = runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()
-            if (intent != null) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                val started = runCatching { ctx.startActivity(intent); true }.getOrDefault(false)
-                if (started) {
-                    main.postDelayed({
-                        val played = playActiveSession(pkg)
-                        pollOnce()
-                        // 起来的这个没有可播会话：再试下一个。
-                        if (!played) launchKnownMusicApp(index + 1)
-                    }, 1500)
-                    return true
-                }
-            }
-            index += 1
+        return candidates.firstOrNull { pkg ->
+            runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull() != null
         }
-        return false
     }
 
     private fun isPlayable(controller: MediaController): Boolean {

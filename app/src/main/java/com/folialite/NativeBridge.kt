@@ -740,6 +740,22 @@ class NativeBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun resumeSystemPlayback(): Boolean = MediaRepo.resumeSystemPlayback()
 
+    /** 歌词过滤规则：网页改了规则就推给原生，由原生统一过滤并广播。 */
+    @JavascriptInterface
+    fun setLyricFilter(json: String) {
+        com.folialite.lyrics.LyricRepo.setFilter(json)
+    }
+
+    /** 过滤之前的歌词（歌词过滤窗口的预览用）。 */
+    @JavascriptInterface
+    fun lyricRaw(): String = com.folialite.lyrics.LyricRepo.rawDocJson()
+
+    /** 重新匹配当前这首歌的歌词（网页发现歌词的曲目 key 对不上时用）。 */
+    @JavascriptInterface
+    fun retryLyric() {
+        com.folialite.lyrics.LyricRepo.retryCurrent()
+    }
+
     @JavascriptInterface
     fun setHudMode(enabled: Boolean) {
         activity.setHudMode(enabled)

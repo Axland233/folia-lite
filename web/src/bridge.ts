@@ -181,6 +181,8 @@ export type WordData = { t: string; s: number; e: number };
 export type LineData = { s: number; e: number; t: string; tr?: string; ro?: string; w?: WordData[] };
 export type LyricData = {
     rev: number;
+    /** 这份歌词对应哪首歌（原生给的曲目 key）；对不上说明是上一首的迟到结果。 */
+    trackKey?: string;
     source: string;
     manual: boolean;
     matching: boolean;
@@ -289,6 +291,9 @@ type NativeBridge = {
     /** 系统级 Toast：贴在别的 App 上的窗口出错时用来提示，不画自己的错误页。 */
     toast?: (text: string) => void;
     resumeSystemPlayback?: () => boolean;
+    retryLyric?: () => void;
+    setLyricFilter?: (json: string) => void;
+    lyricRaw?: () => string;
     setHudMode?: (enabled: boolean) => void;
     openPermission?: (kind: string) => void;
     startSearch?: (query: string) => number;
@@ -1280,6 +1285,35 @@ export function copyText(text: string) {
 }
 
 /** 没有歌曲时让系统恢复上次播放；返回是否找到了可恢复的会话 / 发出了播放键。 */
+/** 让原生重新匹配当前这首歌的歌词。 */
+/** 把歌词过滤规则推给原生（原生统一过滤，所有界面共用一份）。 */
+export function setLyricFilter(json: string) {
+    try {
+        bridge?.setLyricFilter?.(json);
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 过滤之前的歌词（歌词过滤窗口预览用）。 */
+export function readLyricRaw(): LyricData {
+    try {
+        const raw = bridge?.lyricRaw?.();
+        if (!raw) return { rev: 0, source: '', manual: false, matching: false, offset: 0, wordLevel: false, lines: [] };
+        return JSON.parse(raw) as LyricData;
+    } catch (_) {
+        return { rev: 0, source: '', manual: false, matching: false, offset: 0, wordLevel: false, lines: [] };
+    }
+}
+
+export function retryLyric() {
+    try {
+        bridge?.retryLyric?.();
+    } catch (_) {
+        // ignore
+    }
+}
+
 export function resumeSystemPlayback(): boolean {
     if (!bridge?.resumeSystemPlayback) return false;
     try {

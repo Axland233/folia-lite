@@ -29,6 +29,7 @@ import LitePermissionGate from './LitePermissionGate';
 import LiteStatusToast from './LiteStatusToast';
 import { useLiteNoTrackBanner } from './useLiteNoTrackBanner';
 import LiteLyricFilterHost from '../panel/LiteLyricFilterHost';
+import { useLiteLyricFilterSync } from './useLiteLyricFilterSync';
 import LiteUpdateDialog from './LiteUpdateDialog';
 import LiteRemotePage from '../pages/LiteRemotePage';
 import LiteThemeEditorHost from '../panel/LiteThemeEditorHost';
@@ -196,8 +197,16 @@ export default function LiteApp() {
     useLiteFx(model);
 
     // 没有接到任何正在播放的音乐时，顶部挂原版那张倒计时卡：10 秒不取消就自动唤起系统播放器。
+    // 通知使用权还没给的时候读不到媒体会话，提示和自动唤起都要等授权成功之后再开始。
     const hasTrack = Boolean(model.song);
-    useLiteNoTrackBanner(hasTrack, model.playerState === 'PLAYING', Boolean(model.state.autoWakeOnStart));
+    useLiteNoTrackBanner(
+        hasTrack,
+        model.playerState === 'PLAYING',
+        Boolean(model.state.autoWakeOnStart),
+        Boolean(model.state.notificationAccess),
+    );
+    // 歌词过滤规则推给原生：所有界面共用原生过滤后的那一份。
+    useLiteLyricFilterSync();
 
     // 原生 onResume 会调它：从系统授权页回来时立刻重读状态，不等下一次 700ms 轮询。
     useEffect(() => {
@@ -284,7 +293,7 @@ export default function LiteApp() {
                 onSaveCustomTheme={model.themeController.saveCustomTheme}
             />
             <LiteStatusToast />
-            <LiteLyricFilterHost lyrics={model.lyrics} songTitle={model.song?.name ?? null} />
+            <LiteLyricFilterHost lyrics={model.sourceLyrics} songTitle={model.song?.name ?? null} />
         </div>
     );
 }
