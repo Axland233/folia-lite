@@ -17,6 +17,15 @@ Folia 的安卓精简版。
   <img src="docs/screenshots/lyrics-match.webp" width="620" alt="歌词匹配">
 </p>
 
+## 悬浮窗
+
+悬浮窗是一层独立的歌词舞台，直接叠在桌面或其他 App 上，触摸穿透，不会挡住下面的操作。歌词和媒体卡片两种样式都在；透明度、显示范围（所有应用 / 仅桌面）和黑白名单都能在设置里改。
+
+<p align="center">
+  <img src="docs/screenshots/overlay-lyrics.webp" width="250" alt="桌面上的悬浮歌词">
+  <img src="docs/screenshots/overlay-card.webp" width="520" alt="悬浮窗媒体卡片">
+</p>
+
 ## 能做什么
 
 - **播放页**：打开 App 直接进播放页，没有电台墙；左上角返回就是退出。点空白可以把整套界面收起来，再点一下放回来。右上角的 HUD 投影会镜像画面、拉满亮度并隐藏所有 UI，双击退出。
