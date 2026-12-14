@@ -9,6 +9,11 @@ type LiteText = Record<string, string>;
 
 export const liteLocales: Record<LiteLanguage, LiteText> = {
     'zh-CN': {
+        'noTrack.idle': '请使用任意音乐播放器播放音乐',
+        'noTrack.wake': '唤起操作',
+        'noTrack.waking': '正在唤起系统播放器…',
+        'noTrack.manual': '请手动唤起',
+        'noTrack.retry': '重新唤起',
         'fatal.failed': '界面加载失败，可能是一次性错误。',
         'fatal.reload': '重新加载',
         'match.failed': '歌词匹配窗口加载失败，请返回后重试。',
@@ -67,6 +72,11 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '读取中…',
     },
     'zh-TW': {
+        'noTrack.idle': '請使用任意音樂播放器播放音樂',
+        'noTrack.wake': '喚起操作',
+        'noTrack.waking': '正在喚起系統播放器…',
+        'noTrack.manual': '請手動喚起',
+        'noTrack.retry': '重新喚起',
         'fatal.failed': '介面載入失敗，可能是一次性錯誤。',
         'fatal.reload': '重新載入',
         'match.failed': '歌詞匹配視窗載入失敗，請返回後重試。',
@@ -125,6 +135,11 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '讀取中…',
     },
     en: {
+        'noTrack.idle': 'Play something in any music player',
+        'noTrack.wake': 'Wake it up',
+        'noTrack.waking': 'Waking the system player…',
+        'noTrack.manual': 'Please wake it up manually',
+        'noTrack.retry': 'Try again',
         'fatal.failed': 'The interface failed to load. This may be a one-off error.',
         'fatal.reload': 'Reload',
         'match.failed': 'The lyric match window failed to load. Go back and try again.',
@@ -183,6 +198,11 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Reading…',
     },
     in: {
+        'noTrack.idle': 'Putar musik di pemutar mana pun',
+        'noTrack.wake': 'Bangkitkan',
+        'noTrack.waking': 'Membangunkan pemutar sistem…',
+        'noTrack.manual': 'Tolong bangkitkan secara manual',
+        'noTrack.retry': 'Coba lagi',
         'fatal.failed': 'Antarmuka gagal dimuat. Ini mungkin kesalahan sementara.',
         'fatal.reload': 'Muat ulang',
         'match.failed': 'Jendela pencocokan lirik gagal dimuat. Kembali dan coba lagi.',
@@ -241,6 +261,11 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Membaca…',
     },
     vi: {
+        'noTrack.idle': 'Hãy phát nhạc bằng trình phát bất kỳ',
+        'noTrack.wake': 'Đánh thức',
+        'noTrack.waking': 'Đang đánh thức trình phát hệ thống…',
+        'noTrack.manual': 'Hãy đánh thức thủ công',
+        'noTrack.retry': 'Thử lại',
         'fatal.failed': 'Giao diện tải thất bại. Đây có thể là lỗi tạm thời.',
         'fatal.reload': 'Tải lại',
         'match.failed': 'Cửa sổ ghép lời không tải được. Hãy quay lại và thử lại.',

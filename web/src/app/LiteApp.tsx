@@ -27,7 +27,7 @@ import { useLiteAssets } from './useLiteAssets';
 import { useLiteVideoBackground } from './liteVideoBackground';
 import LitePermissionGate from './LitePermissionGate';
 import LiteStatusToast from './LiteStatusToast';
-import { useStatusMessageStore } from '@/stores/useStatusMessageStore';
+import { useLiteNoTrackBanner } from './useLiteNoTrackBanner';
 import LiteUpdateDialog from './LiteUpdateDialog';
 import LiteRemotePage from '../pages/LiteRemotePage';
 import LiteThemeEditorHost from '../panel/LiteThemeEditorHost';
@@ -42,9 +42,6 @@ const LOCK_MODE = new URLSearchParams(window.location.search).get('lock') === '1
 const REMOTE_MODE = new URLSearchParams(window.location.search).get('page') === 'remote';
 const MATCH_ONLY = new URLSearchParams(window.location.search).get('match') === '1';
 
-
-/** 没有接到系统媒体会话时顶部常驻的提示。 */
-const NO_TRACK_HINT = '请使用任意音乐播放器播放音乐';
 
 export default function LiteApp() {
     const model = useLiteModel();
@@ -197,20 +194,10 @@ export default function LiteApp() {
     // 联动副作用（智能动感 / 频谱源 / 预览时钟）收拢在 useLiteFx，每块显示歌词的 App 都要接。
     useLiteFx(model);
 
-    /*
-     * 没有接到任何正在播放的音乐时，顶部常驻一条提示（和「正在匹配最佳歌词」同一个浮层），
-     * 只要还没接上就一直显示；接上歌或者暂停了都算「解决了」，提示自己撤掉。
-     */
+    // 没有接到任何正在播放的音乐时，顶部常驻一条带「唤起操作」按钮的提示：
+    // 点它就是系统播放器的播放键，唤起失败会收敛成 X 并改成「请手动唤起」。
     const hasTrack = Boolean(model.song);
-    useEffect(() => {
-        const store = useStatusMessageStore.getState();
-        const isNoTrackBanner = (message: { text?: string } | null) => message?.text === NO_TRACK_HINT;
-        if (hasTrack) {
-            store.setMessage(previous => (isNoTrackBanner(previous) ? null : previous));
-            return;
-        }
-        store.setMessage(previous => (isNoTrackBanner(previous) ? previous : { type: 'info', text: NO_TRACK_HINT, persistent: true }));
-    }, [hasTrack]);
+    useLiteNoTrackBanner(hasTrack, () => model.refresh());
 
     // 原生 onResume 会调它：从系统授权页回来时立刻重读状态，不等下一次 700ms 轮询。
     useEffect(() => {
