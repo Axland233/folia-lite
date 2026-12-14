@@ -940,15 +940,15 @@ class NativeBridge(private val activity: MainActivity) {
 
     /** 墙面的「返回」：Lite 的墙就是首页，再返回就是退到后台（不杀应用，通知监听留在系统里）。 */
     @JavascriptInterface
+    fun exitApp() {
+        activity.runOnUiThread { activity.moveTaskToBack(true) }
+    }
+
     /** 把自己拉回前台：唤起系统播放器接上歌之后，界面得自己冒出来。 */
     @JavascriptInterface
     fun bringToFront() {
         val intent = android.content.Intent(activity, MainActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         activity.runOnUiThread { runCatching { activity.startActivity(intent) } }
-    }
-
-    fun exitApp() {
-        activity.runOnUiThread { activity.moveTaskToBack(true) }
     }
 }
