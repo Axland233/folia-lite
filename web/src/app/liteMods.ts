@@ -253,6 +253,11 @@ export async function loadLiteMods(force = false): Promise<void> {
     }
 }
 
+/** 每个模组这一轮加载失败的原因（模组面板会把这句话显示出来）。 */
+const modLoadErrors = new Map<string, string>();
+
+export const getModLoadError = (modId: string): string => modLoadErrors.get(modId) ?? '';
+
 export const getLiteModRegistrations = (): LiteModRegistration[] => snapshot;
 
 /** 模组列表是否已经完成一轮加载；加载中不能显示“模组已禁用”提示。 */

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Boxes, FolderTree, Upload } from 'lucide-react';
 import { listMods, modsPath, pickModZip, removeMod, setModEnabled, type InstalledMod } from '../bridge';
-import { getLiteModRegistrations, loadLiteMods } from '../app/liteMods';
+import { getLiteModRegistrations, getModLoadError, loadLiteMods } from '../app/liteMods';
 import LiteModMarket from './LiteModMarket';
 import LiteFileManager from './LiteFileManager';
 
@@ -93,6 +93,11 @@ export default function LiteModsTab() {
                             </div>
                         </div>
                         {mod.description && <div className="mt-1.5 line-clamp-2 text-[10px] leading-4 text-[color:var(--st-t2)]">{mod.description}</div>}
+                        {getModLoadError(mod.id) && (
+                            <div className="mt-1.5 rounded-md bg-red-500/15 px-2 py-1 text-[9px] leading-4 text-red-300">
+                                {lt("auto.modLoadFailed", "加载失败")}：{getModLoadError(mod.id)}
+                            </div>
+                        )}
                     </div>
                 ))}
             </div>
