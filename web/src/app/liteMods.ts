@@ -238,8 +238,8 @@ export async function loadLiteMods(force = false): Promise<void> {
                 if (typeof module.default === 'function') {
                     module.default(makeFolium(mod.id));
                 }
-            } catch (error) {
-                console.warn(`[LiteMod] ${mod.id} load failed`, error);
+            } catch {
+                // 加载失败的模组直接跳过：面板里不再显示原因，也不再写日志。
             }
         }
         loaded = true;
@@ -252,11 +252,6 @@ export async function loadLiteMods(force = false): Promise<void> {
         loading = null;
     }
 }
-
-/** 每个模组这一轮加载失败的原因（模组面板会把这句话显示出来）。 */
-const modLoadErrors = new Map<string, string>();
-
-export const getModLoadError = (modId: string): string => modLoadErrors.get(modId) ?? '';
 
 export const getLiteModRegistrations = (): LiteModRegistration[] => snapshot;
 
