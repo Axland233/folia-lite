@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlignJustify, Captions, Check, ChevronRight, Languages, Maximize2, Projector, RotateCcw, Search, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
+import { AlignJustify, Captions, Check, ChevronRight, Languages, Maximize2, Projector, RotateCcw, Search, SlidersHorizontal, Trash2, Type, Volume2, VolumeX, WholeWord, Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { VisualizerBackgroundMode, VisualizerMode } from '@/types';
 import { Segmented } from '@/components/modal/settings/kit';
@@ -44,7 +44,7 @@ import { Toggle } from '@/components/modal/settings/kit/Toggle';
 import { kitMotionTokens, useKitReducedMotion } from '@/components/modal/settings/kit/motion';
 import { panelMakesImages } from '@/components/panelTab/controls/panelPictures';
 import { createSafeObjectUrl } from '@/utils/blobGuards';
-import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, openUsageAccessSettings, resetLanStyle, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLanBackground, setLanIntensity, setLanMuted, setLanStyle, setLanTuning, setLanVolume, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setSystemBarsVisible, setUiScale } from '../bridge';
+import { clearLyricCache, hasNativeCappellaAssets, hasUsageAccess, lanConnect, lanDisconnect, lanScan, openFolia, openFullMode, openPermission, openUsageAccessSettings, resetLanStyle, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLanBackground, setLanIntensity, setLanMuted, setLanStyle, setLanTuning, setLanVolume, setLockScreenVisualizer, setOverlay, setOverlayOpacity, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setSystemBarsVisible, setUiScale , setAutoWakeOnStart } from '../bridge';
 import { resolveLiteUiScale, previewLiteUiScale, clearLiteUiScalePreview } from '../app/useLiteUiScale';
 import { requestLiteUiScalePreview } from '../app/LiteUiScalePreview';
 import LiteFontSettings from './LiteFontSettings';
@@ -58,6 +58,7 @@ import LiteCappellaAssets from './LiteCappellaAssets';
 import type { LiteModel } from '../app/useLiteModel';
 import { useLiteModRegistrations, useLiteModRegistry } from '../app/LiteModHost';
 import LiteModSettingsPanel from './LiteModSettingsPanel';
+import { openLiteLyricFilter } from './LiteLyricFilterHost';
 import SceneRow from '@/components/scenes/settings/SceneRow';
 import SceneWindow from '@/components/scenes/settings/SceneWindow';
 import { LiteCollapse } from './LiteCollapse';
@@ -191,6 +192,7 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [settingResults, setSettingResults] = useState<LiteSettingEntry[]>([]);
     const [searchHint, setSearchHint] = useState('');
     const [languagePref, setLanguagePref] = useState<LiteLanguagePreference>(readLiteLanguagePreference());
+    const [autoWakeOnStart, setAutoWakeOnStartState] = useState(Boolean(model.state.autoWakeOnStart));
     const languageKeyByCode: Record<string, string> = {
         'zh-CN': 'zhCN',
         'zh-TW': 'zhTW',
@@ -1104,6 +1106,15 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                 </PanelRow>
 
             <SettingsSection title={t('lite.settings.playbackSection')}>
+                <PanelRow label={t('lite.settings.autoWakeOnStart')} hint={t('lite.settings.autoWakeOnStartHint')}>
+                    <Toggle
+                        checked={autoWakeOnStart}
+                        onChange={value => {
+                            setAutoWakeOnStartState(value);
+                            setAutoWakeOnStart(value);
+                        }}
+                    />
+                </PanelRow>
                 <PanelRow label={t('lite.settings.keepAwake')} hint={t('lite.settings.keepAwakeHint')}>
                     <Toggle
                         checked={keepAwake}
@@ -1878,6 +1889,14 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
             </SettingsSection>
 
             <SettingsSection title={lt("auto.b0c4b91e68", "性能与歌词")}>
+                <PanelRow
+                    label={t('lite.settings.lyricFilter')}
+                    hint={t('lite.settings.lyricFilterHint')}
+                >
+                    <PanelIconButton label={t('lite.settings.lyricFilter')} onClick={() => openLiteLyricFilter()}>
+                        <SlidersHorizontal size={15} />
+                    </PanelIconButton>
+                </PanelRow>
                 <PanelRow
                     label={lt("auto.75c6d62b5d", "频谱")}
                     hint={spectrum.linked

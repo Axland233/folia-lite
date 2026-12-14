@@ -13,6 +13,9 @@ import {
     type StatusMessage,
 } from '@/stores/useStatusMessageStore';
 import { lt } from '../i18n/liteT';
+import { compileLyricLineRules, applyLyricLineRules } from '@/utils/lyrics/lyricLineRules';
+import { applyLyricStaffPolicy } from '@/utils/lyrics/staffCreditsPolicy';
+import { useLyricSettingsStore } from '@/stores/useLyricSettingsStore';
 import {
     readLyric,
     readState,
@@ -243,10 +246,23 @@ export function useLiteModel(): LiteModel {
 
     const song = useMemo(() => toSong(state.track), [state.track?.key, state.track?.title, state.track?.artist, state.track?.album, state.track?.duration, state.track?.cover]);
     const queue = useMemo<SongResult[]>(() => (song ? [song] : []), [song]);
-    const parsedLyrics = useMemo(
-        () => toFoliaLyric(nativeLyric, song?.name ?? '', song?.artists?.[0]?.name ?? ''),
-        [nativeLyric.rev, song?.name, song?.artists?.[0]?.name],
-    );
+    // 上游「歌词过滤」的规则与制作人员信息策略：和播放页一致，在把歌词交给舞台之前先过一遍。
+    const lyricLineRules = useLyricSettingsStore(state => state.lyricLineRules);
+    const lyricStaffPolicy = useLyricSettingsStore(state => state.lyricStaffPolicy);
+    const lyricStaffMinDwellSeconds = useLyricSettingsStore(state => state.lyricStaffMinDwellSeconds);
+    const lyricStaffAbsorbMode = useLyricSettingsStore(state => state.lyricStaffAbsorbMode);
+    const lyricStaffPattern = useLyricSettingsStore(state => state.lyricStaffPattern);
+    const parsedLyrics = useMemo(() => {
+        const base = toFoliaLyric(nativeLyric, song?.name ?? '', song?.artists?.[0]?.name ?? '');
+        if (!base) return null;
+        const filtered = applyLyricLineRules(base, compileLyricLineRules(lyricLineRules));
+        return applyLyricStaffPolicy(filtered, {
+            policy: lyricStaffPolicy,
+            minDwellSeconds: lyricStaffMinDwellSeconds,
+            absorbMode: lyricStaffAbsorbMode,
+            pattern: lyricStaffPattern,
+        });
+    }, [nativeLyric.rev, song?.name, song?.artists?.[0]?.name, lyricLineRules, lyricStaffPolicy, lyricStaffMinDwellSeconds, lyricStaffAbsorbMode, lyricStaffPattern]);
     // 原版会在歌词 setter 里烘 icu-folia 的拆词；Lite 的歌词来自原生，这里补上同一份，
     // 并叠加这首歌保存过的用户分词。
     const lines = useLiteSegmentation(parsedLyrics, nativeLyric.rev, song);

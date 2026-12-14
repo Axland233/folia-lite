@@ -32,6 +32,30 @@ object MediaRepo {
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private val coverCache = LruCache<String, String>(8)
 
+    /** 一次唤起最多试几个 App。 */
+    private val CALL_WAKE_MAX_ATTEMPTS = 4
+
+    /** 常见音乐 App（国内靠前）：没有活动会话、也没有「上次放歌的 App」时按这个顺序试。 */
+    private val KNOWN_MUSIC_PACKAGES = listOf(
+        "com.tencent.qqmusic",        // QQ 音乐
+        "com.netease.cloudmusic",     // 网易云音乐
+        "com.kugou.android",          // 酷狗音乐
+        "cn.kuwo.player",             // 酷我音乐
+        "com.luna.music",             // 汽水音乐
+        "com.tencent.qqmusicpad",     // QQ 音乐 HD
+        "com.kugou.android.lite",     // 酷狗概念版
+        "com.huawei.music",           // 华为音乐
+        "com.hihonor.music",          // 荣耀音乐
+        "com.miui.player",            // 小米音乐
+        "com.heytap.music",           // OPPO 音乐
+        "com.vivo.music",             // vivo 音乐
+        "com.sec.android.app.music",  // 三星音乐
+        "com.spotify.music",
+        "com.apple.android.music",
+        "com.google.android.apps.youtube.music",
+        "com.tencent.qqmusic.lite",
+    )
+
 
     @Volatile var current: Track? = null
         private set
@@ -254,12 +278,47 @@ object MediaRepo {
             audio?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
             audio?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
         }
-        val launched = launchMusicApp(preferred)
+        // 先拉「上次放歌的 App」；没有记录或没起来，就按内置的主流音乐 App 列表挨个试。
+        val launched = launchMusicApp(preferred) || launchKnownMusicApp(0)
         main.postDelayed({
             playActiveSession(if (fixed) preferred else null)
             pollOnce()
         }, if (launched) 1400 else 800)
         return true
+    }
+
+    /**
+     * 按内置列表把已安装的音乐 App 挨个拉起来，直到其中一个有了可播的会话。
+     * 一次唤起最多试 CALL_WAKE_MAX_ATTEMPTS 个，免得把一圈 App 全点开。
+     */
+    private fun launchKnownMusicApp(startIndex: Int): Boolean {
+        val ctx = context ?: return false
+        if (startIndex >= CALL_WAKE_MAX_ATTEMPTS) return false
+        val candidates = buildList {
+            (Prefs.lastMusicPackage ?: "").takeIf { it.isNotBlank() }?.let { add(it) }
+            addAll(KNOWN_MUSIC_PACKAGES)
+        }.distinct().filter { it != ctx.packageName }
+        val pm = ctx.packageManager
+        var index = startIndex
+        while (index < candidates.size) {
+            val pkg = candidates[index]
+            val intent = runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull()
+            if (intent != null) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val started = runCatching { ctx.startActivity(intent); true }.getOrDefault(false)
+                if (started) {
+                    main.postDelayed({
+                        val played = playActiveSession(pkg)
+                        pollOnce()
+                        // 起来的这个没有可播会话：再试下一个。
+                        if (!played) launchKnownMusicApp(index + 1)
+                    }, 1500)
+                    return true
+                }
+            }
+            index += 1
+        }
+        return false
     }
 
     private fun isPlayable(controller: MediaController): Boolean {

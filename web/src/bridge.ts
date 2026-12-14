@@ -131,6 +131,8 @@ export type StateData = {
     keepScreenOn: boolean;
     /** 启动直接进播放页（设置项；下一次冷启动由原生读）。 */
     startInPlayer?: boolean;
+    /** 进入 App 后自动拉起上一次的播放。 */
+    autoWakeOnStart?: boolean;
     systemBarsAlwaysVisible?: boolean;
     lockScreenVisualizer?: boolean;
     uiScale?: number;
@@ -221,6 +223,7 @@ type NativeBridge = {
     setSpectrum?: (payload: string) => void;
     setKeepScreenOn?: (enabled: boolean) => void;
     setStartInPlayer?: (enabled: boolean) => void;
+    setAutoWakeOnStart?: (enabled: boolean) => void;
     setSystemBarsVisible?: (visible: boolean) => void;
     setLockScreenVisualizer?: (enabled: boolean) => void;
     setPlaybackGestures?: (doubleTapPause: boolean, swipeSwitch: boolean) => void;
@@ -393,6 +396,7 @@ const demoState: StateData = {
     offset: 0,
     keepScreenOn: false,
     startInPlayer: false,
+    autoWakeOnStart: false,
     systemBarsAlwaysVisible: false,
     lockScreenVisualizer: false,
     uiScale: 0,
@@ -657,6 +661,15 @@ export function setKeepScreenOn(enabled: boolean) {
 export function setStartInPlayer(enabled: boolean) {
     try {
         bridge?.setStartInPlayer?.(enabled);
+    } catch (_) {
+        // ignore
+    }
+}
+
+/** 进入后自动拉起播放（上一次的播放）。 */
+export function setAutoWakeOnStart(enabled: boolean) {
+    try {
+        bridge?.setAutoWakeOnStart?.(enabled);
     } catch (_) {
         // ignore
     }

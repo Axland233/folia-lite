@@ -47,6 +47,11 @@ object Prefs {
         get() = sp.getBoolean("keep_screen_on", false)
         set(value) = sp.edit().putBoolean("keep_screen_on", value).apply()
 
+    /** 进入 App 后自动拉起上一次的播放（按系统播放键）。 */
+    var autoWakeOnStart: Boolean
+        get() = sp.getBoolean("auto_wake_on_start", false)
+        set(value) = sp.edit().putBoolean("auto_wake_on_start", value).apply()
+
     /** 启动直接进播放页（可视化歌词），不先停在电台墙。 */
     var startInPlayer: Boolean
         get() = sp.getBoolean("start_in_player", false)

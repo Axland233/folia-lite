@@ -129,6 +129,7 @@ object StateJson {
             put("beatReason", com.folialite.media.BeatClock.reason())
             put("keepScreenOn", Prefs.keepScreenOn)
             put("startInPlayer", Prefs.startInPlayer)
+        put("autoWakeOnStart", Prefs.autoWakeOnStart)
             put("systemBarsAlwaysVisible", Prefs.alwaysShowSystemBars)
             put("lockScreenVisualizer", Prefs.lockScreenVisualizer)
             put("gestureDoubleTapPause", Prefs.gestureDoubleTapPause)

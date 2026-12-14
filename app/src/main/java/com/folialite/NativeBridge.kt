@@ -148,6 +148,12 @@ class NativeBridge(private val activity: MainActivity) {
         Prefs.startInPlayer = enabled
     }
 
+    /** 「进入 App 后自动拉起上一次的播放」开关。 */
+    @JavascriptInterface
+    fun setAutoWakeOnStart(enabled: Boolean) {
+        Prefs.autoWakeOnStart = enabled
+    }
+
     @JavascriptInterface
     fun requestMicrophonePermission() {
         // JavascriptInterface 跑在 JavaBridge 线程，弹权限/开 Activity 必须回主线程。

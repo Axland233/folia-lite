@@ -9,6 +9,7 @@ type LiteText = Record<string, string>;
 
 export const liteLocales: Record<LiteLanguage, LiteText> = {
     'zh-CN': {
+        'toast.lyricFilterUpdated': '歌词过滤规则已更新',
         'noTrack.autoWake': '10 秒后自动唤起',
         'noTrack.cancel': '取消',
         'noTrack.ready': '已唤起播放',
@@ -75,6 +76,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '读取中…',
     },
     'zh-TW': {
+        'toast.lyricFilterUpdated': '歌詞過濾規則已更新',
         'noTrack.autoWake': '10 秒後自動喚起',
         'noTrack.cancel': '取消',
         'noTrack.ready': '已喚起播放',
@@ -141,6 +143,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': '讀取中…',
     },
     en: {
+        'toast.lyricFilterUpdated': 'Lyric filter rules updated',
         'noTrack.autoWake': 'Auto wake in 10s',
         'noTrack.cancel': 'Cancel',
         'noTrack.ready': 'Playing',
@@ -207,6 +210,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Reading…',
     },
     in: {
+        'toast.lyricFilterUpdated': 'Aturan filter lirik diperbarui',
         'noTrack.autoWake': 'Bangkit otomatis dalam 10 dtk',
         'noTrack.cancel': 'Batal',
         'noTrack.ready': 'Sudah dibangkitkan',
@@ -273,6 +277,7 @@ export const liteLocales: Record<LiteLanguage, LiteText> = {
         'common.reading': 'Membaca…',
     },
     vi: {
+        'toast.lyricFilterUpdated': 'Đã cập nhật quy tắc lọc lời',
         'noTrack.autoWake': 'Tự đánh thức sau 10 giây',
         'noTrack.cancel': 'Huỷ',
         'noTrack.ready': 'Đã đánh thức',

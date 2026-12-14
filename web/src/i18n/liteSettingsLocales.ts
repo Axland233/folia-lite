@@ -7,6 +7,10 @@ type Text = Record<string, string>;
 
 export const liteSettingsLocales: Record<LiteLanguage, Text> = {
     'zh-CN': {
+        'settings.lyricFilter': '歌词过滤',
+        'settings.lyricFilterHint': '删掉歌词里的版权声明、制作人员信息，按前奏长度决定开头信息去留',
+        'settings.autoWakeOnStart': '进入后自动拉起播放',
+        'settings.autoWakeOnStartHint': '打开 App 还没在播时，自动替系统播放器按一次播放（只试一次）',
         'settings.subtitles': '字幕设置',
         'settings.subtitlesHint': '底部字幕的行数、内容、背景、透明度与字号',
         'settings.subtitlesOpen': '打开字幕设置',
@@ -96,6 +100,10 @@ export const liteSettingsLocales: Record<LiteLanguage, Text> = {
         'toast.themeFailed': '主题生成失败。',
     },
     'zh-TW': {
+        'settings.lyricFilter': '歌詞過濾',
+        'settings.lyricFilterHint': '刪掉歌詞裡的版權聲明、製作人員資訊，依前奏長度決定開頭資訊去留',
+        'settings.autoWakeOnStart': '進入後自動拉起播放',
+        'settings.autoWakeOnStartHint': '開啟 App 還沒在播時，自動替系統播放器按一次播放（只試一次）',
         'settings.subtitles': '字幕設定',
         'settings.subtitlesHint': '底部字幕的行數、內容、背景、透明度與字號',
         'settings.subtitlesOpen': '開啟字幕設定',
@@ -185,6 +193,10 @@ export const liteSettingsLocales: Record<LiteLanguage, Text> = {
         'toast.themeFailed': '主題產生失敗。',
     },
     en: {
+        'settings.lyricFilter': 'Lyric filter',
+        'settings.lyricFilterHint': 'Remove copyright and staff-credit lines; the opening credits follow the intro length',
+        'settings.autoWakeOnStart': 'Wake playback on entry',
+        'settings.autoWakeOnStartHint': 'When nothing is playing after opening the app, press play on the system player once',
         'settings.subtitles': 'Subtitles',
         'settings.subtitlesHint': 'Line count, content, background, opacity and size of the bottom subtitles',
         'settings.subtitlesOpen': 'Open subtitle settings',
@@ -274,6 +286,10 @@ export const liteSettingsLocales: Record<LiteLanguage, Text> = {
         'toast.themeFailed': 'Theme generation failed.',
     },
     in: {
+        'settings.lyricFilter': 'Filter lirik',
+        'settings.lyricFilterHint': 'Hapus baris hak cipta dan kredit; kredit pembuka mengikuti panjang intro',
+        'settings.autoWakeOnStart': 'Bangkitkan pemutaran saat masuk',
+        'settings.autoWakeOnStartHint': 'Saat aplikasi dibuka dan belum ada yang diputar, tekan putar di pemutar sistem sekali',
         'settings.subtitles': 'Subtitle',
         'settings.subtitlesHint': 'Jumlah baris, isi, latar, opasitas, dan ukuran subtitle di bagian bawah',
         'settings.subtitlesOpen': 'Buka setelan subtitle',
@@ -363,6 +379,10 @@ export const liteSettingsLocales: Record<LiteLanguage, Text> = {
         'toast.themeFailed': 'Pembuatan tema gagal.',
     },
     vi: {
+        'settings.lyricFilter': 'Lọc lời',
+        'settings.lyricFilterHint': 'Bỏ dòng bản quyền và ghi công; phần mở đầu theo độ dài nhạc dạo',
+        'settings.autoWakeOnStart': 'Đánh thức phát lại khi mở',
+        'settings.autoWakeOnStartHint': 'Khi mở ứng dụng mà chưa phát gì, tự bấm phát trên trình phát hệ thống một lần',
         'settings.subtitles': 'Phụ đề',
         'settings.subtitlesHint': 'Số dòng, nội dung, nền, độ mờ và cỡ chữ của phụ đề dưới cùng',
         'settings.subtitlesOpen': 'Mở cài đặt phụ đề',
