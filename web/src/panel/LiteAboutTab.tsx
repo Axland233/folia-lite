@@ -20,16 +20,17 @@ import { lt, ltp } from '../i18n/liteT';
 const REPO_URL = 'https://github.com/furry-maimai-fork/folia-lite';
 const REPO_LABEL = 'github.com/furry-maimai-fork/folia-lite';
 const GROUP_API = 'https://qq.folia-ce.cn/folia/groups';
-// 群接口挂掉/超时时的兜底：只写死不会变的群号和群名，7 个群全部列出。
-// 人数、容量、是否已满都会随时变化，不写死；ok:false 时界面只显示“人数未知”。
+// 群接口挂掉/超时时的兜底：只写死不会变的群号、群名和容量，8 个群全部列出。
+// 实时人数、是否已满不写死；ok:false 时界面只显示“人数未知”。
 const FALLBACK_GROUPS: GroupInfo[] = [
-    { id: '1050229473', name: '非官方Folia社区交流群①', count: 0, capacity: 0, full: false, ok: false },
-    { id: '1073828003', name: '非官方Folia社区交流群②', count: 0, capacity: 0, full: false, ok: false },
-    { id: '1132120791', name: '非官方Folia社区交流群③', count: 0, capacity: 0, full: false, ok: false },
-    { id: '1006192809', name: '非官方Folia社区交流群④', count: 0, capacity: 0, full: false, ok: false },
-    { id: '210703382', name: '非官方Folia社区交流群⑤', count: 0, capacity: 0, full: false, ok: false },
-    { id: '776858334', name: '非官方Folia社区交流群⑥', count: 0, capacity: 0, full: false, ok: false },
-    { id: '599077081', name: '非官方Folia社区交流群⑦', count: 0, capacity: 0, full: false, ok: false },
+    { id: '1050229473', name: '社区交流群①', count: 0, capacity: 2000, full: false, ok: false },
+    { id: '1073828003', name: '社区交流群②', count: 0, capacity: 2000, full: false, ok: false },
+    { id: '1132120791', name: '社区交流群③', count: 0, capacity: 1000, full: false, ok: false },
+    { id: '1006192809', name: '社区交流群④', count: 0, capacity: 1000, full: false, ok: false },
+    { id: '210703382', name: '社区交流群⑤', count: 0, capacity: 1000, full: false, ok: false },
+    { id: '776858334', name: '社区交流群⑥', count: 0, capacity: 1000, full: false, ok: false },
+    { id: '599077081', name: '社区交流群⑦', count: 0, capacity: 1000, full: false, ok: false },
+    { id: '1141824231', name: '社区交流群⑧', count: 0, capacity: 500, full: false, ok: false },
 ];
 
 type GroupInfo = {
@@ -65,7 +66,7 @@ function GroupJoinModal({ open, onClose }: { open: boolean; onClose: () => void 
     useEffect(() => {
         if (!open) return undefined;
         const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 5500);
+        const timer = window.setTimeout(() => controller.abort(), 12000);
         setLoading(true);
         setFailed(false);
         setCopied(false);
