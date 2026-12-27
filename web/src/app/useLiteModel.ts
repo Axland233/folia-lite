@@ -248,13 +248,6 @@ const sameState = (a: StateData, b: StateData): boolean => {
         && a.wallpaperRunning === b.wallpaperRunning
         && a.wallpaperTouchEnabled === b.wallpaperTouchEnabled
         && a.wallpaperBarHeight === b.wallpaperBarHeight
-        && a.wallpaperBackgroundEnabled === b.wallpaperBackgroundEnabled
-        && a.wallpaperBackgroundKind === b.wallpaperBackgroundKind
-        && a.wallpaperBackgroundFile === b.wallpaperBackgroundFile
-        && a.wallpaperOwnBackgroundOnWallpaper === b.wallpaperOwnBackgroundOnWallpaper
-        && a.wallpaperOwnBackgroundOnWidget === b.wallpaperOwnBackgroundOnWidget
-        && a.wallpaperBackgroundMode === b.wallpaperBackgroundMode
-        && a.widgetBackgroundMode === b.widgetBackgroundMode
         && a.wallpaperHideSubtitle === b.wallpaperHideSubtitle
         && a.widgetHideSubtitle === b.widgetHideSubtitle
         && a.widgetSlot1Style === b.widgetSlot1Style
