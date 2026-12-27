@@ -3,8 +3,10 @@ import path from 'path';
 import { pathToFileURL, fileURLToPath } from 'url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import packageInfo from './package.json' with { type: 'json' };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const appVersion = process.env.FOLIA_VERSION_NAME || packageInfo.version;
 
 /**
  * 原版源码的位置。**优先 `folia-major`**（Lite 的正式基座，CI 从私有仓库检出），
@@ -436,13 +438,13 @@ export default defineConfig({
         watch: { ignored: ['**/*.tmpdir/**'] },
     },
     define: {
-        __APP_VERSION__: JSON.stringify('2.1.0'),
+        __APP_VERSION__: JSON.stringify(appVersion),
         __BUILD_COMMIT__: JSON.stringify('lite'),
         __BUILD_REPO__: JSON.stringify('folia-lite'),
         __BUILD_KIND__: JSON.stringify('lite'),
         __COMMIT_HASH__: JSON.stringify('lite'),
         __GIT_BRANCH__: JSON.stringify('lite'),
-        __APP_VERSION_LABEL__: JSON.stringify('2.1.0'),
+        __APP_VERSION_LABEL__: JSON.stringify(appVersion),
         __BUILD_HOST__: JSON.stringify(''),
         __CONTRIBUTORS__: JSON.stringify(projectContributors),
     },

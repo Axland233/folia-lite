@@ -44,15 +44,14 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
+import com.folialite.App
 import com.folialite.AssetPush
 import com.folialite.CappellaStore
 import com.folialite.FontStore
-import com.folialite.MainActivity
 import com.folialite.ModAssetHandler
 import com.folialite.ModStore
 import com.folialite.Prefs
 import com.folialite.R
-import com.folialite.SettingsStore
 import com.folialite.SpectrumStore
 import com.folialite.ThemePush
 import com.folialite.VideoStore
@@ -62,9 +61,6 @@ import com.folialite.media.MediaRepo
 import com.folialite.overlay.ForegroundApps
 import com.folialite.overlay.OverlayBridge
 import org.json.JSONObject
-import java.util.concurrent.CopyOnWriteArraySet
-import kotlin.math.ceil
-import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -81,12 +77,17 @@ import kotlin.math.sqrt
  */
 class FoliaWidgetStageService : Service() {
     private val main = Handler(Looper.getMainLooper())
+    private val widgetManager by lazy { AppWidgetManager.getInstance(this) }
     private val slots = HashMap<String, RenderSlot>()
-    private var widgetToSlot: Map<Int, String> = emptyMap()
     private var imageThread: HandlerThread? = null
     private var imageHandler: Handler? = null
-    private var screenOn = true
-    private var homeVisible = true
+    // 每个渲染槽都在同一条图片线程串行取帧，共用一份临时缓冲与帧率快照。
+    private val frameBuffer = WidgetFrameBuffer()
+    private var fpsRevision = -1L
+    private var fps = MAX_FPS
+    private var frameIntervalNs = (1_000_000_000.0 / MAX_FPS).toLong()
+    @Volatile private var screenOn = true
+    @Volatile private var homeVisible = true
     private var lastGateDiag = ""
     private var lastLyricRev = -1
     private var lastMediaSig = ""
@@ -95,7 +96,7 @@ class FoliaWidgetStageService : Service() {
         PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java).addFlags(
+            App.launchIntent(this).addFlags(
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP,
             ),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -125,12 +126,15 @@ class FoliaWidgetStageService : Service() {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOn = false
+                    main.removeCallbacks(homeGateTick)
                     pauseAllSlots()
                 }
                 Intent.ACTION_SCREEN_ON -> {
                     screenOn = true
                     homeVisible = detectHomeVisible()
                     refreshWidgets()
+                    main.removeCallbacks(homeGateTick)
+                    main.postDelayed(homeGateTick, HOME_CHECK_INTERVAL_MS)
                 }
             }
         }
@@ -142,10 +146,9 @@ class FoliaWidgetStageService : Service() {
      */
     private val homeGateTick = object : Runnable {
         override fun run() {
-            if (instance === this@FoliaWidgetStageService) {
-                if (screenOn) updateHomeVisibility()
-                main.postDelayed(this, HOME_CHECK_INTERVAL_MS)
-            }
+            if (!screenOn || instance !== this@FoliaWidgetStageService) return
+            updateHomeVisibility()
+            main.postDelayed(this, HOME_CHECK_INTERVAL_MS)
         }
     }
 
@@ -220,7 +223,7 @@ class FoliaWidgetStageService : Service() {
         super.onCreate()
         instance = this
         screenOn = getSystemService(PowerManager::class.java)?.isInteractive ?: true
-        homeVisible = detectHomeVisible()
+        homeVisible = screenOn && detectHomeVisible()
         if (!ForegroundApps.hasUsageAccess(this)) {
             Log.i(TAG, "home visibility gate unavailable (no usage access); falling back to screen-on gating")
         }
@@ -238,7 +241,7 @@ class FoliaWidgetStageService : Service() {
             addAction(Intent.ACTION_SCREEN_OFF)
         }
         ContextCompat.registerReceiver(this, screenReceiver, screenFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        main.postDelayed(homeGateTick, HOME_CHECK_INTERVAL_MS)
+        if (screenOn) main.postDelayed(homeGateTick, HOME_CHECK_INTERVAL_MS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -246,14 +249,9 @@ class FoliaWidgetStageService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!hasWidgets()) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
         lastLyricRev = LyricRepo.revision
         lastMediaSig = mediaSignature()
-        refreshWidgets()
-        return START_STICKY
+        return if (refreshWidgets()) START_STICKY else START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -282,11 +280,6 @@ class FoliaWidgetStageService : Service() {
         for (id in manager.getAppWidgetIds(ComponentName(this, FoliaWidgetSlot2Provider::class.java))) out[id] = 2
         for (id in manager.getAppWidgetIds(ComponentName(this, FoliaWidgetSlot3Provider::class.java))) out[id] = 3
         return out
-    }
-
-    private fun hasWidgets(): Boolean {
-        val manager = AppWidgetManager.getInstance(this)
-        return widgetSlots(manager).isNotEmpty()
     }
 
     private fun ensureNotificationChannel() {
@@ -327,29 +320,30 @@ class FoliaWidgetStageService : Service() {
         }
     }
 
-    private fun targetFps(): Double {
-        val configured = SettingsStore.get("visualizer_frame_rate").trim().toDoubleOrNull()
-        if (configured == null || configured <= 0.0) return MAX_FPS
-        return min(MAX_FPS, configured).coerceAtLeast(1.0)
+    private fun refreshFrameRate() {
+        val revision = App.settings.revision()
+        if (revision == fpsRevision) return
+        val configured = App.settings.get("visualizer_frame_rate").trim().toDoubleOrNull()
+        fps = configured?.takeIf { it > 0.0 }?.coerceIn(1.0, MAX_FPS) ?: MAX_FPS
+        frameIntervalNs = (1_000_000_000.0 / fps).toLong()
+        fpsRevision = revision
     }
 
-    /** 根据每个实例的 AppWidget 选项重算所需的虚拟屏尺寸并创建 / 销毁对应 slot。 */
-    private fun refreshWidgets() {
-        val manager = AppWidgetManager.getInstance(this)
-        val idToSlot = widgetSlots(manager)
+    /** 按 AppWidget 选项刷新渲染槽，返回桌面上是否还有小部件。 */
+    private fun refreshWidgets(): Boolean {
+        val idToSlot = widgetSlots(widgetManager)
         if (idToSlot.isEmpty()) {
-            widgetToSlot = emptyMap()
             stopAllSlots()
             stopSelf()
-            return
+            return false
         }
         if (!screenOn || !homeVisible) {
             pauseAllSlots()
-            return
+            return true
         }
         val wanted = LinkedHashMap<Int, String>()
         for ((id, slotIndex) in idToSlot) {
-            val spec = specFor(manager, id)
+            val spec = specFor(widgetManager, id)
             // 0 号是「跟随」；1/2/3 号在设置里选了哪个样式，就通过 URL 把这页锁死在那个样式。
             val pinnedStyle = if (slotIndex == 0) null else Prefs.widgetSlotStyle(slotIndex).ifBlank { "classic" }
             val key = "${pinnedStyle ?: FOLLOW_KEY}|${spec.key}"
@@ -360,12 +354,12 @@ class FoliaWidgetStageService : Service() {
         }
         val used = wanted.values.toSet()
         slots.keys.filter { it !in used }.forEach { slots.remove(it)?.stop() }
-        widgetToSlot = wanted
         val grouped = wanted.entries.groupBy({ it.value }, { it.key })
         for ((key, slot) in slots) {
-            slot.setWidgetIds(grouped[key].orEmpty().toSet())
+            slot.setWidgetIds(grouped.getValue(key).toIntArray())
             slot.resume()
         }
+        return true
     }
 
     private data class Spec(val width: Int, val height: Int, val dpi: Int) {
@@ -396,11 +390,11 @@ class FoliaWidgetStageService : Service() {
     private fun stopAllSlots() {
         slots.values.toList().forEach { it.stop() }
         slots.clear()
-        widgetToSlot = emptyMap()
     }
 
     private fun pauseAllSlots() {
         slots.values.toList().forEach { it.pause() }
+        imageHandler?.post { frameBuffer.clear() }
     }
 
     private fun evaluateAll(script: String) {
@@ -454,15 +448,20 @@ class FoliaWidgetStageService : Service() {
         loadUrl(if (style.isNullOrBlank()) WIDGET_URL else "$WIDGET_URL&style=${android.net.Uri.encode(style)}")
     }
 
-    private fun updateWidget(bitmap: Bitmap, ids: Set<Int>) {
+    /** 同一槽的大小、样式及点击操作完全相同，一次跨进程调用即可更新全部实例。 */
+    private fun updateWidget(bitmap: Bitmap, ids: IntArray) {
         if (ids.isEmpty()) return
-        val manager = AppWidgetManager.getInstance(this)
-        for (id in ids) {
-            val views = RemoteViews(packageName, R.layout.folia_widget_stage)
-            views.setImageViewBitmap(R.id.folia_widget_image, bitmap)
-            views.setOnClickPendingIntent(R.id.folia_widget_image, openAppIntent)
-            runCatching { manager.updateAppWidget(id, views) }.onFailure {
-                Log.w(TAG, "update widget $id failed", it)
+        val views = RemoteViews(packageName, R.layout.folia_widget_stage)
+        views.setImageViewBitmap(R.id.folia_widget_image, bitmap)
+        views.setOnClickPendingIntent(R.id.folia_widget_image, openAppIntent)
+        runCatching { widgetManager.updateAppWidget(ids, views) }.onFailure { error ->
+            if (ids.size == 1) {
+                Log.w(TAG, "update widget failed", error)
+            } else {
+                // 删除、调整尺寸时如果某个 ID 已失效，不让其它小部件跟着丢帧。
+                for (id in ids) runCatching { widgetManager.updateAppWidget(id, views) }.onFailure {
+                    Log.w(TAG, "update widget $id failed", it)
+                }
             }
         }
     }
@@ -474,18 +473,19 @@ class FoliaWidgetStageService : Service() {
         private val dpi: Int,
         val pinnedStyle: String?,
     ) {
-        val widgetIds: CopyOnWriteArraySet<Int> = CopyOnWriteArraySet()
+        // 主线程只替换整个数组，图片线程不再逐帧复制集合。
+        @Volatile private var targets = IntArray(0)
         private var reader: ImageReader? = null
         private var display: VirtualDisplay? = null
         private var presentation: Presentation? = null
         private var web: WebView? = null
-        private var stopped = false
-        private var paused = false
+        @Volatile private var stopped = false
+        @Volatile private var paused = false
         private var pageLoaded = false
         private var reloadPending = false
         @Volatile
         private var lastPublishNs = 0L
-        @Volatile
+        // 只有图片线程读写已发布的位图，发布后不再修改像素。
         private var lastBitmap: Bitmap? = null
         private var publishFrames = 0
         private var publishWindowStartNs = 0L
@@ -579,12 +579,12 @@ class FoliaWidgetStageService : Service() {
             evaluate(REFRESH_JS)
         }
 
-        fun setWidgetIds(ids: Set<Int>) {
-            val changed = widgetIds.size != ids.size || !widgetIds.containsAll(ids)
-            widgetIds.clear()
-            widgetIds.addAll(ids)
-            val latest = lastBitmap
-            if (changed && latest != null && !paused) main.post { updateWidget(latest, ids) }
+        fun setWidgetIds(ids: IntArray) {
+            if (targets.contentEquals(ids)) return
+            targets = ids
+            if (!paused) imageHandler?.post {
+                if (targets === ids && canPublish()) lastBitmap?.let { updateWidget(it, ids) }
+            }
         }
 
         fun evaluate(script: String) {
@@ -606,6 +606,8 @@ class FoliaWidgetStageService : Service() {
             runCatching { view.reload() }
         }
 
+        private fun canPublish(): Boolean = !stopped && !paused && screenOn && homeVisible && targets.isNotEmpty()
+
         private fun onImageAvailable(ir: ImageReader) {
             val image: Image = try {
                 ir.acquireLatestImage()
@@ -614,17 +616,18 @@ class FoliaWidgetStageService : Service() {
                 return
             } ?: return
             try {
-                if (stopped || paused) return
                 val now = SystemClock.elapsedRealtimeNanos()
-                val fps = targetFps()
-                val minInterval = (1_000_000_000.0 / fps).toLong()
-                if (lastPublishNs != 0L && now - lastPublishNs < minInterval) return
-                lastPublishNs = now
-                val bitmap = imageToBitmap(image) ?: return
-                if (stopped || paused) return
+                // 像素拷贝完立即归还 ImageReader 的缓冲区，不等桌面更新的跨进程调用。
+                val bitmap = image.use {
+                    if (!canPublish()) return
+                    refreshFrameRate()
+                    if (lastPublishNs != 0L && now - lastPublishNs < frameIntervalNs) return
+                    lastPublishNs = now
+                    imageToBitmap(it)
+                } ?: return
+                if (!canPublish()) return
                 lastBitmap = bitmap
-                val ids = widgetIds.toSet()
-                updateWidget(bitmap, ids)
+                updateWidget(bitmap, targets)
                 publishFrames++
                 if (publishWindowStartNs == 0L) publishWindowStartNs = now
                 val elapsed = now - publishWindowStartNs
@@ -635,28 +638,15 @@ class FoliaWidgetStageService : Service() {
                 }
             } catch (error: Throwable) {
                 Log.w(TAG, "widget frame failed", error)
-            } finally {
-                runCatching { image.close() }
             }
         }
 
         private fun imageToBitmap(image: Image): Bitmap? {
             val plane = image.planes.firstOrNull() ?: return null
-            val buffer = plane.buffer
-            buffer.rewind()
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val rowPadding = rowStride - pixelStride * image.width
-            return if (rowPadding == 0) {
-                Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888).also {
-                    it.copyPixelsFromBuffer(buffer)
-                }
-            } else {
-                val padded = Bitmap.createBitmap(image.width + rowPadding / pixelStride, image.height, Bitmap.Config.ARGB_8888)
-                padded.copyPixelsFromBuffer(buffer)
-                val cropped = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
-                padded.recycle()
-                cropped
+            val pixels = frameBuffer.rgba(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride)
+                ?: return null
+            return Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888).also {
+                it.copyPixelsFromBuffer(pixels)
             }
         }
 
@@ -678,10 +668,14 @@ class FoliaWidgetStageService : Service() {
                 runCatching { view.destroy() }
             }
             runCatching { ir?.setOnImageAvailableListener(null, null) }
-            if (ir != null) runCatching { ir.close() }
             if (vd != null) runCatching { vd.release() }
-            lastBitmap = null
-            widgetIds.clear()
+            targets = IntArray(0)
+            // 防止主线程 close 时，图片线程还在读取上一帧的直接缓冲区。
+            val posted = imageHandler?.post {
+                lastBitmap = null
+                runCatching { ir?.close() }
+            }
+            if (posted != true) runCatching { ir?.close() }
             Log.i(TAG, "widget rendering stopped $key")
         }
     }

@@ -31,7 +31,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
 import androidx.core.content.ContextCompat
-import com.folialite.MainActivity
+import com.folialite.App
 import com.folialite.Prefs
 import com.folialite.R
 import com.folialite.ThemePush
@@ -213,7 +213,7 @@ class OverlayService : Service() {
             0
         }
         view.evaluateJavascript(
-            "document.documentElement.style.setProperty('--lite-overlay-bottom-inset','${bottom}px')",
+            "if(document.documentElement){document.documentElement.style.setProperty('--lite-overlay-bottom-inset','${bottom}px')}",
             null,
         )
     }
@@ -268,7 +268,7 @@ class OverlayService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = App.launchIntent(this)
         val pending = PendingIntent.getActivity(
             this,
             0,
@@ -348,10 +348,7 @@ class OverlayService : Service() {
                     pageLoaded = true
                     pageReadyAt = System.currentTimeMillis()
                     updateVisibility()
-                    view?.evaluateJavascript(
-                        "(function(){return document.readyState+'|'+location.href+'|'+document.body.innerText.slice(0,240)})()",
-                    ) { value ->
-                    }
+                    applyOverlayBottomInset()
                 }
             }
             addJavascriptInterface(OverlayBridge(this@OverlayService), "FoliaNative")
@@ -579,7 +576,9 @@ class OverlayService : Service() {
         private var instance: OverlayService? = null
 
         fun refreshVisibility() {
-            instance?.updateVisibility()
+            val service = instance ?: return
+            if (Looper.myLooper() == Looper.getMainLooper()) service.updateVisibility()
+            else service.handler.post { if (instance === service) service.updateVisibility() }
         }
 
         /** 语言切换后刷新常驻通知的渠道名和文案。 */

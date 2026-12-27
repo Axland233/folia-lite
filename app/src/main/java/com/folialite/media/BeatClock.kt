@@ -45,7 +45,8 @@ object BeatClock {
 
     private val loadedKeyLock = Any()
     @Volatile private var loadedKey: String? = null
-    @Volatile private var pendingKey: String? = null
+    private class Request(val key: String)
+    @Volatile private var pending: Request? = null
     @Volatile private var failedKey: String? = null
     @Volatile private var failedAt = 0L
 
@@ -71,12 +72,12 @@ object BeatClock {
     fun onMediaStateChanged(ctx: Context) {
         val track = MediaRepo.current
         if (!enabled) {
-            if (loadedKey != null) clear()
+            if (loadedKey != null || pending != null) clear()
             lastReason = com.folialite.NativeTexts.beatDisabled()
             return
         }
         if (track == null) {
-            if (loadedKey != null) clear()
+            if (loadedKey != null || pending != null) clear()
             lastReason = com.folialite.NativeTexts.beatNoSong()
             return
         }
@@ -84,32 +85,26 @@ object BeatClock {
         // 拿它去 Folia 的库里查一条都命中不了（表现就是「一直读不到拍点」）。
         val lookupTitle = track.lookupTitle.takeIf { it.isNotBlank() } ?: track.title
         val wantKey = "${track.key}|$lookupTitle|${track.artist}|${track.durationMs}"
-        if (wantKey == loadedKey) return
-        val now = SystemClock.elapsedRealtime()
-        if (wantKey == failedKey && now - failedAt < FAIL_RETRY_MS) return
-        synchronized(loadedKeyLock) {
-            if (wantKey == pendingKey) return
-            pendingKey = wantKey
+        val request = synchronized(loadedKeyLock) {
+            if (!enabled || wantKey == loadedKey || wantKey == pending?.key) return
+            // 连续切 A → B → A 时，第一次 A 的结果也不能覆盖新请求。
+            resetTables()
+            if (wantKey == failedKey && SystemClock.elapsedRealtime() - failedAt < FAIL_RETRY_MS) return
+            Request(wantKey).also { pending = it }
         }
-        // 立刻作废旧表：网页在新曲的 effect 里会马上来取，拿到上一首的表会用错位置。
-        jsEvents = null
-        jsDrums = null
-        jsEnvelopes = null
-        beatCount = 0
 
         val artist = track.artist
         val album = track.album
         val duration = track.durationMs
         val fallbackKey = track.key
         loader.execute {
-            if (pendingKey != wantKey) return@execute
-            val raw = runCatching { FoliaClient.beatsJson(ctx, lookupTitle, artist, album, duration) }
+            if (pending !== request) return@execute
+            val parsed = runCatching { FoliaClient.beatsData(ctx, lookupTitle, artist, album, duration) }
                 .getOrNull()
-            if (pendingKey != wantKey) return@execute
-            val parsed = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+            if (pending !== request) return@execute
 
             if (parsed == null) {
-                fail(wantKey, com.folialite.NativeTexts.beatFoliaNoAnalysis())
+                fail(request, com.folialite.NativeTexts.beatFoliaNoAnalysis())
                 return@execute
             }
 
@@ -118,6 +113,16 @@ object BeatClock {
             val downbeats = parsed.optJSONArray("downbeats").orEmpty()
             val drums = buildJsDrums(key, parsed.optJSONArray("drumHits"))
                 ?: buildJsDrumsFromBeats(key, beats, downbeats)
+            if (pending !== request) return@execute
+            // 无有效拍点和鼓点时，原本会整首合成 18 条曲线后再丢弃。
+            if (beats.length() < 2 && drums == null) {
+                fail(
+                    request,
+                    if (beats.length() == 0) com.folialite.NativeTexts.beatFoliaNoBeats()
+                    else com.folialite.NativeTexts.beatFoliaTooFewBeats(),
+                )
+                return@execute
+            }
             val envelopes = EnvelopeSynth.build(
                 key = key,
                 durationMs = parsed.optLong("durationMs", duration),
@@ -130,40 +135,30 @@ object BeatClock {
                 downbeats = longList(downbeats),
             )
 
-            if (beats.length() < 2 && drums == null) {
-                fail(
-                    wantKey,
-                    if (beats.length() == 0) com.folialite.NativeTexts.beatFoliaNoBeats()
-                    else com.folialite.NativeTexts.beatFoliaTooFewBeats(),
-                )
-                return@execute
-            }
-
-            beatCount = beats.length()
-            jsEvents = buildJsEvents(key, beats, downbeats)
-            jsDrums = drums
-            jsEnvelopes = envelopes
+            if (pending !== request) return@execute
+            val events = buildJsEvents(key, beats, downbeats)
             synchronized(loadedKeyLock) {
+                if (pending !== request) return@execute
+                beatCount = beats.length()
+                jsEvents = events
+                jsDrums = drums
+                jsEnvelopes = envelopes
                 loadedKey = wantKey
                 failedKey = null
-                pendingKey = null
+                pending = null
+                lastReason = ""
             }
-            lastReason = ""
         }
     }
 
-    private fun fail(wantKey: String, reason: String) {
+    private fun fail(request: Request, reason: String) {
         synchronized(loadedKeyLock) {
-            failedKey = wantKey
+            if (pending !== request) return
+            failedKey = request.key
             failedAt = SystemClock.elapsedRealtime()
-            loadedKey = null
-            pendingKey = null
+            pending = null
+            lastReason = reason
         }
-        jsEvents = null
-        jsDrums = null
-        jsEnvelopes = null
-        beatCount = 0
-        lastReason = reason
     }
 
     /**
@@ -332,10 +327,15 @@ object BeatClock {
 
     fun clear() {
         synchronized(loadedKeyLock) {
-            loadedKey = null
-            pendingKey = null
+            resetTables()
             failedKey = null
         }
+    }
+
+    /** 换曲时先作废旧表，持有 loadedKeyLock 后调用。 */
+    private fun resetTables() {
+        loadedKey = null
+        pending = null
         jsEvents = null
         jsDrums = null
         jsEnvelopes = null
@@ -365,8 +365,8 @@ object BeatClock {
 
     /** 有没有为了这首歌去查过表（设置页给「正在等 Folia 分析」的提示）。 */
     fun isLoading(): Boolean {
-        val pending = pendingKey ?: return false
-        return pending != loadedKey && pending != failedKey
+        val key = pending?.key ?: return false
+        return key != loadedKey && key != failedKey
     }
 
     /** 没有可用拍点/鼓点时的可读原因；有数据时为空串。 */

@@ -36,6 +36,8 @@ object EnvelopeSynth {
     /** 鼓点包络的衰减时间常数（秒）：短到能分开十六分音符，长到不会闪成噪点。 */
     private const val DRUM_TAU = 0.18
     private const val BASS_TAU = 0.30
+    private val drumDecay = decay(DRUM_TAU)
+    private val bassDecay = decay(BASS_TAU)
 
     /**
      * @param durationMs 曲长；<=0 时从鼓点/人声表推断。
@@ -77,15 +79,15 @@ object EnvelopeSynth {
 
         for (hit in hits) {
             val strength = hit.strength.coerceIn(0f, 1f)
-            addHit(allDrums, hit.tSec, strength, DRUM_TAU)
+            addHit(allDrums, hit.tSec, strength, drumDecay)
             when (hit.kind) {
                 0 -> {
-                    addHit(kick, hit.tSec, strength, DRUM_TAU)
+                    addHit(kick, hit.tSec, strength, drumDecay)
                     // 低频不是「敲一下」而是「沉下去」：时间常数更长，且整曲没有低频时压掉。
-                    addHit(bass, hit.tSec, strength * if (bassActive) 1f else 0.35f, BASS_TAU)
+                    addHit(bass, hit.tSec, strength * if (bassActive) 1f else 0.35f, bassDecay)
                 }
-                1 -> addHit(snare, hit.tSec, strength, DRUM_TAU)
-                2 -> addHit(hat, hit.tSec, strength, DRUM_TAU)
+                1 -> addHit(snare, hit.tSec, strength, drumDecay)
+                2 -> addHit(hat, hit.tSec, strength, drumDecay)
                 else -> Unit
             }
         }
@@ -134,32 +136,17 @@ object EnvelopeSynth {
          *
          * 时间常数按 10fps 折算：k=0.16 → τ≈0.55s，k=0.07 → τ≈1.4s。
          */
-        val phrase = FloatArray(frames)
-        var phraseLevel = 0f
-        for (i in 0 until frames) {
-            phraseLevel += (allDrums[i] - phraseLevel) * 0.16f
-            phrase[i] = phraseLevel
-        }
-        val sentence = FloatArray(frames)
-        var sentenceLevel = 0f
-        for (i in 0 until frames) {
-            sentenceLevel += (phrase[i] - sentenceLevel) * 0.07f
-            sentence[i] = sentenceLevel
-        }
-        // 踩镲单独平滑一刀：亮度跟的是「镲片在响」，不是逐帧的毛刺。
-        val hatSoft = FloatArray(frames)
+        // 三条平滑曲线只在当前帧使用，保留上一帧的值即可。
+        var ph = 0f
+        var se = 0f
         var hatLevel = 0f
-        for (i in 0 until frames) {
-            hatLevel += (hat[i] - hatLevel) * 0.30f
-            hatSoft[i] = hatLevel
-        }
-
         for (i in 0 until frames) {
             val v = vocals[i]
             val d = allDrums[i]
             val b = bass[i]
-            val ph = phrase[i]
-            val se = sentence[i]
+            ph += (d - ph) * 0.16f
+            se += (ph - se) * 0.07f
+            hatLevel += (hat[i] - hatLevel) * 0.30f
             /*
              * 每条语义轨都带一个「每拍的推动力」，而不是只做慢速平滑。
              *
@@ -176,7 +163,7 @@ object EnvelopeSynth {
             other[i] = (0.26f + 0.34f * bed + 0.12f * se + 0.08f * v).coerceIn(0f, 1f)
             harmony[i] = (0.22f + 0.40f * bed + 0.10f * se + 0.08f * v).coerceIn(0f, 1f)
             pad[i] = (0.16f + 0.50f * max(b, ph * 0.70f) + 0.10f * se).coerceIn(0f, 1f)
-            brightness[i] = (0.20f + 0.38f * bed + 0.14f * hatSoft[i] + 0.10f * v).coerceIn(0f, 1f)
+            brightness[i] = (0.20f + 0.38f * bed + 0.14f * hatLevel + 0.10f * v).coerceIn(0f, 1f)
             energy[i] = max(v, max(d * 0.85f, b * 0.70f)).coerceIn(0f, 1f)
             // 人声厚度取「真曲线」与「鼓点乐句」的较大者：没有 vocal_energy 的歌也能跟着句子动。
             vocalBody[i] = max(v, ph * 0.80f).coerceIn(0f, 1f)
@@ -192,29 +179,31 @@ object EnvelopeSynth {
             vocalPitch[i] = (0.5f + (vocals[i] - before) * 1.5f).coerceIn(0f, 1f)
         }
 
-        return JSONObject().apply {
-            put("key", key)
-            put("fps", FPS)
-            put("until", seconds)
-            put("bass", curve(bass))
-            put("vocals", curve(vocals))
-            put("other", curve(other))
-            put("energy", curve(energy))
-            put("bassSub", curve(bass))
-            put("vocalAir", curve(vocalAir))
-            put("brightness", curve(brightness))
-            put("kick", curve(kick))
-            put("snare", curve(snare))
-            put("hat", curve(hat))
-            put("drums", curve(allDrums))
-            put("vocalBody", curve(vocalBody))
-            put("harmony", curve(harmony))
-            put("pad", curve(pad))
-            put("vocalVoicing", curve(vocalVoicing))
-            put("vocalPitch", curve(vocalPitch))
-            put("chordRoot", curve(FloatArray(frames)))
-            put("chordMinor", curve(FloatArray(frames)))
-        }.toString()
+        // 一首四分钟歌曲有 43,200 个采样值，直接写入输出，避免中间 JSONArray 和数字装箱。
+        return buildString(256 + frames.coerceAtMost(10_000) * 64) {
+            append("{\"key\":").append(JSONObject.quote(key))
+            append(",\"fps\":").append(FPS)
+            append(",\"until\":").append(JSONObject.numberToString(seconds))
+            appendCurve("bass", bass)
+            appendCurve("vocals", vocals)
+            appendCurve("other", other)
+            appendCurve("energy", energy)
+            appendCurve("bassSub", bass)
+            appendCurve("vocalAir", vocalAir)
+            appendCurve("brightness", brightness)
+            appendCurve("kick", kick)
+            appendCurve("snare", snare)
+            appendCurve("hat", hat)
+            appendCurve("drums", allDrums)
+            appendCurve("vocalBody", vocalBody)
+            appendCurve("harmony", harmony)
+            appendCurve("pad", pad)
+            appendCurve("vocalVoicing", vocalVoicing)
+            appendCurve("vocalPitch", vocalPitch)
+            appendZeroCurve("chordRoot", frames)
+            appendZeroCurve("chordMinor", frames)
+            append('}')
+        }
     }
 
     private data class Hit(val tSec: Double, val strength: Float, val kind: Int)
@@ -285,16 +274,19 @@ object EnvelopeSynth {
     }
 
     /** 指数包络：只在 hit 之后的一小段里累加，不整表衰减。 */
-    private fun addHit(curve: FloatArray, tSec: Double, strength: Float, tau: Double) {
+    private fun decay(tau: Double) = DoubleArray((tau * 4 * FPS).toInt().coerceAtLeast(1)) {
+        exp(-it / (tau * FPS))
+    }
+
+    private fun addHit(curve: FloatArray, tSec: Double, strength: Float, decay: DoubleArray) {
         if (strength <= 0f) return
         val start = (tSec * FPS).toInt()
         if (start >= curve.size) return
-        val span = (tau * 4 * FPS).toInt().coerceAtLeast(1)
         val from = start.coerceAtLeast(0)
-        for (i in 0 until span) {
+        for (i in decay.indices) {
             val index = from + i
             if (index >= curve.size) break
-            val value = (strength * exp(-i / (tau * FPS))).toFloat()
+            val value = (strength * decay[i]).toFloat()
             if (value > curve[index]) curve[index] = value
         }
     }
@@ -308,11 +300,18 @@ object EnvelopeSynth {
     }
 
     /** 0..1 → 0..1000 的整数数组，减少过桥体积与前端解析成本。 */
-    private fun curve(values: FloatArray): JSONArray {
-        val array = JSONArray()
-        for (value in values) {
-            array.put((value.coerceIn(0f, 1f) * 1000f).toInt())
+    private fun StringBuilder.appendCurve(name: String, values: FloatArray) {
+        append(",\"").append(name).append("\":[")
+        for (i in values.indices) {
+            if (i > 0) append(',')
+            append((values[i].coerceIn(0f, 1f) * 1000f).toInt())
         }
-        return array
+        append(']')
+    }
+
+    private fun StringBuilder.appendZeroCurve(name: String, frames: Int) {
+        append(",\"").append(name).append("\":[0")
+        repeat(frames - 1) { append(",0") }
+        append(']')
     }
 }

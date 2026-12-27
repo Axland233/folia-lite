@@ -10,6 +10,7 @@ import android.app.Activity
 import android.view.WindowManager
 import com.folialite.AiClient
 import com.folialite.AiThemeStore
+import com.folialite.App
 import com.folialite.AppVisibility
 import com.folialite.BatteryOptimization
 import com.folialite.CappellaStore
@@ -26,6 +27,7 @@ import com.folialite.SpectrumStore
 import com.folialite.StateJson
 import com.folialite.UpdateChecker
 import com.folialite.VideoStore
+import com.folialite.WebViewBroadcast
 import com.folialite.lan.LanHost
 import com.folialite.lan.LanLink
 import com.folialite.lyrics.LyricRepo
@@ -56,6 +58,17 @@ class GeckoNativeBridge(private val context: Context) {
                 "state" -> StateJson.build(context, includeQueue = false)
                 "stateFull" -> StateJson.build(context, includeQueue = true)
                 "lyric" -> LyricRepo.docJson()
+                "bringToFront" -> {
+                    val intent = App.launchIntent(context).addFlags(
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NEW_TASK,
+                    )
+                    context.startActivity(intent)
+                    ""
+                }
+                "clearLyricCache" -> {
+                    LyricRepo.clearCache()
+                    ""
+                }
                 "hasRoot" -> {
                     val rooted = Root.isRooted(force = true)
                     if (rooted) RootKeepAlive.sync(context)
@@ -141,7 +154,10 @@ class GeckoNativeBridge(private val context: Context) {
                     (context as? GeckoWebUiActivity)?.stopSpectrum()
                     ""
                 }
-                "setSpectrum" -> ""
+                "setSpectrum" -> {
+                    WebViewBroadcast.spectrum(args.optString(0), fromMain = true)
+                    ""
+                }
                 "setPlaybackGestures" -> {
                     Prefs.gestureDoubleTapPause = args.optBoolean(0)
                     Prefs.gestureSwipeSwitch = args.optBoolean(1)
@@ -193,9 +209,7 @@ class GeckoNativeBridge(private val context: Context) {
                 }
                 "reloadOverlay" -> {
                     if (Prefs.overlayEnabled) runCatching { OverlayService.evaluateJs("location.reload()") }
-                    if (Prefs.wallpaperDisplayEnabled) {
-                        com.folialite.wallpaper.FoliaWallpaperService.reload(context)
-                    }
+                    WebViewBroadcast.reloadBackgrounds()
                     ""
                 }
                 "setWallpaperTouch" -> {
@@ -508,8 +522,14 @@ class GeckoNativeBridge(private val context: Context) {
                     if (args.optBoolean(0)) Prefs.fixedWakePackage = args.optString(1)
                     ""
                 }
-                "setFrameRate" -> ""
-                "notifySettingsChanged" -> ""
+                "setFrameRate" -> {
+                    WebViewBroadcast.frameRate(args.optString(0))
+                    ""
+                }
+                "notifySettingsChanged" -> {
+                    WebViewBroadcast.notifySettingsChanged()
+                    ""
+                }
                 "checkUpdate" -> if (UpdateChecker.check(args.optBoolean(0, false))) "__FOLIA_TRUE__" else "__FOLIA_FALSE__"
                 "ignoreUpdate" -> {
                     UpdateChecker.ignore(args.optString(0))
@@ -562,46 +582,28 @@ class GeckoNativeBridge(private val context: Context) {
                     ""
                 }
                 "isGeckoBuild" -> "__FOLIA_TRUE__"
-                "settingsRevision" -> com.folialite.SettingsStore.revision().toString()
-                "settingsTimeline" -> com.folialite.SettingsStore.timelineJson()
-                "storageAll" -> com.folialite.SettingsStore.all()
-                "storageGet" -> com.folialite.SettingsStore.get(args.optString(0))
+                "settingsRevision" -> App.settings.revision().toString()
+                "settingsTimeline" -> App.settings.timelineJson()
+                "storageAll" -> App.settings.all()
+                "storageGet" -> App.settings.get(args.optString(0))
                 "storageSet" -> {
-                    val key = args.optString(0)
-                    val previous = com.folialite.SettingsStore.get(key)
-                    com.folialite.SettingsStore.set(key, args.optString(1), "main")
-                    if (key == "scene_id" || key == "scene_options") {
-                        if (Prefs.wallpaperDisplayEnabled) {
-                            com.folialite.wallpaper.FoliaWallpaperService.reload(context)
-                        }
-                    }
-                    if (key == "visualizer_mode" && previous != args.optString(1)) {
-                        val script = "window.__foliaVisualizerModeChanged&&window.__foliaVisualizerModeChanged(${JSONObject.quote(args.optString(1))})"
-                        runCatching { OverlayService.evaluateJs(script) }
-                        runCatching { RemoteWindowService.evaluateJs(script) }
-                        runCatching { com.folialite.LockScreenActivity.evaluateJs(script) }
-                        runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(script) }
-                    }
+                    App.settings.set(args.optString(0), args.optString(1), "main")
                     ""
                 }
                 "storageRemove" -> {
-                    val key = args.optString(0)
-                    com.folialite.SettingsStore.remove(key, "main")
-                    if ((key == "scene_id" || key == "scene_options") && Prefs.wallpaperDisplayEnabled) {
-                        com.folialite.wallpaper.FoliaWallpaperService.reload(context)
-                    }
+                    App.settings.remove(args.optString(0), "main")
                     ""
                 }
-                "storageKeys" -> com.folialite.SettingsStore.keys()
+                "storageKeys" -> App.settings.keys()
                 "storageClear" -> {
-                    com.folialite.SettingsStore.clear()
+                    App.settings.clear("main")
                     ""
                 }
                 "storageImport" -> {
-                    com.folialite.SettingsStore.importAll(args.optString(0))
+                    App.settings.importAll(args.optString(0), "main")
                     ""
                 }
-                "uiStorage" -> com.folialite.SettingsStore.all()
+                "uiStorage" -> App.settings.all()
                 "saveUiStorage" -> {
                     val json = args.optString(0)
                     val changed = json.isNotBlank() && json != Prefs.uiStorageJson

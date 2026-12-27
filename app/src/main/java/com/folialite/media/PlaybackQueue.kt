@@ -73,7 +73,9 @@ object PlaybackQueue {
             jumpStreak = 0
         }
         val oldCursor = cursor
-        val found = entries.indexOfFirst { it.key == track.key }
+        // 播放中每次轮询都走这里。当前条目未变时直接命中，换歌才遍历最多 500 条。
+        val found = if (entries.getOrNull(oldCursor)?.key == track.key) oldCursor
+            else entries.indexOfFirst { it.key == track.key }
         val length = entries.size
         val nextIndex = if (oldCursor + 1 < length) oldCursor + 1 else if (length > 1) 0 else -1
         val prevIndex = if (oldCursor > 0) oldCursor - 1 else if (length > 1) length - 1 else -1
@@ -108,7 +110,7 @@ object PlaybackQueue {
                     if (jumpStreak >= 3) {
                         resetTo(track)
                     } else {
-                        while (entries.size > found + 1) entries.removeAt(entries.size - 1)
+                        trimAfter(found)
                         cursor = found
                     }
                 }
@@ -120,7 +122,7 @@ object PlaybackQueue {
             }
             else -> {
                 if (oldCursor < length - 1) jumpStreak += 1 else jumpStreak = 0
-                while (entries.size > oldCursor + 1) entries.removeAt(entries.size - 1)
+                trimAfter(oldCursor)
                 entries.add(entryFor(track))
                 cursor = entries.size - 1
                 if (jumpStreak >= 3) resetTo(track)
@@ -133,6 +135,11 @@ object PlaybackQueue {
             cursor -= start
         }
         persist()
+    }
+
+    /** CopyOnWriteArrayList 每次删除都复制底层数组，截断整段只需复制一次。 */
+    private fun trimAfter(index: Int) {
+        if (index + 1 < entries.size) entries.subList(index + 1, entries.size).clear()
     }
 
     fun snapshot(): JSONObject {

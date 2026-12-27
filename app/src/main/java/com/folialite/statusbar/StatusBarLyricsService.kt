@@ -18,7 +18,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowManager
-import com.folialite.MainActivity
+import com.folialite.App
 import com.folialite.Prefs
 import com.folialite.R
 import com.folialite.lyrics.LyricRepo
@@ -444,7 +444,7 @@ class StatusBarLyricsService : Service() {
         val pending = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            App.launchIntent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)

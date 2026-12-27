@@ -680,13 +680,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 系统返回：先让网页里打开的层（面板/弹窗）消费，再退页；都到头了才退到后台。 */
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        // targetSdk 36 + Android 15 起平台走 OnBackPressedDispatcher（见 onCreate），
-        // 这个重写只剩旧系统的兜底和代码里主动调用的路径。
-        handleSystemBack()
-    }
-
     private fun handleSystemBack() {
         if (fullMode) {
             // 全量模式没有回 Lite 的路：能退就退 Toy 页自己的历史，退到头就退到后台。

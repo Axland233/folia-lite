@@ -724,7 +724,10 @@ object LanLink {
     }
 
     /** 给设置页看的连接状态（与 StateJson.lan 同形，含旧字段）。 */
-    fun statusJson(): String = JSONObject().apply {
+    fun statusJson(): String = statusSnapshot().toString()
+
+    /** state() 直接嵌入对象，避免每个页面轮询都先序列化再解析一遍。 */
+    internal fun statusSnapshot(): JSONObject = JSONObject().apply {
         put("enabled", Prefs.foliaLinkEnabled)
         put("target", Prefs.lanTarget)
         put("role", Prefs.lanTarget)
@@ -746,7 +749,7 @@ object LanLink {
         put("volume", lanVolume.toDouble())
         put("muted", lanMuted)
         put("hostService", LanHost.summaryJson())
-    }.toString()
+    }
 
     private fun acceptJson(): JSONObject = JSONObject().apply {
         put("lyrics", Prefs.lanAcceptLyrics)

@@ -28,7 +28,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.core.content.ContextCompat
 import com.folialite.CappellaStore
 import com.folialite.FontStore
-import com.folialite.MainActivity
+import com.folialite.App
 import com.folialite.ModAssetHandler
 import com.folialite.ModStore
 import com.folialite.Prefs
@@ -609,7 +609,7 @@ class RemoteWindowService : Service() {
         val pending = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            App.launchIntent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)

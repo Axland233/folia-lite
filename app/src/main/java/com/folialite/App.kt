@@ -1,16 +1,34 @@
 package com.folialite
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
 import com.folialite.lyrics.LyricRepo
 import com.folialite.media.BeatClock
 import com.folialite.media.FoliaClient
 import com.folialite.media.MediaRepo
 
 class App : Application() {
+    companion object {
+        internal lateinit var settings: SettingsStore
+            private set
+
+        /** 始终指向实际 Activity，切换预设图标后既有通知和快捷方式仍可用。 */
+        internal fun launchIntent(context: Context): Intent =
+            if (BuildConfig.GECKO_BUILD) {
+                Intent().setClassName(context, "com.folialite.gecko.GeckoWebUiActivity")
+            } else {
+                Intent(context, MainActivity::class.java)
+            }
+    }
+
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
-        SettingsStore.init(this)
+        settings = SettingsStore(filesDir, Prefs.uiStorageJson) { key, value, writer ->
+            runCatching { RandomVisualizerStore.onSettingChanged(key) }
+            WebViewBroadcast.onSettingChanged(key, value, writer)
+        }
         AiCloudCache.init(this)
         MediaRepo.start(this)
         LyricRepo.start(this)

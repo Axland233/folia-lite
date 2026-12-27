@@ -222,11 +222,7 @@ class NativeBridge(private val activity: MainActivity) {
     /** 主界面算出的频谱，推给悬浮窗/妙控窗/锁屏（主界面自己已经写进 motionSignals）。 */
     @JavascriptInterface
     fun setSpectrum(payload: String) {
-        val code = "window.__foliaSpectrum&&window.__foliaSpectrum(${JSONObject.quote(payload)})"
-        runCatching { OverlayService.evaluateJs(code) }
-        runCatching { com.folialite.remote.RemoteWindowService.evaluateJs(code) }
-        runCatching { LockScreenActivity.evaluateJs(code) }
-        runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(code) }
+        WebViewBroadcast.spectrum(payload, fromMain = true)
     }
 
     @JavascriptInterface
@@ -613,30 +609,14 @@ class NativeBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun reloadOverlay() {
         if (Prefs.overlayEnabled) OverlayService.reload(activity)
-        if (Prefs.wallpaperDisplayEnabled || com.folialite.widget.FoliaWidgetStageService.isRunning) {
-            com.folialite.wallpaper.FoliaWallpaperService.reload(activity)
-        }
+        WebViewBroadcast.reloadBackgrounds()
     }
 
-    /** 全局帧率上限：把新值广播给其它 WebView（悬浮窗、妙控窗、锁屏）。 */
     @JavascriptInterface
-    fun setFrameRate(frameRate: String) {
-        val script = "window.__foliaFrameRateChanged&&window.__foliaFrameRateChanged(${JSONObject.quote(frameRate)})"
-        runCatching { OverlayService.evaluateJs(script) }
-        runCatching { com.folialite.remote.RemoteWindowService.evaluateJs(script) }
-        runCatching { LockScreenActivity.evaluateJs(script) }
-        runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(script) }
-    }
+    fun setFrameRate(frameRate: String) = WebViewBroadcast.frameRate(frameRate)
 
-    /** 设置变更：让其它 WebView 重读模组设置等配置（主界面写入 localStorage 后调用）。 */
     @JavascriptInterface
-    fun notifySettingsChanged() {
-        val script = "window.__foliaSettingsChanged&&window.__foliaSettingsChanged()"
-        runCatching { OverlayService.evaluateJs(script) }
-        runCatching { com.folialite.remote.RemoteWindowService.evaluateJs(script) }
-        runCatching { LockScreenActivity.evaluateJs(script) }
-        runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(script) }
-    }
+    fun notifySettingsChanged() = WebViewBroadcast.notifySettingsChanged()
 
     @JavascriptInterface
     fun aiSettings(): String = AiClient.settingsJson()
@@ -723,62 +703,35 @@ class NativeBridge(private val activity: MainActivity) {
     fun isGeckoBuild(): Boolean = false
 
     @JavascriptInterface
-    fun storageAll(): String = SettingsStore.all()
+    fun storageAll(): String = App.settings.all()
 
     @JavascriptInterface
-    fun storageGet(key: String): String = SettingsStore.get(key)
+    fun storageGet(key: String): String = App.settings.get(key)
 
     @JavascriptInterface
-    fun storageSet(key: String, value: String) {
-        val previous = SettingsStore.get(key)
-        SettingsStore.set(key, value, "main")
-        if (key == "scene_id") OverlayService.refreshVisibility()
-        // 场景 / 场景参数是壁纸舞台要画的一部分：改了必须让壁纸页重读 SettingsStore。
-        if ((key == "scene_id" || key == "scene_options") &&
-            (Prefs.wallpaperDisplayEnabled || com.folialite.widget.FoliaWidgetStageService.isRunning)
-        ) {
-            com.folialite.wallpaper.FoliaWallpaperService.reload(activity)
-        }
-        // 手动换歌词样式：直接通知其它 WebView 就地切换，避免整页 reload。
-        // 每首随机换样式走 RandomVisualizerStore 自己的 __foliaRandomVisualizerMode 广播。
-        if (key == "visualizer_mode" && previous != value) {
-            val script = "window.__foliaVisualizerModeChanged&&window.__foliaVisualizerModeChanged(${JSONObject.quote(value)})"
-            runCatching { OverlayService.evaluateJs(script) }
-            runCatching { com.folialite.remote.RemoteWindowService.evaluateJs(script) }
-            runCatching { LockScreenActivity.evaluateJs(script) }
-            runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(script) }
-        }
-    }
+    fun storageSet(key: String, value: String) = App.settings.set(key, value, "main")
 
     @JavascriptInterface
-    fun storageRemove(key: String) {
-        SettingsStore.remove(key, "main")
-        if (key == "scene_id") OverlayService.refreshVisibility()
-        if ((key == "scene_id" || key == "scene_options") &&
-            (Prefs.wallpaperDisplayEnabled || com.folialite.widget.FoliaWidgetStageService.isRunning)
-        ) {
-            com.folialite.wallpaper.FoliaWallpaperService.reload(activity)
-        }
-    }
+    fun storageRemove(key: String) = App.settings.remove(key, "main")
 
     @JavascriptInterface
-    fun storageKeys(): String = SettingsStore.keys()
+    fun storageKeys(): String = App.settings.keys()
 
     @JavascriptInterface
-    fun storageClear() = SettingsStore.clear("main")
+    fun storageClear() = App.settings.clear("main")
 
     @JavascriptInterface
-    fun storageImport(raw: String) = SettingsStore.importAll(raw, "main")
+    fun storageImport(raw: String) = App.settings.importAll(raw, "main")
 
     /** 设置时间轴版本号 / 内容：主界面回到前台时和页面自己看到的 rev 比较，时间轴更新就重载读回。 */
     @JavascriptInterface
-    fun settingsRevision(): Long = SettingsStore.revision()
+    fun settingsRevision(): Long = App.settings.revision()
 
     @JavascriptInterface
-    fun settingsTimeline(): String = SettingsStore.timelineJson()
+    fun settingsTimeline(): String = App.settings.timelineJson()
 
     @JavascriptInterface
-    fun uiStorage(): String = SettingsStore.all()
+    fun uiStorage(): String = App.settings.all()
 
     @JavascriptInterface
     fun saveUiStorage(json: String) {
@@ -1391,7 +1344,7 @@ class NativeBridge(private val activity: MainActivity) {
     /** 把自己拉回前台：唤起系统播放器接上歌之后，界面得自己冒出来。 */
     @JavascriptInterface
     fun bringToFront() {
-        val intent = android.content.Intent(activity, MainActivity::class.java)
+        val intent = App.launchIntent(activity)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         activity.runOnUiThread { runCatching { activity.startActivity(intent) } }
     }

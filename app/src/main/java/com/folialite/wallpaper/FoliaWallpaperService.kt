@@ -380,7 +380,11 @@ class FoliaWallpaperService : WallpaperService() {
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
                 title = "folia-wallpaper-touch"
             }
             val view = TouchProxyView(svc)
@@ -858,13 +862,11 @@ class FoliaWallpaperService : WallpaperService() {
         /** 所有其它 WebView 收到的原生推送（主题 / 样式 / 频谱 / 分词…）也往壁纸页面送一份。 */
         fun evaluateJs(script: String) {
             instance?.evaluate(script)
-            com.folialite.widget.FoliaWidgetStageService.evaluateJs(script)
         }
 
         /** 主界面改了舞台参数：重载壁纸页，重新读同一份 SettingsStore。 */
-        fun reload(@Suppress("UNUSED_PARAMETER") context: Context) {
+        fun reload() {
             instance?.reloadPage()
-            com.folialite.widget.FoliaWidgetStageService.reloadAll()
         }
 
         /** 壁纸显示开关切换后调用：开 → 开始渲染；关 → 停掉 WebView 并画深色底。 */

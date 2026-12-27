@@ -1,11 +1,8 @@
 package com.folialite.lan
 
 import android.os.SystemClock
-import com.folialite.LockScreenActivity
-import com.folialite.MainActivity
 import com.folialite.Prefs
-import com.folialite.overlay.OverlayService
-import com.folialite.remote.RemoteWindowService
+import com.folialite.WebViewBroadcast
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -218,14 +215,6 @@ object StyleSync {
 
     /* ------------------------------------------------------------ 广播 / 推送 */
 
-    private fun sendScript(script: String) {
-        runCatching { MainActivity.evaluateJsGlobal(script) }
-        runCatching { OverlayService.evaluateJs(script) }
-        runCatching { RemoteWindowService.evaluateJs(script) }
-        runCatching { LockScreenActivity.evaluateJs(script) }
-        runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(script) }
-    }
-
     private fun broadcastApplyLocked(style: JSONObject, source: String) {
         val payload = JSONObject().apply {
             put("rev", rev)
@@ -234,12 +223,12 @@ object StyleSync {
             put("source", source)
             put("styles", payloadStyles(style))
         }
-        sendScript("window.__foliaStyleSyncApply&&window.__foliaStyleSyncApply(${payload.toString()})")
+        WebViewBroadcast.all("window.__foliaStyleSyncApply&&window.__foliaStyleSyncApply(${payload.toString()})")
     }
 
     /** 让所有页面主动拉一次 styleSyncHello（onResume / 悬浮窗、妙控窗、锁屏恢复时调用）。 */
     fun broadcastPull() {
-        sendScript("window.__foliaStyleSyncPull&&window.__foliaStyleSyncPull()")
+        WebViewBroadcast.all("window.__foliaStyleSyncPull&&window.__foliaStyleSyncPull()")
     }
 
     /** 当前是否已经拿到任一页面的样式（旧 web bundle 永远为 false → 走旧兼容路径）。 */

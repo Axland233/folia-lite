@@ -3,16 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <application>
-        <!-- The Gecko release has exactly one launcher: the Gecko WebUI. -->
-        <activity
-            android:name=".MainActivity"
-            tools:node="merge">
-            <intent-filter tools:node="remove">
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
         <activity
             android:name=".gecko.GeckoWebUiActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
@@ -20,11 +10,29 @@
             android:label="Folia Lite"
             android:launchMode="singleTask"
             android:theme="@style/Theme.FoliaLite"
-            android:windowLayoutInDisplayCutoutMode="shortEdges">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:windowLayoutInDisplayCutoutMode="shortEdges" />
+
+        <!-- Retain the existing icon aliases, including the user's enabled preset.
+             Declare their target first. A second MAIN filter would launch a second engine. -->
+        <activity-alias
+            android:name=".LauncherLite"
+            android:targetActivity=".gecko.GeckoWebUiActivity"
+            tools:replace="android:targetActivity" />
+        <activity-alias
+            android:name=".LauncherClassic"
+            android:targetActivity=".gecko.GeckoWebUiActivity"
+            tools:replace="android:targetActivity" />
+        <activity-alias
+            android:name=".LauncherSonnet"
+            android:targetActivity=".gecko.GeckoWebUiActivity"
+            tools:replace="android:targetActivity" />
+        <activity-alias
+            android:name=".LauncherFoliaBlack"
+            android:targetActivity=".gecko.GeckoWebUiActivity"
+            tools:replace="android:targetActivity" />
+        <activity-alias
+            android:name=".LauncherFoliaColor"
+            android:targetActivity=".gecko.GeckoWebUiActivity"
+            tools:replace="android:targetActivity" />
     </application>
 </manifest>

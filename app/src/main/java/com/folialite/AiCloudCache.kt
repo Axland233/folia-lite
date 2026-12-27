@@ -6,6 +6,9 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 // 云缓存客户端。只走服务端**公开**的那几个接口（/api/ai-cache/*），地址写死，
 // 不需要 SYNC_TOKEN，也不改服务端任何一行。
@@ -65,6 +68,25 @@ object AiCloudCache {
     }
 
     private val cacheLock = Any()
+    internal val enabled: Boolean get() = App.settings.get("lite_cloud_cache_enabled") != "0"
+
+    // 每首歌最多保留精确查询和歌词查询。快速切歌时，无需排队查询已切走的歌曲。
+    private val prefetchPool = ThreadPoolExecutor(
+        2, 2, 30, TimeUnit.SECONDS, ArrayBlockingQueue(2),
+        { job -> Thread(job, "folia-theme-prefetch").apply { isDaemon = true } },
+        ThreadPoolExecutor.DiscardOldestPolicy(),
+    ).apply { allowCoreThreadTimeOut(true) }
+
+    internal fun requestPrefetch(title: String, artist: String, lyrics: String? = null) {
+        if (!enabled) return
+        prefetchPool.execute {
+            val current = MediaRepo.current ?: return@execute
+            if (!enabled || current.title != title || current.artist != artist) return@execute
+            runCatching {
+                if (lyrics == null) prefetchExact(title, artist) else prefetch(title, artist, lyrics)
+            }
+        }
+    }
 
     private fun cachedPayload(key: String): String? = synchronized(cacheLock) {
         if (key.isEmpty()) return null
@@ -92,7 +114,7 @@ object AiCloudCache {
      * 歌曲一换就按精确键预取，不依赖歌词/WebView。精确键只需要歌名和歌手，
      * 因此后台播放、WebView 被冻结时也能先发出云端请求。
      */
-    fun prefetchExact(songTitle: String?, songArtist: String?) {
+    private fun prefetchExact(songTitle: String?, songArtist: String?) {
         val key = themeKey(songTitle, songArtist)
         if (key.isEmpty() || cachedPayload(key) != null) return
         val payload = fetchTheme(THEME_KIND, key) ?: return
@@ -105,6 +127,7 @@ object AiCloudCache {
      * 这样后台不需要等 WebView 唤醒才有高亮色。
      */
     private fun applyNativeCloudTheme(songTitle: String?, songArtist: String?, payload: String) {
+        if (!enabled) return
         val context = appContext ?: return
         val current = MediaRepo.current ?: return
         if (songTitle.orEmpty().trim() != current.title || songArtist.orEmpty().trim() != current.artist) return
@@ -122,7 +145,7 @@ object AiCloudCache {
      * 原生后台预取：歌曲歌词就绪时直接查云端并落本地，不等 WebView 唤醒。
      * 只缓存精确命中的主题，避免把“按歌词词命中”的候选当成确定结果。
      */
-    fun prefetch(songTitle: String?, songArtist: String?, lyricText: String) {
+    private fun prefetch(songTitle: String?, songArtist: String?, lyricText: String) {
         val key = themeKey(songTitle, songArtist)
         if (key.isEmpty() || cachedPayload(key) != null) return
         val result = runCatching { lookup(songTitle, songArtist, lyricText) }.getOrNull() ?: return
@@ -138,6 +161,7 @@ object AiCloudCache {
     }
 
     private fun open(path: String, method: String, body: String?): HttpURLConnection? = runCatching {
+        if (!enabled) return null
         val connection = URL("$BASE_URL/$path").openConnection() as HttpURLConnection
         connection.requestMethod = method
         connection.connectTimeout = CONNECT_TIMEOUT_MS
@@ -235,6 +259,7 @@ object AiCloudCache {
      *  - `{"status":"unavailable"}` 没网 / 服务端不对，前端照常生成
      */
     fun lookup(songTitle: String?, songArtist: String?, lyricText: String): String {
+        if (!enabled) return JSONObject().put("status", "miss").toString()
         val key = themeKey(songTitle, songArtist)
         if (key.isEmpty()) return JSONObject().put("status", "miss").toString()
 

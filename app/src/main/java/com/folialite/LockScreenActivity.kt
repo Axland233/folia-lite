@@ -115,6 +115,9 @@ class LockScreenActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.folialite.lyrics.LyricRepo.start(this)
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = finish()
+        })
         instance = this
         applyForceLandscape()
         registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT))
@@ -271,11 +274,6 @@ class LockScreenActivity : AppCompatActivity() {
     override fun onPause() {
         if (::web.isInitialized) web.onPause()
         super.onPause()
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        finish()
     }
 
     override fun onDestroy() {

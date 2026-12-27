@@ -339,7 +339,11 @@ object FoliaClient {
      * 重型分离出的鼓点仍然可用——仿真鼓面这类效果本来就只要鼓点）。
      * 所以这里不做「没拍点就返回 null」的裁剪，交给调用方分别判断。
      */
-    fun beatsJson(ctx: Context, title: String, artist: String, album: String, durationMs: Long): String? {
+    fun beatsJson(ctx: Context, title: String, artist: String, album: String, durationMs: Long): String? =
+        beatsData(ctx, title, artist, album, durationMs)?.toString()
+
+    /** 原生 BeatClock 直接用解析好的表，只有跨 WebView 桥才需要编码成字符串。 */
+    internal fun beatsData(ctx: Context, title: String, artist: String, album: String, durationMs: Long): JSONObject? {
         if (title.isBlank() && artist.isBlank()) return null
         // 智能动感不要求 Lite 的「专属遥控器」开关也打开：只要 Folia 那侧开着联动、
         // 签名对得上、确实读得到，就应该能取节拍表。否则用户只开智能动感时会一直
@@ -373,7 +377,7 @@ object FoliaClient {
             put("beatSource", row.optString("beat_source"))
             put("beatMeter", row.optInt("beat_meter", 0))
             put("beatConfidence", row.optDouble("beat_confidence", 0.0))
-        }.toString()
+        }
     }
 
     /** 遥控：只用于队列操作；播放/暂停/上一首/下一首仍走 MediaSession。 */

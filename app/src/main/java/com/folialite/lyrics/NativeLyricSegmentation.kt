@@ -4,12 +4,10 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.folialite.LockScreenActivity
-import com.folialite.MainActivity
+import com.folialite.WebViewBroadcast
 import com.folialite.liveupdate.LiveUpdateLyricsService
 import com.folialite.liveupdate.LiveUpdateTimelineStore
-import com.folialite.overlay.OverlayService
-import com.folialite.remote.RemoteWindowService
+import com.folialite.media.MediaRepo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -44,8 +42,14 @@ object NativeLyricSegmentation {
         if (appContext != null) return
         val app = context.applicationContext
         appContext = app
-        // 提前把词典/HMM 解压加载到内存，第一首歌词到来时就不用等。
-        executor.execute { NativeWordSegmenter.ensureLoaded(app) }
+        // 首次识别到歌曲就趁匹配期间预热词典。未授权、没有媒体时不解析整套词典。
+        MediaRepo.addListener(object : () -> Unit {
+            override fun invoke() {
+                if (MediaRepo.current == null) return
+                MediaRepo.removeListener(this)
+                executor.execute { NativeWordSegmenter.ensureLoaded(app) }
+            }
+        })
         LyricRepo.addListener { scheduleFromRepo() }
     }
 
@@ -73,10 +77,16 @@ object NativeLyricSegmentation {
 
     private fun compute(rev: Int, trackKey: String, docLines: List<LyricLine>?) {
         val context = appContext ?: return
-        NativeWordSegmenter.ensureLoaded(context)
+        if (LyricRepo.revision != rev) return
+        if (!docLines.isNullOrEmpty()) NativeWordSegmenter.ensureLoaded(context)
+        // 切歌后不再拆旧词。重复副歌只分一次，缓存生命周期与本次计算相同。
+        val repeated = HashMap<String, List<String>>()
         val boundaries = docLines?.map { line ->
-            val segments = NativeWordSegmenter.segment(line.text)
-            if (segments.isNotEmpty() && segments.joinToString("") == line.text) segments else listOf(line.text)
+            if (LyricRepo.revision != rev) return
+            repeated.getOrPut(line.text) {
+                val segments = NativeWordSegmenter.segment(line.text)
+                if (segments.isNotEmpty() && segments.joinToString("") == line.text) segments else listOf(line.text)
+            }
         } ?: emptyList()
         if (LyricRepo.revision != rev) return
         snapshot = Snapshot(rev, trackKey, boundaries)
@@ -92,11 +102,7 @@ object NativeLyricSegmentation {
         mainHandler.post {
             if (LyricRepo.revision != rev) return@post
             val script = "window.__foliaNativeWordSegments&&window.__foliaNativeWordSegments($payload)"
-            runCatching { MainActivity.evaluateJsGlobal(script) }
-            runCatching { OverlayService.evaluateJs(script) }
-            runCatching { RemoteWindowService.evaluateJs(script) }
-            runCatching { LockScreenActivity.evaluateJs(script) }
-            runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(script) }
+            WebViewBroadcast.all(script)
             runCatching { LiveUpdateLyricsService.refreshNow() }
         }
     }

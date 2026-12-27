@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import com.folialite.MainActivity
+import com.folialite.App
 import com.folialite.Prefs
 import com.folialite.R
 import com.folialite.remote.RemoteWindowService
@@ -101,7 +101,7 @@ class AppFilterWatchService : Service() {
         val pending = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            App.launchIntent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)

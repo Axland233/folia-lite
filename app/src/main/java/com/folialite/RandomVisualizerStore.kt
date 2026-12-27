@@ -36,10 +36,10 @@ object RandomVisualizerStore {
         if (key == null || key == KEY_ENABLED || key == KEY_MODES) syncFromSettings()
     }
 
-    private fun isEnabled(): Boolean = SettingsStore.get(KEY_ENABLED) == "true"
+    private fun isEnabled(): Boolean = App.settings.get(KEY_ENABLED) == "true"
 
     private fun readModes(): List<String> {
-        val raw = SettingsStore.get(KEY_MODES)
+        val raw = App.settings.get(KEY_MODES)
         if (raw.isNotBlank()) {
             val parsed = runCatching { JSONArray(raw) }.getOrNull()
             if (parsed != null) {
@@ -86,11 +86,7 @@ object RandomVisualizerStore {
             put("modes", JSONArray(modes))
         }
         val code = "window.__foliaRandomVisualizerMode&&window.__foliaRandomVisualizerMode(${payload})"
-        runCatching { MainActivity.evaluateJsGlobal(code) }
-        runCatching { com.folialite.overlay.OverlayService.evaluateJs(code) }
-        runCatching { com.folialite.remote.RemoteWindowService.evaluateJs(code) }
-        runCatching { LockScreenActivity.evaluateJs(code) }
-        runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(code) }
+        WebViewBroadcast.all(code)
     }
 
     /** 原生一侧的换歌/设置变化入口：选完直接落盘并广播，不依赖网页 JS 还在不在跑。 */
@@ -103,14 +99,14 @@ object RandomVisualizerStore {
             if (modes.isEmpty()) return
             val cached = Prefs.randomVisualizerMode
             val hasCache = Prefs.randomVisualizerSong == songKey && cached != null && modes.contains(cached)
-            val storedMode = SettingsStore.get(KEY_CURRENT_MODE)
+            val storedMode = App.settings.get(KEY_CURRENT_MODE)
             val current = storedMode.ifBlank { Prefs.randomVisualizerMode.orEmpty() }
             if (hasCache) {
                 val chosen = cached ?: return
                 if (storedMode != chosen) {
                     insideChoose = true
                     try {
-                        SettingsStore.set(KEY_CURRENT_MODE, chosen)
+                        App.settings.set(KEY_CURRENT_MODE, chosen)
                     } finally {
                         insideChoose = false
                     }
@@ -121,7 +117,7 @@ object RandomVisualizerStore {
             insideChoose = true
             try {
                 val picked = pickLocked(songKey, modes, current)
-                SettingsStore.set(KEY_CURRENT_MODE, picked)
+                App.settings.set(KEY_CURRENT_MODE, picked)
                 if (picked != current) broadcast(picked, songKey, modes)
             } finally {
                 insideChoose = false
@@ -142,15 +138,15 @@ object RandomVisualizerStore {
                 .distinct()
         }.getOrDefault(emptyList())
         // 以共享设置里的随机池为准，别让旧 WebView 内存里的旧池把原生刚选的新结果盖回去。
-        val modes = if (SettingsStore.get(KEY_MODES).isNotBlank()) readModes() else requested.ifEmpty { DEFAULT_MODES }
+        val modes = if (App.settings.get(KEY_MODES).isNotBlank()) readModes() else requested.ifEmpty { DEFAULT_MODES }
         if (modes.isEmpty()) return current
         synchronized(lock) {
             if (insideChoose) return current
             val picked = pickLocked(canonical, modes, current)
-            if (SettingsStore.get(KEY_CURRENT_MODE) != picked) {
+            if (App.settings.get(KEY_CURRENT_MODE) != picked) {
                 insideChoose = true
                 try {
-                    SettingsStore.set(KEY_CURRENT_MODE, picked)
+                    App.settings.set(KEY_CURRENT_MODE, picked)
                     broadcast(picked, canonical, modes)
                 } finally {
                     insideChoose = false

@@ -110,7 +110,6 @@ object MediaRepo {
             externalActive = true
             externalSource = source
             externalSpeed = 1f
-            lastSessionQuery = 0L
             notifyListeners()
             return
         }
@@ -202,7 +201,6 @@ object MediaRepo {
     private var controller: MediaController? = null
     private var started = false
     private var stickyPackage: String? = null
-    private var lastSessionQuery = 0L
     private var lastTrackKey = ""
 
     /*
@@ -258,10 +256,11 @@ object MediaRepo {
         PlaybackQueue.init(app)
         if (!started) {
             started = true
+            // poll 首次运行就会抓取会话，启动时不必再排一次相同的查询。
             main.post(poll)
+        } else {
+            refreshNow()
         }
-        // 立刻抓一次，别让首屏空着
-        main.post { pollOnce() }
     }
 
     fun stop() {
@@ -289,7 +288,6 @@ object MediaRepo {
         NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 
     fun refreshNow() {
-        lastSessionQuery = 0
         main.post { pollOnce() }
     }
 
@@ -463,10 +461,7 @@ object MediaRepo {
         }
 
         override fun onSessionDestroyed() {
-            main.post {
-                lastSessionQuery = 0
-                pollOnce()
-            }
+            refreshNow()
         }
     }
 
@@ -565,7 +560,12 @@ object MediaRepo {
             null
         }
 
-        if (active == null) {
+        val selected = choose(active.orEmpty())
+        if (selected == null) {
+            // 会话结束或权限失效时注销回调，释放含整张封面的 MediaMetadata。
+            controller = null
+            metadataOf(null)
+            lastState = null
             updateLyricInfo(null)
             if (current != null) {
                 current = null
@@ -575,27 +575,13 @@ object MediaRepo {
                 positionMs = 0
                 speedEstimator.reset()
                 notifyListenersIfChanged("")
-            } else {
+            } else if (active == null) {
                 notifyListenersIfChanged("")
             }
             return
         }
-
-        val chosen = choose(active)
+        val (chosen, state) = selected
         controller = chosen
-        if (chosen == null) {
-            updateLyricInfo(null)
-            if (current != null) {
-                current = null
-                lastTrackKey = ""
-                playing = false
-                buffering = false
-                positionMs = 0
-                speedEstimator.reset()
-                notifyListenersIfChanged("")
-            }
-            return
-        }
         stickyPackage = chosen.packageName
         if (Prefs.lastMusicPackage != chosen.packageName) {
             Prefs.lastMusicPackage = chosen.packageName
@@ -604,15 +590,14 @@ object MediaRepo {
 
         val meta = metadataOf(chosen)
         updateLyricInfo(meta)
-        val state = chosen.playbackState
-        var title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
+        val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
             ?: ""
-        var artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+        val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
             ?: ""
-        var album = meta?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
+        val album = meta?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
 
         // 汽水音乐（com.luna.music）最抽象的地方：切歌时它**先按规范发一遍**——
         /*
@@ -677,7 +662,6 @@ object MediaRepo {
             val old = current
             if (old != null && old.key != key) previous = old
             lastTrackKey = key
-            coverCache.get(key)
             current = Track(
                 key = key,
                 title = displayTitle,
@@ -698,11 +682,12 @@ object MediaRepo {
             val track = current
             if (track != null) {
                 val lateCover = if (track.coverUrl == null) coverFor(key, meta) else null
-                current = track.copy(
-                    durationMs = if (duration > 0) duration else track.durationMs,
-                    coverUrl = lateCover ?: track.coverUrl,
-                )
-                current?.let { PlaybackQueue.onTrackChanged(it, null) }
+                val updatedDuration = if (duration > 0) duration else track.durationMs
+                if (lateCover != null || updatedDuration != track.durationMs) {
+                    current = track.copy(durationMs = updatedDuration, coverUrl = lateCover ?: track.coverUrl)
+                }
+                // 队列仍需处理补封面写入重试、切换语言后的缺省歌手名等。
+                PlaybackQueue.onTrackChanged(current, null)
             }
             durationMs = duration
         }
@@ -734,23 +719,26 @@ object MediaRepo {
         return pos.coerceAtLeast(0)
     }
 
-    private fun choose(active: List<MediaController>): MediaController? {
-        if (active.isEmpty()) return null
-        val sticky = active.firstOrNull { it.packageName == stickyPackage }
-        val playing = active.filter {
-            it.playbackState?.state == PlaybackState.STATE_PLAYING
+    /** playbackState 是跨进程读取。每个会话只读一次，选中后直接复用同一份进度与倍速。 */
+    private fun choose(active: List<MediaController>): Pair<MediaController, PlaybackState?>? {
+        var best: MediaController? = null
+        var bestState: PlaybackState? = null
+        var bestRank = -1
+        for (session in active) {
+            val state = session.playbackState
+            // 正在播放 > 暂停或缓冲 > 其它。同档优先上次的包，再按系统顺序。
+            val rank = when (state?.state) {
+                PlaybackState.STATE_PLAYING -> 4
+                PlaybackState.STATE_PAUSED, PlaybackState.STATE_BUFFERING -> 2
+                else -> 0
+            } + if (session.packageName == stickyPackage) 1 else 0
+            if (rank <= bestRank) continue
+            best = session
+            bestState = state
+            bestRank = rank
+            if (rank == 5) break
         }
-        if (playing.isNotEmpty()) {
-            return playing.firstOrNull { it.packageName == stickyPackage } ?: playing.first()
-        }
-        val paused = active.filter {
-            val s = it.playbackState?.state
-            s == PlaybackState.STATE_PAUSED || s == PlaybackState.STATE_BUFFERING
-        }
-        if (paused.isNotEmpty()) {
-            return paused.firstOrNull { it.packageName == stickyPackage } ?: paused.first()
-        }
-        return sticky ?: active.first()
+        return best?.let { it to bestState }
     }
 
     private fun coverFor(key: String, meta: MediaMetadata?): String? {

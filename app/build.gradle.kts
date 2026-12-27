@@ -12,7 +12,7 @@ val localSigning = Properties().apply {
     if (file.exists()) file.reader(Charsets.UTF_8).use { load(it) }
 }
 
-val appVersionName = providers.gradleProperty("versionName").orNull ?: "2.7.0"
+val appVersionName = providers.gradleProperty("versionName").orNull ?: "3.0.0"
 
 /**
  * 版本序列直接由语义版本算出：major * 10000 + minor * 100 + patch。
@@ -127,6 +127,7 @@ kotlin {
 // CI already builds the web bundle explicitly; local builds now do it here too.
 val buildWebUi = tasks.register<Exec>("buildWebUi") {
     workingDir = rootProject.file("web")
+    environment("FOLIA_VERSION_NAME", appVersionName)
     val npm = if (System.getProperty("os.name").lowercase().contains("windows")) "npm.cmd" else "npm"
     commandLine(npm, "run", "build")
 }
@@ -159,4 +160,5 @@ dependencies {
     implementation("com.github.HChenX:SuperLyricApi:4.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

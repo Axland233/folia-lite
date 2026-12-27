@@ -3,6 +3,7 @@ package com.folialite.overlay
 import android.content.Context
 import android.webkit.JavascriptInterface
 import com.folialite.AiClient
+import com.folialite.App
 import com.folialite.Prefs
 import com.folialite.SpectrumStore
 import com.folialite.StateJson
@@ -106,61 +107,35 @@ class OverlayBridge(
     fun themeCache(): String = Prefs.activeThemeJson.orEmpty()
 
     @JavascriptInterface
-    fun uiStorage(): String = com.folialite.SettingsStore.all()
+    fun uiStorage(): String = App.settings.all()
 
     @JavascriptInterface
-    fun storageAll(): String = com.folialite.SettingsStore.all()
+    fun storageAll(): String = App.settings.all()
 
     @JavascriptInterface
-    fun storageGet(key: String): String = com.folialite.SettingsStore.get(key)
+    fun storageGet(key: String): String = App.settings.get(key)
 
     @JavascriptInterface
-    fun storageSet(key: String, value: String) {
-        val previous = com.folialite.SettingsStore.get(key)
-        com.folialite.SettingsStore.set(key, value, "stage")
-        if (key == "scene_id") OverlayService.refreshVisibility()
-        // 壁纸 / 悬浮窗 / 锁屏里手动换歌词动画：和主界面一样广播给所有页面（各页只改 store，不再写回）。
-        if (key == "visualizer_mode" && previous != value) {
-            val script = "window.__foliaVisualizerModeChanged&&window.__foliaVisualizerModeChanged(${JSONObject.quote(value)})"
-            runCatching { com.folialite.MainActivity.evaluateJsGlobal(script) }
-            runCatching { OverlayService.evaluateJs(script) }
-            runCatching { com.folialite.remote.RemoteWindowService.evaluateJs(script) }
-            runCatching { com.folialite.LockScreenActivity.evaluateJs(script) }
-            runCatching { com.folialite.wallpaper.FoliaWallpaperService.evaluateJs(script) }
-        }
-        if ((key == "scene_id" || key == "scene_options") &&
-            (Prefs.wallpaperDisplayEnabled || com.folialite.widget.FoliaWidgetStageService.isRunning)
-        ) {
-            com.folialite.wallpaper.FoliaWallpaperService.reload(context)
-        }
-    }
+    fun storageSet(key: String, value: String) = App.settings.set(key, value, "stage")
 
     @JavascriptInterface
-    fun storageRemove(key: String) {
-        com.folialite.SettingsStore.remove(key, "stage")
-        if (key == "scene_id") OverlayService.refreshVisibility()
-        if ((key == "scene_id" || key == "scene_options") &&
-            (Prefs.wallpaperDisplayEnabled || com.folialite.widget.FoliaWidgetStageService.isRunning)
-        ) {
-            com.folialite.wallpaper.FoliaWallpaperService.reload(context)
-        }
-    }
+    fun storageRemove(key: String) = App.settings.remove(key, "stage")
 
     @JavascriptInterface
-    fun storageKeys(): String = com.folialite.SettingsStore.keys()
+    fun storageKeys(): String = App.settings.keys()
 
     @JavascriptInterface
-    fun storageClear() = com.folialite.SettingsStore.clear("stage")
+    fun storageClear() = App.settings.clear("stage")
 
     @JavascriptInterface
-    fun storageImport(raw: String) = com.folialite.SettingsStore.importAll(raw, "stage")
+    fun storageImport(raw: String) = App.settings.importAll(raw, "stage")
 
     /** 设置时间轴版本号 / 内容：壁纸 / 悬浮窗等舞台页也能看到原生时间轴。 */
     @JavascriptInterface
-    fun settingsRevision(): Long = com.folialite.SettingsStore.revision()
+    fun settingsRevision(): Long = App.settings.revision()
 
     @JavascriptInterface
-    fun settingsTimeline(): String = com.folialite.SettingsStore.timelineJson()
+    fun settingsTimeline(): String = App.settings.timelineJson()
 
     /**
      * 壁纸里的设置面板（走 OverlayBridge，不是主界面的 NativeBridge）也能改壁纸层设置。

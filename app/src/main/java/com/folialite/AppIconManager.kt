@@ -258,7 +258,7 @@ object AppIconManager {
 
     private fun publishShortcutIcon(context: Context, icon: IconCompat): JSONObject {
         val label = context.getString(R.string.app_name)
-        val intent = Intent(context, MainActivity::class.java).apply {
+        val intent = App.launchIntent(context).apply {
             action = Intent.ACTION_MAIN
             addCategory(Intent.CATEGORY_LAUNCHER)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -267,9 +267,9 @@ object AppIconManager {
             .setShortLabel(label)
             .setLongLabel(label)
             .setIcon(icon)
-            // 明确绑定到始终启用的 MainActivity；不设置时系统会关联到当时的 Launcher alias，
+            // 明确绑定到当前版本始终启用的 Activity；不设置时系统会关联到当时的 Launcher alias，
             // 切预设禁用旧 alias 后快捷方式可能失效/消失，或在之后不再刷新图标。
-            .setActivity(ComponentName(context, MainActivity::class.java))
+            .setActivity(requireNotNull(intent.component))
             .setIntent(intent)
             .setLongLived(true)
             .build()

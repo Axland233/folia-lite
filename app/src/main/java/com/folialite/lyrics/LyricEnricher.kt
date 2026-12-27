@@ -41,12 +41,18 @@ object LyricEnricher {
         val startMs: Long,
     )
 
-    fun enrich(primary: LyricDoc, donors: List<LyricDoc>): LyricDoc {
+    /** API 只为无译文、无逐字的整句歌词补时间。占位或正文太少时无法通过同曲校验。 */
+    internal fun needsApiWords(doc: LyricDoc): Boolean =
+        !doc.wordLevel && doc.lines.all { it.translation.isNullOrBlank() } &&
+            doc.lines.asSequence().filter { normalizeLineForMatch(it.text).isNotEmpty() }
+                .take(MIN_MATCHED_LINES).count() == MIN_MATCHED_LINES
+
+    fun enrich(primary: LyricDoc, donors: List<LyricDoc>, wordsOnly: Boolean = false): LyricDoc {
         if (donors.isEmpty()) return primary
         val lines = primary.lines.toMutableList()
         var changed = false
         for (donor in donors) {
-            if (!donor.lines.any { line -> line.hasOverlayContribution() }) continue
+            if (donor.lines.none { it.hasOverlayContribution(wordsOnly) }) continue
             val alignment = align(primary, donor) ?: continue
             for (pair in alignment.pairs) {
                 val target = lines.getOrNull(pair.primaryIndex) ?: continue
@@ -57,10 +63,10 @@ object LyricEnricher {
                         next = next.copy(words = words)
                     }
                 }
-                if (next.translation.isNullOrBlank() && !source.translation.isNullOrBlank()) {
+                if (!wordsOnly && next.translation.isNullOrBlank() && !source.translation.isNullOrBlank()) {
                     next = next.copy(translation = source.translation.trim())
                 }
-                if (next.romanization.isNullOrBlank() && !source.romanization.isNullOrBlank()) {
+                if (!wordsOnly && next.romanization.isNullOrBlank() && !source.romanization.isNullOrBlank()) {
                     next = next.copy(romanization = source.romanization.trim())
                 }
                 if (next !== target) {
@@ -157,8 +163,8 @@ object LyricEnricher {
         key.takeIf { it.isNotEmpty() }?.let { ContentLine(index, it, line.startMs) }
     }
 
-    private fun LyricLine.hasOverlayContribution(): Boolean =
-        words.size > 1 || !translation.isNullOrBlank() || !romanization.isNullOrBlank()
+    private fun LyricLine.hasOverlayContribution(wordsOnly: Boolean): Boolean =
+        words.size > 1 || (!wordsOnly && (!translation.isNullOrBlank() || !romanization.isNullOrBlank()))
 
     /**
      * 逐字只放到文字完全一致的主歌词行上。KRC 的词块常带首尾空格，先只裁这两端；

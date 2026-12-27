@@ -34,43 +34,35 @@ object StateJson {
      */
     @Volatile private var lastCurrentCover: String? = null
 
-    /*
-     * 权限 / 歌词缓存目录这类值几秒都不会变，但原来 700ms 一次的轻量轮询每次都要
-     * 走 Settings/PackageManager 的 Binder 调用、列一遍文件目录。真机上这部分是
-     * 「听歌就发热」的固定开销，缓存后就只剩真正会变的位置和播放状态。
-     */
-    private var permissionsAt = 0L
-    private var cachedNotificationAccess = false
-    private var cachedOverlayPermission = false
-    private var cachedUsageAccess = false
-    private var cachedBatteryIgnored = false
-    private var cachedWallpaperActive = false
+    // 多个 WebView 同时轮询时，只让第一个请求刷新 Binder 数据，其余复用完整快照。
+    private data class Permissions(
+        val checkedAt: Long,
+        val notification: Boolean,
+        val overlay: Boolean,
+        val usage: Boolean,
+        val batteryIgnored: Boolean,
+        val wallpaperActive: Boolean,
+    )
 
-    /** 从系统壁纸页 / 授权页回来时调用：下一次 state() 立刻重新读权限与壁纸归属。 */
+    private var lastPermissions: Permissions? = null
+
+    @Synchronized
     fun invalidatePermissionCache() {
-        permissionsAt = 0L
-    }
-    private var cacheStatsAt = 0L
-    private var cachedCacheSize = 0L
-    private var cachedCacheCount = 0
-
-    private fun permissions(context: Context) {
-        val now = SystemClock.elapsedRealtime()
-        if (now - permissionsAt < 5_000L && permissionsAt != 0L) return
-        cachedNotificationAccess = MediaRepo.hasNotificationAccess(context)
-        cachedOverlayPermission = Settings.canDrawOverlays(context)
-        cachedUsageAccess = ForegroundApps.hasUsageAccess(context)
-        cachedBatteryIgnored = BatteryOptimization.isIgnoring(context)
-        cachedWallpaperActive = com.folialite.wallpaper.FoliaWallpaperService.isActiveWallpaper(context)
-        permissionsAt = now
+        lastPermissions = null
     }
 
-    private fun cacheStats() {
+    @Synchronized
+    private fun permissions(context: Context): Permissions {
         val now = SystemClock.elapsedRealtime()
-        if (now - cacheStatsAt < 10_000L && cacheStatsAt != 0L) return
-        cachedCacheSize = LyricRepo.cacheSizeBytes()
-        cachedCacheCount = LyricRepo.cacheFileCount()
-        cacheStatsAt = now
+        lastPermissions?.let { if (now - it.checkedAt < 5_000L) return it }
+        return Permissions(
+            now,
+            MediaRepo.hasNotificationAccess(context),
+            Settings.canDrawOverlays(context),
+            ForegroundApps.hasUsageAccess(context),
+            BatteryOptimization.isIgnoring(context),
+            com.folialite.wallpaper.FoliaWallpaperService.isActiveWallpaper(context),
+        ).also { lastPermissions = it }
     }
 
     fun build(context: Context, includeQueue: Boolean = true): String {
@@ -81,8 +73,8 @@ object StateJson {
         // 联动状态只在这里算一次：它要发一次跨进程 query，不能每个字段各查一遍。
         val folia = FoliaClient.status(context)
         val exclusive = folia.exclusive
-        permissions(context)
-        cacheStats()
+        val permissions = permissions(context)
+        val cache = LyricRepo.cacheStats()
         // 队列也只取一次：现在播放的封面要从中复用，避免又走一次 Binder。
         val foliaQueue = if (exclusive && includeQueue) FoliaClient.queueSnapshot(context) else null
         // 局域网联动：队列来自电脑，整份只在「完整状态」里下发（手机上打开队列页才要），
@@ -130,7 +122,7 @@ object StateJson {
             put("position", MediaRepo.livePositionMs())
             put("speed", MediaRepo.playbackSpeed)
             // 直接查系统开关：页面第一帧、从授权页回来都用这个值，不等轮询。
-            put("notificationAccess", cachedNotificationAccess)
+            put("notificationAccess", permissions.notification)
             put("packageName", context.packageName)
             put("offset", Prefs.lyricOffsetMs)
             // 智能动感：开关与强度都在原生（节拍时钟也在原生跑），这里只回读给设置页。
@@ -177,7 +169,7 @@ object StateJson {
             put("overlayAllApps", Prefs.overlayAllApps)
             put("overlayOpacity", Prefs.overlayOpacity)
             put("wallpaperDisplayEnabled", Prefs.wallpaperDisplayEnabled)
-            put("wallpaperActive", cachedWallpaperActive)
+            put("wallpaperActive", permissions.wallpaperActive)
             put("wallpaperRunning", com.folialite.wallpaper.FoliaWallpaperService.running)
             put("wallpaperTouchEnabled", Prefs.wallpaperTouchEnabled)
             put("wallpaperBarHeight", Prefs.wallpaperBarHeightDp)
@@ -206,9 +198,9 @@ object StateJson {
             put("statusBarLyricsLocked", Prefs.statusBarLyricsLocked)
             put("liveUpdateLyricsEnabled", Prefs.liveUpdateLyricsEnabled)
             put("overlayRunning", OverlayService.running)
-            put("overlayPermission", cachedOverlayPermission)
-            put("overlayUsageAccess", cachedUsageAccess)
-            put("batteryOptimizationIgnored", cachedBatteryIgnored)
+            put("overlayPermission", permissions.overlay)
+            put("overlayUsageAccess", permissions.usage)
+            put("batteryOptimizationIgnored", permissions.batteryIgnored)
             put("lyricApiEnabled", Prefs.lyricApiEnabled)
             put("lyricApiMode", LyricApi.currentMode())
             put("version", BuildConfig.VERSION_NAME)
@@ -224,8 +216,8 @@ object StateJson {
             put("nativeSegRev", com.folialite.lyrics.NativeLyricSegmentation.revision)
             put("lyricStatus", LyricRepo.status)
             put("manual", LyricRepo.manual)
-            put("cacheSize", cachedCacheSize)
-            put("cacheCount", cachedCacheCount)
+            put("cacheSize", cache.bytes)
+            put("cacheCount", cache.count)
         }.toString()
     }
 
@@ -256,7 +248,7 @@ object StateJson {
      * 旧字段（enabled/target/connected/scanning/host/port/name/error/styles/volume/muted/peers）全部保留。
      */
     private fun lanJson(): JSONObject = try {
-        JSONObject(com.folialite.lan.LanLink.statusJson())
+        com.folialite.lan.LanLink.statusSnapshot()
     } catch (_: Exception) {
         JSONObject().apply {
             put("enabled", Prefs.foliaLinkEnabled)

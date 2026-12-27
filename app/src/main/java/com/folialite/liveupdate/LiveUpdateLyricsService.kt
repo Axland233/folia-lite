@@ -14,7 +14,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
-import com.folialite.MainActivity
+import com.folialite.App
 import com.folialite.NativeTexts
 import com.folialite.Prefs
 import com.folialite.R
@@ -168,7 +168,7 @@ class LiveUpdateLyricsService : Service() {
         val open = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java),
+            App.launchIntent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val dismiss = PendingIntent.getService(

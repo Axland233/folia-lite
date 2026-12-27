@@ -2,10 +2,13 @@ package com.folialite.lyrics
 
 import android.content.Context
 import android.icu.text.Transliterator
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.LruCache
 import com.folialite.AiClient
+import com.folialite.AiCloudCache
 import com.folialite.LyricApi
 import com.folialite.Prefs
 import com.folialite.media.MediaRepo
@@ -28,11 +31,12 @@ import kotlin.math.roundToInt
  * 手动匹配的结果按歌曲记住；解析与缓存都在原生侧。
  */
 object LyricRepo {
-    private const val MAX_CACHE_BYTES = 2L * 1024 * 1024 * 1024
+    private val diskCache by lazy { LyricDiskCache(File(checkNotNull(appContext).filesDir, "lyrics")) }
     private val pool = Executors.newFixedThreadPool(3)
     private val enrichPool = Executors.newFixedThreadPool(2) { runnable ->
         Thread(runnable, "lyric-enrich").apply { isDaemon = true }
     }
+    private val apiWords = ApiWordEnrichment(enrichPool)
     /** 只允许当前这首歌最新一次补充任务落地；切歌、手动改词或取消编辑都会让旧任务作废。 */
     private val enrichmentSeq = AtomicInteger(0)
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
@@ -52,7 +56,10 @@ object LyricRepo {
 
     /** 过滤之前的文档；doc 永远是它套上规则之后的那份。 */
     @Volatile private var rawDoc: LyricDoc? = null
-        private set
+        set(value) {
+            if (value == null || value.source != field?.source) apiWords.clear()
+            field = value
+        }
     @Volatile var status: String = "等待播放"
         private set
     @Volatile var manual: Boolean = false
@@ -64,12 +71,14 @@ object LyricRepo {
     @Volatile var currentTrack: Track? = null
         private set
 
-    private val candidateCache = HashMap<String, LyricCandidate>()
-    private val cacheLock = Any()
+    private val candidateCache = LruCache<String, LyricCandidate>(1024)
     // 匹配窗口右侧预览：按候选 id 异步取一份歌词，不改变当前播放的歌词。
     private val previewSeq = AtomicInteger(1)
-    private val previewResults = ConcurrentHashMap<Int, String>()
-    private val previewCache = HashMap<String, String>()
+    // 预览弹窗关闭后，网页不再取回未消费的 token。只保留最近的结果和有限的正文。
+    private val previewResults = LruCache<Int, String>(16)
+    private val previewCache = object : LruCache<String, String>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: String): Int = (key.length + value.length) * 2
+    }
 
     fun start(context: Context) {
         appContext = context.applicationContext
@@ -96,16 +105,16 @@ object LyricRepo {
                 currentTrack = track
                 // 歌词覆盖只对推送时那一首有效：换歌就清掉锁，让新歌按正常流程匹配。
                 if (hostOverrideKey.isNotEmpty() && hostOverrideKey != track.key) hostOverrideKey = ""
-                // 换歌就原生查一次精确云缓存；接收模式只等 API，不主动查在线服务。
-                if (!LyricApi.isReceiving() || isApiFallbackActive()) {
-                    Thread {
-                        runCatching { com.folialite.AiCloudCache.prefetchExact(track.title, track.artist) }
-                    }.start()
+                // 换歌就原生查一次精确云缓存；API 接管歌词时不预取云端主题。
+                if ((previous?.key != track.key || previous.title != track.title || previous.artist != track.artist) &&
+                    (!LyricApi.isReceiving() || isApiFallbackActive())
+                ) {
+                    AiCloudCache.requestPrefetch(track.title, track.artist)
                 }
                 if (track.key != matchedKey) {
                     val now = SystemClock.elapsedRealtime()
                     if (LyricApi.isReceiving()) {
-                        // 接收模式：不主动匹配任何在线平台，只等用户选的那个 API 送歌词。
+                        // 接收模式优先等 API 提供主歌词，收到后再按需补逐字。
                         lastMatchAt = now
                         pendingTrack = track
                         matchedKey = track.key
@@ -227,12 +236,12 @@ object LyricRepo {
     }
 
     /**
-     * 外部接收源（SuperLyric / LyricInfo）送来的歌词。
+     * 外部接收源（Lyricon / SuperLyric / LyricInfo）送来的歌词。
      *
      * 只在当前选择的外部接收模式与该来源一致时接受；源变了就丢弃迟到的旧结果。
      */
     fun applyExternal(context: Context, trackKey: String, result: LyricDoc, source: String): Boolean {
-        if (LyricApi.receiveSource() != source) return false
+        if (LyricApi.receiveSource() != source || result.source != source) return false
         val track = MediaRepo.current ?: return false
         if (track.key != trackKey && !sameSong(track, result)) return false
         val actualKey = track.key
@@ -244,8 +253,30 @@ object LyricRepo {
         // 外部接收源接管当前歌词：控制端推来的宿主覆盖作废。
         hostOverrideKey = ""
         matchedKey = actualKey
-        val applied = setDoc(context, result, actualKey, false)
-        return applied && doc?.source == source
+        if (!setDoc(context, result, actualKey, false)) return false
+        val base = rawDoc?.takeIf { it.source == source } ?: return false
+        val generation = enrichmentSeq.incrementAndGet()
+        apiWords.schedule(
+            trackKey = actualKey,
+            primary = base,
+            load = { active ->
+                // 播放器有时会把显示标题换成专辑名。优先用 API 曲名，缺失时用原始 TITLE。
+                val title = base.title.takeUnless { it.isBlank() || it == LyricTexts.unknownSong() }
+                    ?: track.lookupTitle.ifBlank { track.title }
+                val artist = sequenceOf(base.artist, track.artist)
+                    .firstOrNull { it.isNotBlank() && it != LyricTexts.unknownArtist() }.orEmpty()
+                val lookup = track.copy(title = normalizeSongTitleForLyricSearch(title, artist), artist = artist)
+                collectEnrichmentDonors(lookup, base, null, emptyList()) {
+                    active() && isStillCurrentTrack(actualKey) && LyricApi.receiveSource() == source
+                }
+            },
+            publish = { enriched ->
+                if (LyricApi.receiveSource() == source) {
+                    commitEnrichment(context, actualKey, base, enriched, generation)
+                }
+            },
+        )
+        return true
     }
 
     /**
@@ -529,7 +560,7 @@ object LyricRepo {
 
     private fun matchAuto(track: Track) {
         if (LyricApi.isReceiving() && !isApiFallbackActive()) {
-            // 收到外部模式时即使有重试/手动触发，也不去请求任何在线平台。
+            // 接收模式下重试也不能用在线主歌词替换 API 歌词。
             pendingTrack = track
             matchedKey = track.key
             if (doc == null) {
@@ -601,7 +632,7 @@ object LyricRepo {
                     }
                 } else {
                     // 离线时手动匹配的候选抓不到：先用手动匹配写过的那份磁盘缓存。
-                    val cached = readCache(ctx, track)
+                    val cached = readCache(track)
                     if (cached != null) {
                         if (setDoc(ctx, cached, track.key, true)) {
                             rawDoc?.let { scheduleEnrichment(ctx, track.key, it, null, emptyList()) }
@@ -656,7 +687,7 @@ object LyricRepo {
             // AI 平台不能在这里直接“匹配成功”，否则会先闪成功再等 AI。
             var fallback: LyricDoc? = null
             // 缓存命中就直接用，不再联网；在线只负责没有缓存的新歌。
-            readCache(ctx, track)?.let { cached ->
+            readCache(track)?.let { cached ->
                 if (setDoc(ctx, cached, track.key, false)) {
                     rawDoc?.let { scheduleEnrichment(ctx, track.key, it, null, emptyList()) }
                 }
@@ -930,31 +961,31 @@ object LyricRepo {
      *   · 权重：标题 45 / 歌手 25 / 专辑 30，身份字段不匹配时总分封顶 74，再乘时长系数；
      *   · 采用条件：reliable 且分数 ≥ 75（上游 AUTO_MATCH_MIN_SCORE）。
      */
-    private val transliteratorLock = Any()
-    private val katakanaToHiragana = runCatching { Transliterator.getInstance("Katakana-Hiragana") }.getOrNull()
-    private val hiraganaToLatin = runCatching { Transliterator.getInstance("Hiragana-Latin") }.getOrNull()
-    private val traditionalToSimplified = runCatching { Transliterator.getInstance("Traditional-Simplified") }.getOrNull()
+    // 首次匹配才加载 ICU，Android 8/9 沿用不转写的匹配路径。
+    @androidx.annotation.RequiresApi(29)
+    private object MatchTransliterators {
+        private val hiragana = runCatching { Transliterator.getInstance("Katakana-Hiragana") }.getOrNull()
+        private val latin = runCatching { Transliterator.getInstance("Hiragana-Latin") }.getOrNull()
+        private val simplified = runCatching { Transliterator.getInstance("Traditional-Simplified") }.getOrNull()
 
-    /** `normalizeLyricMatchText`：与上游同一套归一化。 */
+        @Synchronized
+        fun convert(value: String): String {
+            val kana = hiragana
+            val roman = latin
+            val han = simplified
+            val text = if (kana != null && roman != null) {
+                runCatching { roman.transliterate(kana.transliterate(value)) }.getOrDefault(value)
+            } else value
+            return if (han != null) runCatching { han.transliterate(text) }.getOrDefault(text) else text
+        }
+    }
+
+    private val punctuation = Regex("[\\p{P}\\p{S}]")
+    private val spaces = Regex("\\s+")
+
     private fun normalize(value: String): String {
-        var text = value
-        val hiragana = katakanaToHiragana
-        val latin = hiraganaToLatin
-        if (hiragana != null && latin != null) {
-            text = synchronized(transliteratorLock) {
-                runCatching { latin.transliterate(hiragana.transliterate(text)) }.getOrDefault(text)
-            }
-        }
-        val simplified = traditionalToSimplified
-        if (simplified != null) {
-            text = synchronized(transliteratorLock) {
-                runCatching { simplified.transliterate(text) }.getOrDefault(text)
-            }
-        }
-        return text.lowercase()
-            .replace(Regex("[\\p{P}\\p{S}]"), "")
-            .replace(Regex("\\s+"), " ")
-            .trim()
+        val text = if (Build.VERSION.SDK_INT >= 29) MatchTransliterators.convert(value) else value
+        return text.lowercase().replace(punctuation, "").replace(spaces, " ").trim()
     }
 
     private val versionMarker = Regex(
@@ -1124,7 +1155,9 @@ object LyricRepo {
         enrichPool.execute {
             if (!isCurrentEnrichment(generation, trackKey, base)) return@execute
             val donors = runCatching {
-                collectEnrichmentDonors(track, base, primaryCandidate, known, generation)
+                collectEnrichmentDonors(track, base, primaryCandidate, known) {
+                    isCurrentEnrichment(generation, trackKey, base)
+                }
             }.getOrDefault(emptyList())
             if (donors.isEmpty() || !isCurrentEnrichment(generation, trackKey, base)) return@execute
             val enriched = runCatching { LyricEnricher.enrich(base, donors) }.getOrNull() ?: return@execute
@@ -1151,7 +1184,7 @@ object LyricRepo {
             if (enriched.wordLevel) append(" · 逐字")
         }
         revision++
-        MediaRepo.current?.takeIf { it.key == trackKey }?.let { writeCache(ctx, it, enriched) }
+        MediaRepo.current?.takeIf { it.key == trackKey }?.let { writeCache(it, enriched) }
         notifyListeners()
         return true
     }
@@ -1165,14 +1198,11 @@ object LyricRepo {
         base: LyricDoc,
         primaryCandidate: LyricCandidate?,
         knownCandidates: List<LyricCandidate>,
-        generation: Int,
+        isCurrent: () -> Boolean,
     ): List<LyricDoc> {
         val docs = java.util.concurrent.ConcurrentLinkedQueue<LyricDoc>()
         val threads = ArrayList<Thread>()
         val launched = HashSet<String>()
-
-        fun isCurrent(): Boolean =
-            generation == enrichmentSeq.get() && MediaRepo.current?.key == track.key && rawDoc === base
 
         fun launch(candidate: LyricCandidate, amll: Boolean) {
             if (!isCurrent()) return
@@ -1302,14 +1332,11 @@ object LyricRepo {
         val currentTrack = MediaRepo.current?.takeIf { it.key == trackKey }
             ?: pendingTrack?.takeIf { it.key == trackKey }
         if (currentTrack != null) {
-            writeCache(ctx, currentTrack, clean)
+            writeCache(currentTrack, clean)
             // 原生侧先预取云端主题：App 在后台/WebView 被冻结时也能完成，
             // 恢复前台后直接命中，不用再等网络和 AI 渲染。
-            val lyricText = clean.lines.joinToString("\n") { it.text }
-            if (!LyricApi.isReceiving()) {
-                Thread {
-                    runCatching { com.folialite.AiCloudCache.prefetch(currentTrack.title, currentTrack.artist, lyricText) }
-                }.start()
+            if (!LyricApi.isReceiving() && AiCloudCache.enabled) {
+                AiCloudCache.requestPrefetch(currentTrack.title, currentTrack.artist, clean.lines.joinToString("\n") { it.text })
             }
         }
         notifyListeners()
@@ -1435,9 +1462,7 @@ object LyricRepo {
         }
         tasks.forEach { it.join(15000) }
         if (track == null) {
-            synchronized(candidateCache) {
-                results.forEach { candidateCache[it.id] = it }
-            }
+            results.forEach { candidateCache.put(it.id, it) }
             return results
         }
         val exact = if (queryIsForCurrentTrack(track, query)) exactCandidateFor(track) else null
@@ -1455,9 +1480,7 @@ object LyricRepo {
             }
             ordered.add(candidate)
         }
-        synchronized(candidateCache) {
-            ordered.forEach { candidateCache[it.id] = it }
-        }
+        ordered.forEach { candidateCache.put(it.id, it) }
         // 匹配窗口按分数从高到低排：以前按各来源自己的粗糙排序拼在一起，
         // 打开窗口第一屏常常是一首匹配率很低的版本。
         // 封面的补全由 LyricSearchJobs 统一负责（初叶 Meting API，查到一张更新一张）。
@@ -1474,34 +1497,23 @@ object LyricRepo {
      */
     fun startPreview(candidateId: String): Int {
         val token = previewSeq.getAndIncrement()
-        if (LyricApi.isReceiving() && !isApiFallbackActive()) {
-            previewResults[token] = ""
-            return token
-        }
-        val cached = synchronized(previewCache) { previewCache[candidateId] }
+        if (LyricApi.isReceiving() && !isApiFallbackActive()) return token
+        val cached = previewCache.get(candidateId)
         if (cached != null) {
-            previewResults[token] = cached
+            previewResults.put(token, cached)
             return token
         }
-        previewResults[token] = ""
-        val ctx = appContext ?: return token
+        val candidate = candidateCache.get(candidateId) ?: return token
         pool.execute {
-            val candidate = synchronized(candidateCache) { candidateCache[candidateId] }
-            val doc = if (candidate != null) fetchSourceDoc(candidate) else null
-            val json = doc?.let { previewJson(it) } ?: ""
-            if (json.isNotEmpty()) {
-                synchronized(previewCache) { previewCache[candidateId] = json }
-            }
-            previewResults[token] = json
+            val doc = fetchSourceDoc(candidate) ?: return@execute
+            val json = previewJson(doc)
+            previewCache.put(candidateId, json)
+            previewResults.put(token, json)
         }
         return token
     }
 
-    fun pollPreview(token: Int): String {
-        val value = previewResults[token] ?: ""
-        if (value.isNotEmpty()) previewResults.remove(token)
-        return value
-    }
+    fun pollPreview(token: Int): String = previewResults.remove(token).orEmpty()
 
     private fun previewJson(doc: LyricDoc): String = JSONObject().apply {
         put("wordLevel", doc.wordLevel)
@@ -1511,7 +1523,7 @@ object LyricRepo {
     fun applyCandidate(context: Context, candidateId: String): Boolean {
         if (LyricApi.isReceiving() && !isApiFallbackActive()) return false
         val ctx = context.applicationContext
-        val cached = synchronized(candidateCache) { candidateCache[candidateId] }
+        val cached = candidateCache.get(candidateId)
         val candidate = cached ?: when {
             candidateId.startsWith("netease:") -> LyricCandidate(candidateId, "网易云音乐", "", "")
             candidateId.startsWith("qq:") -> LyricCandidate(candidateId, "QQ 音乐", "", "")
@@ -1579,7 +1591,7 @@ object LyricRepo {
             removeEdited(track.key)
             // 手动匹配的歌词已经写进磁盘缓存；清掉手动选择时也把那份缓存删掉，
             // 否则 autoSearch 读缓存又把刚清掉的手动结果装回来。
-            runCatching { cacheFile(track).delete() }
+            runCatching { diskCache.remove(track.key) }
         }
         hostOverrideKey = ""
         doc = null
@@ -1590,22 +1602,9 @@ object LyricRepo {
         if (track != null) matchAuto(track)
     }
 
-    fun cacheSizeBytes(): Long = runCatching {
-        cacheDir().listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
-    }.getOrDefault(0L)
+    internal fun cacheStats(): LyricDiskCache.Stats = diskCache.stats()
 
-    fun cacheFileCount(): Int = runCatching {
-        cacheDir().listFiles()?.count { it.isFile } ?: 0
-    }.getOrDefault(0)
-
-    fun clearCache() {
-        runCatching { cacheDir().listFiles()?.forEach { it.delete() } }
-    }
-
-    private fun cacheDir(): File {
-        val ctx = appContext ?: return File("")
-        return File(ctx.filesDir, "lyrics").apply { mkdirs() }
-    }
+    fun clearCache() = diskCache.clear()
 
     private fun manualStore(): JSONObject {
         val raw = Prefs.manualMatch ?: return JSONObject()
@@ -1683,16 +1682,7 @@ object LyricRepo {
 
     // ---------- 缓存 ----------
 
-    private fun cacheFile(track: Track): File {
-        val dir = File(appContext!!.filesDir, "lyrics").apply { mkdirs() }
-        // 文件名和歌曲 key（包名/曲名/歌手/专辑）绑定；时长只在文件内容里参与校验。
-        val identity = track.key
-        val digest = MessageDigest.getInstance("MD5").digest(identity.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(dir, "$digest.json")
-    }
-
-    private fun writeCache(ctx: Context, track: Track, result: LyricDoc) {
+    private fun writeCache(track: Track, result: LyricDoc) {
         runCatching {
             val json = JSONObject().apply {
                 put("version", 5)
@@ -1706,24 +1696,14 @@ object LyricRepo {
                 put("hits", 0)
                 put("lines", linesToJson(result.lines))
             }
-            cacheFile(track).writeText(json.toString())
-            evictCacheIfNeeded()
+            diskCache.put(track.key, json)
         }
     }
 
-    private fun readCache(ctx: Context, track: Track): LyricDoc? = runCatching {
-        val file = cacheFile(track)
-        if (!file.exists()) return null
-        val json = JSONObject(file.readText())
-        // 旧版缓存没有歌曲身份；宁可删掉重拉，也不能把上一首/错匹配的歌词再放出来。
-        if (json.optInt("version") != 5 || !cacheMatchesTrack(json, track)) {
-            file.delete()
-            return null
-        }
-        // 每次命中加一次使用次数，淘汰时先扔次数最少的。
-        json.put("hits", json.optInt("hits", 0) + 1)
-        file.writeText(json.toString())
-        evictCacheIfNeeded()
+    private fun readCache(track: Track): LyricDoc? = runCatching {
+        val json = diskCache.read(track.key) {
+            it.optInt("version") == 5 && cacheMatchesTrack(it, track)
+        } ?: return null
         LyricDoc(
             json.optString("source"),
             json.optString("title"),
@@ -1731,24 +1711,6 @@ object LyricRepo {
             linesFromJson(json.optJSONArray("lines")),
         ).let(::decodeDoc)
     }.getOrNull()
-
-    /** 缓存上限 2 GB；超过后按 hits 从小到大删，hits 相同先删最旧的。 */
-    private fun evictCacheIfNeeded() {
-        val files = cacheDir().listFiles()?.filter { it.isFile } ?: return
-        var total = files.sumOf { it.length() }
-        if (total <= MAX_CACHE_BYTES) return
-        val ranked = files.map { file ->
-            val hits = runCatching {
-                JSONObject(file.readText()).optInt("hits", 0)
-            }.getOrDefault(0)
-            Triple(file, hits, file.lastModified())
-        }.sortedWith(compareBy<Triple<File, Int, Long>> { it.second }.thenBy { it.third })
-        for ((file, _, _) in ranked) {
-            if (total <= MAX_CACHE_BYTES) break
-            total -= file.length()
-            runCatching { file.delete() }
-        }
-    }
 
     private fun cacheMatchesTrack(json: JSONObject, track: Track): Boolean {
         // 缓存文件已经按稳定歌曲 key 命名；标题/歌手可能被播放器改成歌词行，不能拿来做命中条件。
@@ -1864,6 +1826,7 @@ object LyricRepo {
     fun hasLyrics(): Boolean = doc?.lines?.isNotEmpty() == true
 
     fun docJson(): String {
+        val cache = cacheStats()
         val currentDoc = doc
         val revisionSnapshot = revision
         val autoSegments = if (currentDoc == null) {
@@ -1876,8 +1839,8 @@ object LyricRepo {
             put("source", status)
             put("manual", manual)
             put("apiFallback", isApiFallbackActive())
-            put("cacheSize", cacheSizeBytes())
-            put("cacheCount", cacheFileCount())
+            put("cacheSize", cache.bytes)
+            put("cacheCount", cache.count)
             put("matching", matching)
             put("offset", Prefs.lyricOffsetMs)
             put("wordLevel", currentDoc?.wordLevel ?: false)

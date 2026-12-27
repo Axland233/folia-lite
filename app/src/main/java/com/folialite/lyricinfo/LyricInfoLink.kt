@@ -18,8 +18,7 @@ import java.util.concurrent.Executors
  * 读取 LyricInfo 模块写进 MediaMetadata.extras 的 lyricInfo JSON。
  *
  * lyricInfo 里可能同时有逐行 lyric、逐字 rawLyric、独立 translation 和 roma；这里解析成
- * Folia-Lite 的 LyricDoc，并交给 LyricRepo 作为外部歌词源。接收模式下原生不会主动去
- * 在线平台匹配，只等这个来源送歌词。
+ * Folia-Lite 的 LyricDoc，并交给 LyricRepo 作为主歌词。无译文且无逐字时由 LyricRepo 补逐字时间。
  */
 object LyricInfoLink {
     private const val TAG = "LyricInfoLink"

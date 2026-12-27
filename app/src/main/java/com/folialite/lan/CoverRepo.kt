@@ -12,7 +12,7 @@ import java.io.ByteArrayOutputStream
 import com.folialite.util.Http
 import org.json.JSONArray
 import java.net.URLEncoder
-import java.util.concurrent.ConcurrentHashMap
+import android.util.LruCache
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -38,9 +38,12 @@ object CoverRepo {
     /** 都走同一个 Meting API，只是搜索的平台不同；按命中质量排序。 */
     private val SEARCH_SERVERS = listOf("kugou", "tencent")
 
-    private val cache = ConcurrentHashMap<String, String>()
-    private val misses = ConcurrentHashMap<String, Long>()
-    private val placeholders = ConcurrentHashMap<String, String>()
+    private val cache = LruCache<String, String>(4096)
+    private val misses = LruCache<String, Long>(2048)
+    // 占位图是 Base64 PNG，按体积限额，避免浏览长队列时一直持有所有历史图片。
+    private val placeholders = object : LruCache<String, String>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: String): Int = 2 * (key.length + value.length).coerceAtLeast(1)
+    }
     private val executor = Executors.newSingleThreadExecutor()
 
     /** 没查到的歌多久后允许再查：一次 DNS/网络抖动不该永久判死刑。 */
@@ -51,17 +54,19 @@ object CoverRepo {
      *
      * 失败时间戳先记上，避免同一首歌被轮询/队列线程同时打十几次；查到真图时再删掉。
      */
+    @Synchronized
     private fun beginLookup(key: String): Boolean {
-        val now = System.currentTimeMillis()
-        val previous = misses.putIfAbsent(key, now)
-        if (previous == null) return true
-        if (now - previous < MISS_TTL_MS) return false
-        return misses.replace(key, previous, now)
+        val now = android.os.SystemClock.elapsedRealtime()
+        val previous = misses.get(key)
+        if (previous != null && now - previous < MISS_TTL_MS) return false
+        if (cache.get(key) != null) return false
+        misses.put(key, now)
+        return true
     }
 
     private fun finishLookup(key: String, url: String?) {
         if (url != null) {
-            cache[key] = url
+            cache.put(key, url)
             misses.remove(key)
         }
     }
@@ -77,8 +82,8 @@ object CoverRepo {
         if (title.isBlank()) return null
         val key = keyOf(title, artist)
         cache[key]?.let { return it }
-        val fallback = placeholders.getOrPut(key) { placeholder(title) }
-        if (!beginLookup(key)) return fallback
+        val fallback = placeholders.get(key) ?: placeholder(title).also { placeholders.put(key, it) }
+        if (!beginLookup(key)) return cache.get(key) ?: fallback
         executor.execute {
             val url = search(title, artist)
             finishLookup(key, url)
@@ -94,7 +99,7 @@ object CoverRepo {
     /** 队列里每一行的兜底封面：同一首歌永远同一张，纯本地生成，不打网络。 */
     fun fallbackCover(title: String): String {
         val key = title.trim().lowercase()
-        return placeholders.getOrPut(key) { placeholder(title.ifBlank { "♪" }) }
+        return placeholders.get(key) ?: placeholder(title.ifBlank { "♪" }).also { placeholders.put(key, it) }
     }
 
     /**
@@ -106,7 +111,7 @@ object CoverRepo {
         if (title.isBlank()) return null
         val key = keyOf(title, artist)
         cache[key]?.let { return it }
-        if (!beginLookup(key)) return null
+        if (!beginLookup(key)) return cache.get(key)
         val url = search(title, artist)
         finishLookup(key, url)
         return url

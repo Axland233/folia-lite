@@ -133,10 +133,11 @@ object FullscreenCutout {
         val left = Math.round(bars.left / density)
         webView.post {
             webView.evaluateJavascript(
-                "document.documentElement.style.setProperty('--lite-safe-top','${top}px');" +
+                "if(document.documentElement){" +
+                    "document.documentElement.style.setProperty('--lite-safe-top','${top}px');" +
                     "document.documentElement.style.setProperty('--lite-safe-right','${right}px');" +
                     "document.documentElement.style.setProperty('--lite-safe-bottom','${bottom}px');" +
-                    "document.documentElement.style.setProperty('--lite-safe-left','${left}px');",
+                    "document.documentElement.style.setProperty('--lite-safe-left','${left}px');}",
                 null,
             )
         }
