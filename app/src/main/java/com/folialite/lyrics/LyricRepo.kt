@@ -30,6 +30,11 @@ import kotlin.math.roundToInt
 object LyricRepo {
     private const val MAX_CACHE_BYTES = 2L * 1024 * 1024 * 1024
     private val pool = Executors.newFixedThreadPool(3)
+    private val enrichPool = Executors.newFixedThreadPool(2) { runnable ->
+        Thread(runnable, "lyric-enrich").apply { isDaemon = true }
+    }
+    /** 只允许当前这首歌最新一次补充任务落地；切歌、手动改词或取消编辑都会让旧任务作废。 */
+    private val enrichmentSeq = AtomicInteger(0)
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private var appContext: Context? = null
     private var trackListener: (() -> Unit)? = null
@@ -46,7 +51,7 @@ object LyricRepo {
     @Volatile private var filterSettings = LyricFilterSettings()
 
     /** 过滤之前的文档；doc 永远是它套上规则之后的那份。 */
-    private var rawDoc: LyricDoc? = null
+    @Volatile private var rawDoc: LyricDoc? = null
         private set
     @Volatile var status: String = "等待播放"
         private set
@@ -179,6 +184,9 @@ object LyricRepo {
 
     /** 上游 AUTO_MATCH_MIN_SCORE：低于它的候选即使是唯一选择也不采用。 */
     private const val AUTO_MATCH_MIN_SCORE = 75
+
+    /** 补充逐字/翻译的供体还要过歌词对齐，元数据门槛可放宽到 QQ smartbox 这种缺时长的候选。 */
+    private const val ENRICH_CANDIDATE_MIN_SCORE = 60
 
     /** 上游 AUTO_MATCH_SEARCH_LIMIT：每个来源最多看这么多首。 */
     private const val AUTO_MATCH_SEARCH_LIMIT = 10
@@ -586,14 +594,18 @@ object LyricRepo {
             notifyListeners()
             pool.execute {
                 val candidate = saved
-                val result = fetchCandidate(ctx, candidate)
+                val result = fetchSourceDoc(candidate)
                 if (result != null) {
-                    setDoc(ctx, result, track.key, true)
+                    if (setDoc(ctx, result, track.key, true)) {
+                        rawDoc?.let { scheduleEnrichment(ctx, track.key, it, candidate, emptyList()) }
+                    }
                 } else {
                     // 离线时手动匹配的候选抓不到：先用手动匹配写过的那份磁盘缓存。
                     val cached = readCache(ctx, track)
                     if (cached != null) {
-                        setDoc(ctx, cached, track.key, true)
+                        if (setDoc(ctx, cached, track.key, true)) {
+                            rawDoc?.let { scheduleEnrichment(ctx, track.key, it, null, emptyList()) }
+                        }
                     } else {
                         clearManual(ctx)
                         autoSearch(track)
@@ -607,6 +619,7 @@ object LyricRepo {
 
     private fun autoSearch(track: Track) {
         val ctx = appContext ?: return
+        enrichmentSeq.incrementAndGet()
         manual = false
         matching = true
         val aiEligible = aiLyricEligible(track)
@@ -633,9 +646,9 @@ object LyricRepo {
             //    精确路径失败（无歌词、接口失败）才继续走缓存和关键词。
             val exact = exactCandidateFor(track)
             if (exact != null) {
-                val exactDoc = fetchCandidate(ctx, exact)
+                val exactDoc = fetchSourceDoc(exact)
                 if (exactDoc != null && exactDoc.lines.size >= 2) {
-                    setDoc(ctx, exactDoc, track.key, false)
+                    installOnlineDoc(ctx, track, exactDoc, exact, emptyList())
                     return@execute
                 }
             }
@@ -644,7 +657,9 @@ object LyricRepo {
             var fallback: LyricDoc? = null
             // 缓存命中就直接用，不再联网；在线只负责没有缓存的新歌。
             readCache(ctx, track)?.let { cached ->
-                setDoc(ctx, cached, track.key, false)
+                if (setDoc(ctx, cached, track.key, false)) {
+                    rawDoc?.let { scheduleEnrichment(ctx, track.key, it, null, emptyList()) }
+                }
                 return@execute
             }
             // 3. 在线平台：用时长的先试；先拿到的逐字歌词直接胜出，逐行的留作兜底。
@@ -670,9 +685,9 @@ object LyricRepo {
                 }
                 val aiCandidate = aiChooseCandidate(searchTrack, results)
                 if (aiCandidate != null) {
-                    val aiDoc = fetchCandidate(ctx, aiCandidate)
+                    val aiDoc = fetchSourceDoc(aiCandidate)
                     if (aiDoc != null && aiDoc.lines.size >= 2) {
-                        setDoc(ctx, aiDoc, track.key, false)
+                        installOnlineDoc(ctx, track, aiDoc, aiCandidate, results)
                         return@execute
                     }
                 }
@@ -725,23 +740,26 @@ object LyricRepo {
             }
             val topScore = ranked.first().second.score
             var bestResult: LyricDoc? = null
+            var bestCandidate: LyricCandidate? = null
             var bestResultScore = -1
             for ((candidate, match) in ranked) {
-                val result = fetchCandidate(ctx, candidate) ?: continue
+                val result = fetchSourceDoc(candidate) ?: continue
                 if (result.lines.size < 2) continue
                 // 逐字结果只有在它属于最高分那一档时才直接采用；低分逐字先留着，继续找更高分的。
                 if (result.wordLevel && match.score == topScore) {
-                    setDoc(ctx, result, track.key, false)
+                    installOnlineDoc(ctx, track, result, candidate, results)
                     return@execute
                 }
                 if (match.score > bestResultScore) {
                     bestResult = result
+                    bestCandidate = candidate
                     bestResultScore = match.score
                 }
             }
             val picked = bestResult
-            if (picked != null) {
-                setDoc(ctx, picked, track.key, false)
+            val pickedCandidate = bestCandidate
+            if (picked != null && pickedCandidate != null) {
+                installOnlineDoc(ctx, track, picked, pickedCandidate, results)
                 return@execute
             }
             status = "未找到歌词"
@@ -1053,8 +1071,9 @@ object LyricRepo {
         return MatchScore(score, titleMatched, artistMatched, albumMatched)
     }
 
-    private fun fetchCandidate(ctx: Context, candidate: LyricCandidate): LyricDoc? {
-        val primary = runCatching {
+    /** 只取该候选自己的歌词；跨源的逐字/翻译统一走校验后的后台补充，不能先拿别源结果顶包。 */
+    private fun fetchSourceDoc(candidate: LyricCandidate): LyricDoc? =
+        runCatching {
             when {
                 candidate.id.startsWith("netease:") -> NeteaseSource().fetch(candidate)
                 candidate.id.startsWith("qq:") -> QqSource().fetch(candidate)
@@ -1065,11 +1084,161 @@ object LyricRepo {
                 else -> null
             }
         }.getOrNull()
-        if (primary?.wordLevel == true) return primary
-        // 平台只给逐行时，用 AMLL DB 的 TTML 补一份逐字；没有就用平台自己的。
-        val amll = runCatching { AmllSource.fetch(candidate) }.getOrNull()
-        if (amll?.wordLevel == true) return amll
-        return primary ?: amll
+
+    private fun installOnlineDoc(
+        ctx: Context,
+        track: Track,
+        result: LyricDoc,
+        candidate: LyricCandidate,
+        knownCandidates: List<LyricCandidate>,
+    ): Boolean {
+        val applied = setDoc(ctx, result, track.key, false)
+        if (applied) rawDoc?.let { scheduleEnrichment(ctx, track.key, it, candidate, knownCandidates) }
+        return applied
+    }
+
+    /**
+     * 主歌词命中后，逐字、翻译、罗马音常常还缺一项；继续在后台找供体，不拖慢首次出词。
+     * 任何供体都要先通过 [LyricEnricher] 的同曲对齐，失败就整份不用。
+     */
+    private fun enrichmentNeeded(doc: LyricDoc): Boolean {
+        if (doc.lines.size < 2) return false
+        val hasWords = doc.wordLevel
+        val hasTranslation = doc.lines.any { !it.translation.isNullOrBlank() }
+        val hasRomanization = doc.lines.any { !it.romanization.isNullOrBlank() }
+        return !hasWords || !hasTranslation || !hasRomanization
+    }
+
+    private fun scheduleEnrichment(
+        ctx: Context,
+        trackKey: String,
+        base: LyricDoc,
+        primaryCandidate: LyricCandidate?,
+        knownCandidates: List<LyricCandidate>,
+    ) {
+        if (!enrichmentNeeded(base)) return
+        if (LyricApi.isReceiving() && !isApiFallbackActive()) return
+        val track = MediaRepo.current?.takeIf { it.key == trackKey } ?: return
+        val generation = enrichmentSeq.incrementAndGet()
+        val known = knownCandidates.toList()
+        enrichPool.execute {
+            if (!isCurrentEnrichment(generation, trackKey, base)) return@execute
+            val donors = runCatching {
+                collectEnrichmentDonors(track, base, primaryCandidate, known, generation)
+            }.getOrDefault(emptyList())
+            if (donors.isEmpty() || !isCurrentEnrichment(generation, trackKey, base)) return@execute
+            val enriched = runCatching { LyricEnricher.enrich(base, donors) }.getOrNull() ?: return@execute
+            if (enriched == base) return@execute
+            commitEnrichment(ctx, trackKey, base, enriched, generation)
+        }
+    }
+
+    private fun isCurrentEnrichment(generation: Int, trackKey: String, base: LyricDoc): Boolean =
+        generation == enrichmentSeq.get() && MediaRepo.current?.key == trackKey && rawDoc === base
+
+    private fun commitEnrichment(
+        ctx: Context,
+        trackKey: String,
+        base: LyricDoc,
+        enriched: LyricDoc,
+        generation: Int,
+    ): Boolean {
+        if (!isCurrentEnrichment(generation, trackKey, base)) return false
+        rawDoc = enriched
+        doc = LyricFilter.apply(enriched, filterSettings)
+        status = buildString {
+            append(enriched.source)
+            if (enriched.wordLevel) append(" · 逐字")
+        }
+        revision++
+        MediaRepo.current?.takeIf { it.key == trackKey }?.let { writeCache(ctx, it, enriched) }
+        notifyListeners()
+        return true
+    }
+
+    /**
+     * 先试同一曲库 id 的 AMLL，再拿刚才的搜索候选挨个取歌词。只向能提供逐字/翻译/罗马音的
+     * 平台发请求；每个来源最多取前两首，全部并发，单个慢源不会拖住其它供体。
+     */
+    private fun collectEnrichmentDonors(
+        track: Track,
+        base: LyricDoc,
+        primaryCandidate: LyricCandidate?,
+        knownCandidates: List<LyricCandidate>,
+        generation: Int,
+    ): List<LyricDoc> {
+        val docs = java.util.concurrent.ConcurrentLinkedQueue<LyricDoc>()
+        val threads = ArrayList<Thread>()
+        val launched = HashSet<String>()
+
+        fun isCurrent(): Boolean =
+            generation == enrichmentSeq.get() && MediaRepo.current?.key == track.key && rawDoc === base
+
+        fun launch(candidate: LyricCandidate, amll: Boolean) {
+            if (!isCurrent()) return
+            val source = candidate.id.substringBefore(':')
+            if (amll && source != "netease" && source != "qq") return
+            val key = (if (amll) "amll|" else "src|") + candidate.id + "|" + candidate.extra
+            if (!launched.add(key)) return
+            val thread = Thread({
+                val found = runCatching {
+                    if (amll) AmllSource.fetch(candidate) else fetchSourceDoc(candidate)
+                }.getOrNull()
+                if (found != null && found.lines.isNotEmpty()) docs.add(found)
+            }, "lyric-enrich-fetch").apply {
+                isDaemon = true
+                start()
+            }
+            threads.add(thread)
+        }
+
+        fun awaitQueries() {
+            threads.forEach { it.join(15_000) }
+            threads.clear()
+        }
+
+        if (primaryCandidate != null) launch(primaryCandidate, amll = true)
+        awaitQueries()
+        if (!isCurrent()) return docs.toList()
+        val preview = LyricEnricher.enrich(base, docs.toList())
+        if (!enrichmentNeeded(preview)) return docs.toList()
+
+        val candidates = if (knownCandidates.isNotEmpty()) {
+            knownCandidates
+        } else {
+            runCatching { searchAll(track, buildLyricSearchQuery(track.title, track.artist, track.album)) }
+                .getOrDefault(emptyList())
+        }
+        if (!isCurrent()) return docs.toList()
+
+        val sourceOrder = listOf("netease", "qq", "kugou", "qishui")
+        val ranked = candidates.asSequence()
+            .filter { it.title.isNotBlank() && it.id.substringBefore(':') in sourceOrder }
+            .map { it to matchScore(it, track) }
+            .filter { it.second.reliable && it.second.score >= ENRICH_CANDIDATE_MIN_SCORE }
+            .sortedWith(
+                compareByDescending<Pair<LyricCandidate, MatchScore>> { it.second.score }
+                    .thenByDescending { it.first.wordLevel },
+            )
+            .toList()
+        val perSource = HashMap<String, Int>()
+        val selected = ArrayList<LyricCandidate>()
+        for ((candidate, _) in ranked) {
+            val source = candidate.id.substringBefore(':')
+            // 酷狗/汽水的原生 KRC 最可能带逐字，缺字时允许再看一首同名候选；其余每源一首就够。
+            val limit = if (!preview.wordLevel && (source == "kugou" || source == "qishui")) 2 else 1
+            val count = perSource[source] ?: 0
+            if (count >= limit) continue
+            perSource[source] = count + 1
+            selected.add(candidate)
+        }
+        for (candidate in selected) {
+            val source = candidate.id.substringBefore(':')
+            if (primaryCandidate?.id != candidate.id) launch(candidate, amll = false)
+            if (source == "netease" || source == "qq") launch(candidate, amll = true)
+        }
+        awaitQueries()
+        return docs.toList()
     }
 
     /** 返回是否真的把这份文档装上了（空歌词、被手动/远端锁挡掉都算没装上）。 */
@@ -1318,7 +1487,7 @@ object LyricRepo {
         val ctx = appContext ?: return token
         pool.execute {
             val candidate = synchronized(candidateCache) { candidateCache[candidateId] }
-            val doc = if (candidate != null) fetchCandidate(ctx, candidate) else null
+            val doc = if (candidate != null) fetchSourceDoc(candidate) else null
             val json = doc?.let { previewJson(it) } ?: ""
             if (json.isNotEmpty()) {
                 synchronized(previewCache) { previewCache[candidateId] = json }
@@ -1354,13 +1523,14 @@ object LyricRepo {
         }
         val track = MediaRepo.current ?: return false
         // 本机手动换歌词优先：清掉控制端推来的覆盖。
+        enrichmentSeq.incrementAndGet()
         hostOverrideKey = ""
         manual = true
         matching = true
         status = "匹配中…"
         notifyListeners()
         pool.execute {
-            val result = fetchCandidate(ctx, candidate)
+            val result = fetchSourceDoc(candidate)
             if (result == null || result.lines.size < 2) {
                 status = "该来源没有歌词"
                 matching = false
@@ -1370,7 +1540,9 @@ object LyricRepo {
             }
             saveManual(track.key, candidate)
             matchedKey = track.key
-            setDoc(ctx, result, track.key, true)
+            if (setDoc(ctx, result, track.key, true)) {
+                rawDoc?.let { scheduleEnrichment(ctx, track.key, it, candidate, emptyList()) }
+            }
         }
         return true
     }
@@ -1383,6 +1555,7 @@ object LyricRepo {
         val json = runCatching { JSONObject(payload) }.getOrNull() ?: return false
         val edited = parseWireDoc(json, EDITED_SOURCE) ?: return false
         if (edited.lines.size < 2) return false
+        enrichmentSeq.incrementAndGet()
         if (!saveEdited(trackKey, edited)) return false
         hostOverrideKey = ""
         remoteKey = ""
@@ -1399,6 +1572,7 @@ object LyricRepo {
 
     fun clearManual(context: Context) {
         val ctx = context.applicationContext
+        enrichmentSeq.incrementAndGet()
         val track = MediaRepo.current
         if (track != null) {
             removeManual(track.key)
