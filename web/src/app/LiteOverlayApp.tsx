@@ -25,6 +25,8 @@ import SceneHost from '@/components/scenes/engine/SceneHost';
 import { VisualizerBackdropLayers } from '@/components/visualizer/VisualizerBackdrop';
 import LitePlayerPage from '../pages/LitePlayerPage';
 import { usePlayerChromeSettingsStore } from '@/stores/usePlayerChromeSettingsStore';
+import { WALLPAPER_OWN_BACKGROUND_MODE, type WallpaperOwnBackgroundAsset } from './wallpaperBackground';
+import { wallpaperBackgroundAssetUrl } from '../bridge';
 
 const LOCK_SCREEN_MODE = new URLSearchParams(window.location.search).get('lock') === '1';
 /** 壁纸显示：同一块舞台直接画到动态壁纸上——界面壳全都没有，但背景 / 视频 / 场景都保留。 */
@@ -98,14 +100,41 @@ export default function LiteOverlayApp() {
     const modVisualizer = mods.find(item => item.kind === 'visualizer' && item.mode === mode);
     const modBackground = mods.find(item => item.kind === 'background' && item.mode === background.mode);
     /*
+     * 「壁纸独立背景」：只在壁纸层、只在打开开关且有文件时生效。把 mode 换成自己注册的
+     * mod:wallpaper:own，并通过 config 上的 wallpaperOwnAsset 传文件 URL（图片 / 视频）。
+     * 它不走也不写全局的 visualizerBackgroundMode / 全局视频背景 store，主界面和其它窗口不受影响。
+     */
+    // 独立背景：开关 + 上传的图片 / 视频 + 「用到」里的壁纸 / 小部件。没有上传文件时回退全局背景。
+    const ownBackgroundEnabled = WALLPAPER_MODE
+        && Boolean(model.state.wallpaperBackgroundEnabled)
+        && (WIDGET_MODE
+            ? Boolean(model.state.wallpaperOwnBackgroundOnWidget ?? true)
+            : Boolean(model.state.wallpaperOwnBackgroundOnWallpaper ?? true));
+    const ownBackgroundFile = WALLPAPER_MODE ? String(model.state.wallpaperBackgroundFile ?? '') : '';
+    const ownBackgroundKind: 'image' | 'video' = model.state.wallpaperBackgroundKind === 'video' ? 'video' : 'image';
+    const ownBackgroundAsset = useMemo<WallpaperOwnBackgroundAsset | undefined>(() => {
+        if (!ownBackgroundEnabled || !ownBackgroundFile) return undefined;
+        return { kind: ownBackgroundKind, url: wallpaperBackgroundAssetUrl(ownBackgroundFile) };
+    }, [ownBackgroundEnabled, ownBackgroundFile, ownBackgroundKind]);
+    const ownBackgroundConfig = useMemo(() => {
+        if (!ownBackgroundAsset) return null;
+        return {
+            ...background,
+            mode: WALLPAPER_OWN_BACKGROUND_MODE,
+            wallpaperOwnAsset: ownBackgroundAsset,
+        } as typeof background & { wallpaperOwnAsset?: WallpaperOwnBackgroundAsset };
+    }, [background, ownBackgroundAsset]);
+    /*
      * 悬浮窗是贴在其他 App 上的一层，绝对不能有自己的底色。
      * 「调谐」这类自己画满屏背景的样式，会按 theme.backgroundColor 铺一层不透明底（它只有收到
      * background.transparent 才肯让出来），所以这里无条件打开 transparent；模组背景本来就走
      * 透明舞台，保持原样。锁屏页要有自己的背景，不能开。
      */
-    const effectiveBackground = modBackground
-        ? { ...background, mode: undefined, transparent: true }
-        : FULL_STAGE_MODE ? background : { ...background, transparent: true };
+    const effectiveBackground = ownBackgroundConfig
+        ? ownBackgroundConfig
+        : modBackground
+            ? { ...background, mode: undefined, transparent: true }
+            : FULL_STAGE_MODE ? background : { ...background, transparent: true };
     // 悬浮窗里不要样式自己铺的不透明层：花火把夜空调到 0；莫奈藏掉右侧那张封面立绘，
     // 只留歌词等文字。都只改传给舞台的副本，保存的调谐值不变，锁屏 / 壁纸仍保留原样。
     const effectiveVisualizerTunings = useMemo(() => {
@@ -474,7 +503,7 @@ export default function LiteOverlayApp() {
         };
         return (
             <div className="absolute inset-0" style={{ opacity, transition: 'opacity 240ms ease' }}>
-                {WALLPAPER_MODE && modBackground && (
+                {WALLPAPER_MODE && modBackground && !ownBackgroundConfig && (
                     <ModBackgroundHost model={model} registration={modBackground} />
                 )}
                 {/* 壁纸就是主界面那块完整舞台：SceneHost 没选场景时等价于原来的 VisualizerRenderer，
@@ -499,8 +528,8 @@ export default function LiteOverlayApp() {
             >
                 <PlayerBottomBarLayoutContext.Provider value>
                     <div className="absolute inset-0" style={{ backgroundColor: 'var(--bg-color)' }}>
-                        {/* 模组背景以前在无歌词分支整个消失：补上它自己的宿主。 */}
-                        {modBackground && (
+                        {/* 模组背景以前在无歌词分支整个消失：补上它自己的宿主（独立壁纸背景开着时除外）。 */}
+                        {!ownBackgroundConfig && modBackground && (
                             <ModBackgroundHost model={model} registration={modBackground} />
                         )}
                         <VisualizerBackdropLayers
@@ -541,6 +570,7 @@ export default function LiteOverlayApp() {
                 <LitePlayerPage
                     model={model}
                     wallpaperTouch
+                    backgroundOverride={ownBackgroundConfig ?? undefined}
                     hideTranslationSubtitle={hideSurfaceSubtitle}
                 />
             </div>

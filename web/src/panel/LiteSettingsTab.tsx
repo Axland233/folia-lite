@@ -43,7 +43,7 @@ import { Toggle } from '@/components/modal/settings/kit/Toggle';
 import { kitMotionTokens, useKitReducedMotion } from '@/components/modal/settings/kit/motion';
 import { panelMakesImages } from '@/components/panelTab/controls/panelPictures';
 import { createSafeObjectUrl } from '@/utils/blobGuards';
-import { clearLyricCache, hasLanHostBridge, hasNativeCappellaAssets, hasRoot, hasUsageAccess, lanConnect, lanDisconnect, lanPushLyrics, lanPushTheme, lanScan, lanSelectPeer, openFolia, openLiveUpdateSettings, openPermission, openUsageAccessSettings, requestIgnoreBatteryOptimization, resetLanStyle, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLanBackground, setLanIntensity, setLanMuted, setLanStyle, setLanTuning, setLanVolume, setLiveUpdateLyricsEnabled, setLockScreenVisualizer, setLyricApiEnabled, setLyricApiMode, setOverlay, setOverlayOpacity, setStatusBarLyricsEnabled, setStatusBarLyricsOptions, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setSystemBarsVisible, setUiScale, setAutoWakeOnStart, setWallpaperDisplay, setWallpaperTouch, setWallpaperBarHeight, setWidgetBackgroundMode, setWallpaperHideSubtitle, setWidgetHideSubtitle, setWidgetSlotStyle, setSurfaceHideSubtitle, type LanAccept, type LanPeer, type LanPermissions, type LanTheme } from '../bridge';
+import { clearLyricCache, hasLanHostBridge, hasNativeCappellaAssets, hasRoot, hasUsageAccess, lanConnect, lanDisconnect, lanPushLyrics, lanPushTheme, lanScan, lanSelectPeer, openFolia, openLiveUpdateSettings, openPermission, openUsageAccessSettings, requestIgnoreBatteryOptimization, resetLanStyle, scanQrImage, setFixedWakePlatform, setForceLandscape, setKeepScreenOn, setLanBackground, setLanIntensity, setLanMuted, setLanStyle, setLanTuning, setLanVolume, setLiveUpdateLyricsEnabled, setLockScreenVisualizer, setLyricApiEnabled, setLyricApiMode, setOverlay, setOverlayOpacity, setStatusBarLyricsEnabled, setStatusBarLyricsOptions, setPlaybackGestures, setPref, setRemoteWindow, setRemoteWindowLocked, setRemoteWindowOptions, setSystemBarsVisible, setUiScale, setAutoWakeOnStart, setWallpaperDisplay, setWallpaperTouch, setWallpaperBarHeight, setWallpaperBackgroundMode, setWidgetBackgroundMode, setWallpaperHideSubtitle, setWidgetHideSubtitle, setWidgetSlotStyle, setSurfaceBackground, setSurfaceHideSubtitle, setOwnBackgroundTargets, setWallpaperBackgroundEnabled, setWallpaperBackgroundKind, pickWallpaperBackground, clearWallpaperBackground, type LanAccept, type LanPeer, type LanPermissions, type LanTheme } from '../bridge';
 import { resolveLiteUiScale, previewLiteUiScale, clearLiteUiScalePreview } from '../app/useLiteUiScale';
 import { requestLiteUiScalePreview } from '../app/LiteUiScalePreview';
 import LiteFontSettings from './LiteFontSettings';
@@ -597,6 +597,11 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
     const [wallpaperActive, setWallpaperActive] = useState(Boolean(model.state.wallpaperActive));
     const [wallpaperTouch, setWallpaperTouchState] = useState(Boolean(model.state.wallpaperTouchEnabled));
     const [wallpaperBarHeight, setWallpaperBarHeightState] = useState(Number(model.state.wallpaperBarHeight ?? 96));
+    const [wallpaperOwnBackgroundEnabled, setWallpaperOwnBackgroundEnabledState] = useState(Boolean(model.state.wallpaperBackgroundEnabled));
+    const [wallpaperOwnBackgroundKind, setWallpaperOwnBackgroundKindState] = useState<'image' | 'video'>(model.state.wallpaperBackgroundKind === 'video' ? 'video' : 'image');
+    const [wallpaperOwnBackgroundFile, setWallpaperOwnBackgroundFileState] = useState(String(model.state.wallpaperBackgroundFile ?? ''));
+    const [wallpaperOwnBackgroundBusy, setWallpaperOwnBackgroundBusy] = useState(false);
+    const [wallpaperOwnBackgroundError, setWallpaperOwnBackgroundError] = useState('');
     const [statusBarLyricsEnabled, setStatusBarLyricsEnabledState] = useState(Boolean(model.state.statusBarLyricsEnabled));
     const [statusBarLyricsOpacity, setStatusBarLyricsOpacityState] = useState(Number(model.state.statusBarLyricsBackgroundOpacity ?? 0.62));
     const [statusBarLyricsWidth, setStatusBarLyricsWidthState] = useState(Number(model.state.statusBarLyricsWidth ?? 0.8));
@@ -764,11 +769,17 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         setWallpaperActive(Boolean(model.state.wallpaperActive));
         setWallpaperTouchState(Boolean(model.state.wallpaperTouchEnabled));
         setWallpaperBarHeightState(Number(model.state.wallpaperBarHeight ?? 96));
+        setWallpaperOwnBackgroundEnabledState(Boolean(model.state.wallpaperBackgroundEnabled));
+        setWallpaperOwnBackgroundKindState(model.state.wallpaperBackgroundKind === 'video' ? 'video' : 'image');
+        setWallpaperOwnBackgroundFileState(String(model.state.wallpaperBackgroundFile ?? ''));
     }, [
         model.state.wallpaperDisplayEnabled,
         model.state.wallpaperActive,
         model.state.wallpaperTouchEnabled,
         model.state.wallpaperBarHeight,
+        model.state.wallpaperBackgroundEnabled,
+        model.state.wallpaperBackgroundKind,
+        model.state.wallpaperBackgroundFile,
     ]);
     useEffect(() => {
         setStatusBarLyricsEnabledState(Boolean(model.state.statusBarLyricsEnabled));
@@ -843,6 +854,42 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         const next = Math.max(32, Math.min(300, Math.round(height)));
         setWallpaperBarHeightState(next);
         setWallpaperBarHeight(next);
+    };
+
+    // 壁纸独立背景：只写壁纸层用的原生 Prefs / 私有文件，不动全局的 background store。
+    const applyWallpaperOwnBackground = (enabled: boolean) => {
+        setWallpaperOwnBackgroundEnabledState(enabled);
+        setWallpaperOwnBackgroundError('');
+        setWallpaperBackgroundEnabled(enabled);
+    };
+    const applyWallpaperOwnBackgroundKind = (kind: 'image' | 'video') => {
+        setWallpaperOwnBackgroundKindState(kind);
+        setWallpaperOwnBackgroundError('');
+        setWallpaperBackgroundKind(kind);
+        // 换类型时原生会把不匹配的旧文件清掉；本地也先隐藏旧文件名，等重新上传。
+        if (wallpaperOwnBackgroundFile && !wallpaperOwnBackgroundFile.startsWith(`${kind}-`)) {
+            setWallpaperOwnBackgroundFileState('');
+        }
+    };
+    const uploadWallpaperOwnBackground = async () => {
+        if (wallpaperOwnBackgroundBusy) return;
+        setWallpaperOwnBackgroundBusy(true);
+        setWallpaperOwnBackgroundError('');
+        try {
+            const asset = await pickWallpaperBackground(wallpaperOwnBackgroundKind);
+            if (asset.name) setWallpaperOwnBackgroundFileState(asset.name);
+            model.refresh();
+        } catch (error) {
+            setWallpaperOwnBackgroundError(error instanceof Error ? error.message : '导入失败');
+        } finally {
+            setWallpaperOwnBackgroundBusy(false);
+        }
+    };
+    const clearWallpaperOwnBackgroundAsset = () => {
+        clearWallpaperBackground();
+        setWallpaperOwnBackgroundFileState('');
+        setWallpaperOwnBackgroundError('');
+        model.refresh();
     };
 
     const applyStatusBarLyrics = (enabled: boolean) => {
@@ -995,8 +1042,19 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
         useVisualizerSettingsStore.getState().handleSetVisualizerBackgroundMode(next);
     };
 
+    // 独立背景：总开关打开后只选「独立图片」或「独立视频」，再上传；下面用复选按钮选用到哪里。
+    const ownBgOnWallpaper = Boolean(model.state.wallpaperOwnBackgroundOnWallpaper ?? true);
+    const ownBgOnWidget = Boolean(model.state.wallpaperOwnBackgroundOnWidget ?? true);
     const wallpaperHideSubtitle = Boolean(model.state.wallpaperHideSubtitle);
     const widgetHideSubtitle = Boolean(model.state.widgetHideSubtitle);
+    const toggleOwnBgTarget = (target: 'wallpaper' | 'widget') => {
+        if (target === 'wallpaper') {
+            setOwnBackgroundTargets(!ownBgOnWallpaper, ownBgOnWidget);
+        } else {
+            setOwnBackgroundTargets(ownBgOnWallpaper, !ownBgOnWidget);
+        }
+        model.refresh();
+    };
     const toggleHideSubtitle = (target: 'wallpaper' | 'widget') => {
         if (target === 'wallpaper') {
             setSurfaceHideSubtitle(!wallpaperHideSubtitle, widgetHideSubtitle);
@@ -2782,6 +2840,86 @@ export default function LiteSettingsTab({ model, onOpenSubtitleSettings, onStart
                         })}
                     </div>
                 </PanelRow>
+                <PanelRow
+                    label={lt('settings.wallpaperOwnBackground', '独立背景')}
+                    hint={wallpaperOwnBackgroundEnabled
+                        ? lt('settings.wallpaperOwnBackgroundHintOn', '打开后只使用下面上传的独立照片 / 视频作背景，不影响全局背景，没有歌词时也保留')
+                        : lt('settings.wallpaperOwnBackgroundHintOff', '关闭：壁纸 / 小部件跟随全局的背景设置')}
+                >
+                    <Toggle
+                        checked={wallpaperOwnBackgroundEnabled}
+                        onChange={value => applyWallpaperOwnBackground(value)}
+                    />
+                </PanelRow>
+                <LiteCollapse open={wallpaperOwnBackgroundEnabled}>
+                    <div className="mb-2 rounded-xl bg-[var(--st-fill)] px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-3">
+                            <span className="text-[11px] text-[color:var(--st-t2)]">{lt('settings.wallpaperOwnBackgroundKind', '背景类型')}</span>
+                            <Segmented
+                                value={wallpaperOwnBackgroundKind}
+                                options={[
+                                    { value: 'image', label: lt('settings.ownBgPhoto', '照片背景') },
+                                    { value: 'video', label: lt('settings.ownBgVideo', '视频背景') },
+                                ]}
+                                onChange={value => applyWallpaperOwnBackgroundKind(value === 'video' ? 'video' : 'image')}
+                            />
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                disabled={wallpaperOwnBackgroundBusy}
+                                onClick={() => void uploadWallpaperOwnBackground()}
+                                className="rounded-lg bg-[var(--st-accent)] px-3 py-1.5 text-[11px] text-[color:var(--st-on-accent)] disabled:opacity-50"
+                            >
+                                {wallpaperOwnBackgroundBusy
+                                    ? lt('settings.wallpaperOwnBackgroundImporting', '正在导入…')
+                                    : wallpaperOwnBackgroundKind === 'video'
+                                        ? lt('settings.wallpaperOwnBackgroundUploadVideo', '上传视频')
+                                        : lt('settings.wallpaperOwnBackgroundUploadImage', '上传照片')}
+                            </button>
+                            {wallpaperOwnBackgroundFile ? (
+                                <>
+                                    <span className="min-w-0 flex-1 truncate text-[10px] text-[color:var(--st-t2)]" title={wallpaperOwnBackgroundFile}>{wallpaperOwnBackgroundFile}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => clearWallpaperOwnBackgroundAsset()}
+                                        className="rounded-lg px-2 py-1.5 text-[11px] text-[color:var(--st-t2)] hover:bg-[var(--st-fill2)]"
+                                    >{lt('auto.7b15e5e8e7', '清除')}</button>
+                                </>
+                            ) : (
+                                <span className="text-[10px] text-[color:var(--st-t3)]">{lt('settings.ownBgEmpty', '还没上传：选一张照片或一段视频')}</span>
+                            )}
+                        </div>
+                        {wallpaperOwnBackgroundError && (
+                            <div className="mt-1.5 text-[10px] text-[color:var(--st-t2)]">{wallpaperOwnBackgroundError}</div>
+                        )}
+                        <div className="mb-1.5 mt-3 text-[10px] text-[color:var(--st-t2)]">
+                            {lt('settings.surfaceBackgroundApplyTo', '用到')}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                            {[
+                                { key: 'wallpaper' as const, label: lt('settings.surfaceBackgroundWallpaper', '壁纸'), selected: ownBgOnWallpaper },
+                                { key: 'widget' as const, label: lt('settings.surfaceBackgroundWidget', '小部件'), selected: ownBgOnWidget },
+                            ].map(item => (
+                                <button
+                                    key={item.key}
+                                    type="button"
+                                    onClick={() => toggleOwnBgTarget(item.key)}
+                                    className={`rounded-lg px-2.5 py-1.5 text-[11px] transition-colors ${
+                                        item.selected
+                                            ? 'bg-[var(--st-accent)] text-[color:var(--st-on-accent)]'
+                                            : 'bg-[var(--st-fill2)] text-[color:var(--st-t2)]'
+                                    }`}
+                                >
+                                    {item.label}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="mt-2 text-[10px] leading-4 text-[color:var(--st-t3)]">
+                            {lt('settings.wallpaperOwnBackgroundOnlyWallpaper', '只作用于勾选的壁纸 / 小部件。照片按铺满裁切；视频静音循环播放。')}
+                        </div>
+                    </div>
+                </LiteCollapse>
                 <PanelRow
                     label={lt('settings.surfaceHideSubtitle', '隐藏字幕层')}
                     hint={lt('settings.surfaceHideSubtitleHint', '选在哪里隐藏底部字幕（翻译）层；可选壁纸、小部件，两个都可以')}
