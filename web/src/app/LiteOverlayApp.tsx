@@ -22,7 +22,6 @@ import { ModBackgroundHost, useLiteModRegistrations, useLiteModRegistry } from '
 import { areLiteModsLoaded } from './liteMods';
 import { installOverlayModTransparency } from './overlayModTransparency';
 import SceneHost from '@/components/scenes/engine/SceneHost';
-import { VisualizerBackdropLayers } from '@/components/visualizer/VisualizerBackdrop';
 import LitePlayerPage from '../pages/LitePlayerPage';
 import { usePlayerChromeSettingsStore } from '@/stores/usePlayerChromeSettingsStore';
 import { WALLPAPER_OWN_BACKGROUND_MODE, type WallpaperOwnBackgroundAsset } from './wallpaperBackground';
@@ -463,6 +462,9 @@ export default function LiteOverlayApp() {
         };
     }, []);
 
+    // 没有歌词（没歌 / 歌词还没匹配到 / 播放器被划掉）时不要换掉整个舞台：
+    // 原来的背景 / 场景 / 壁纸独立背景继续挂着，只冻结时间并隐藏歌词文字。
+    const noLyrics = !model.song || model.lines.length === 0;
     const renderStage = (theme: typeof model.theme, opacity: number) => {
         const stageProps = {
             mode,
@@ -483,9 +485,9 @@ export default function LiteOverlayApp() {
             songArtist: model.song?.artists?.[0]?.name,
             songAlbum: model.song?.album?.name,
             coverUrl: model.coverUrl,
-            showText: true,
+            showText: !noLyrics,
             seed: model.song?.id ?? 'folia-lite',
-            paused: model.playerState !== 'PLAYING',
+            paused: noLyrics || model.playerState !== 'PLAYING',
             lyricsFontScale: typography.lyricsFontScale,
             subtitleFontScale: typography.subtitleFontScale,
             subtitleOverlayLayout: typography.subtitleOverlayLayout,
@@ -516,45 +518,6 @@ export default function LiteOverlayApp() {
     };
 
     /*
-     * 没有歌词（没歌 / 歌词还没匹配到 / 播放器被划掉）时，壁纸只剩背景：隐藏歌词、控件等所有 UI；
-     * 背景用 staticMode + paused 渲染，不再跟着时钟 / 频谱跳动 —— 无歌词时空舞台会一直乱跳又低帧。
-     */
-    const noLyrics = !model.song || model.lines.length === 0;
-    if (WALLPAPER_MODE && noLyrics) {
-        return (
-            <div
-                className="lite-wallpaper-stage fixed inset-0 overflow-hidden"
-                style={{ ...themeStyle, backgroundColor: 'var(--bg-color)', color: 'var(--text-primary)' }}
-            >
-                <PlayerBottomBarLayoutContext.Provider value>
-                    <div className="absolute inset-0" style={{ backgroundColor: 'var(--bg-color)' }}>
-                        {/* 模组背景以前在无歌词分支整个消失：补上它自己的宿主（独立壁纸背景开着时除外）。 */}
-                        {!ownBackgroundConfig && modBackground && (
-                            <ModBackgroundHost model={model} registration={modBackground} />
-                        )}
-                        <VisualizerBackdropLayers
-                            theme={displayTheme}
-                            audioPower={audioPower}
-                            audioBands={audioBands}
-                            renderBackground
-                            sharedProps={{
-                                coverUrl: model.coverUrl,
-                                isDaylight: false,
-                                seed: model.song?.id ?? 'folia-lite',
-                                background: effectiveBackground,
-                                staticMode: true,
-                                backgroundStaticMode: true,
-                                paused: true,
-                                isPreviewMode: false,
-                            }}
-                        />
-                    </div>
-                </PlayerBottomBarLayoutContext.Provider>
-            </div>
-        );
-    }
-
-    /*
      * 触摸支持打开后，壁纸直接渲染主界面同款的 LitePlayerPage：一样的底部播放条、快捷按钮、
      * 右下角面板把手，以及可以调所有设置的完整面板。它只是画在壁纸的虚拟屏窗口里；
      * 触摸由原生过滤成「点击」后经 __foliaWallpaperTap 回传。
@@ -572,6 +535,7 @@ export default function LiteOverlayApp() {
                     wallpaperTouch
                     backgroundOverride={ownBackgroundConfig ?? undefined}
                     hideTranslationSubtitle={hideSurfaceSubtitle}
+                    idleWithoutLyrics={noLyrics}
                 />
             </div>
         );

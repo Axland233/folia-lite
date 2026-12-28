@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { defineVisualizerBackground } from '@/components/visualizer/backgrounds/definition';
 import { appendVisualizerBackgroundEntry } from '@/components/visualizer/backgrounds/registry';
 
@@ -17,14 +18,27 @@ type WallpaperOwnBackgroundConfig = {
     wallpaperOwnAsset?: WallpaperOwnBackgroundAsset;
 };
 
-function WallpaperOwnBackgroundLayer({ asset }: { asset?: WallpaperOwnBackgroundAsset }) {
+function WallpaperOwnBackgroundLayer({ asset, paused = false }: { asset?: WallpaperOwnBackgroundAsset; paused?: boolean }) {
+    const videoRef = useRef<HTMLVideoElement>(null);
+    useEffect(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        if (paused) {
+            // 没有歌词时保留原来的画面和已经走到的那一帧，不卸载、不回到开头。
+            video.pause();
+            return;
+        }
+        const playing = video.play();
+        if (playing) void playing.catch(() => {});
+    }, [asset?.url, paused]);
     if (!asset?.url) return null;
     if (asset.kind === 'video') {
         return (
             <video
+                ref={videoRef}
                 key={asset.url}
                 src={asset.url}
-                autoPlay
+                autoPlay={!paused}
                 loop
                 muted
                 playsInline
@@ -58,6 +72,6 @@ appendVisualizerBackgroundEntry(defineVisualizerBackground({
     },
     render: props => {
         const asset = (props.config as (typeof props.config & WallpaperOwnBackgroundConfig) | undefined)?.wallpaperOwnAsset;
-        return <WallpaperOwnBackgroundLayer asset={asset} />;
+        return <WallpaperOwnBackgroundLayer asset={asset} paused={Boolean(props.paused || props.staticMode)} />;
     },
 }));

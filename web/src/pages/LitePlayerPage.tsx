@@ -42,6 +42,8 @@ type Props = {
      * 单击屏幕任意空白处 = 收起 / 唤回控制条（不做双击暂停、不做滑动切歌、不进入 HUD）。
      */
     wallpaperTouch?: boolean;
+    /** 壁纸暂时没有歌词：原舞台保持挂载但冻结，歌词和控件隐藏，和以前无歌词时的界面一致。 */
+    idleWithoutLyrics?: boolean;
     /**
      * 壁纸独立背景（只由 LiteOverlayApp 在壁纸模式传进来）：替代全局的 useVisualizerBackgroundConfig()，
      * 不写全局 store；场景 / 歌词照常画在这张图片或视频上面。
@@ -57,6 +59,7 @@ export default function LitePlayerPage({
     model,
     lockMode = false,
     wallpaperTouch = false,
+    idleWithoutLyrics = false,
     backgroundOverride,
     hideTranslationSubtitle = false,
 }: Props) {
@@ -66,6 +69,8 @@ export default function LitePlayerPage({
     const [sleepOpen, setSleepOpen] = useState(false);
     const [hudActive, setHudActive] = useState(false);
     const [uiHidden, setUiHidden] = useState(false);
+    const freezeForNoLyrics = wallpaperTouch && idleWithoutLyrics;
+    const chromeHidden = uiHidden || freezeForNoLyrics;
     const isPositioning = usePlayerBottomBarLayoutStore(state => state.isPositioning);
     useEffect(() => {
         if (!isPositioning) return;
@@ -102,8 +107,13 @@ export default function LitePlayerPage({
 
     // 收界面时把面板一起关掉，否则下一次点出来面板还开着。
     useEffect(() => {
-        if (uiHidden) setPanelOpen(false);
-    }, [uiHidden]);
+        if (!uiHidden && !freezeForNoLyrics) return;
+        // 无歌词时只藏界面，不销毁舞台；歌词回来后原来的背景继续运行。
+        setPanelOpen(false);
+        setSubtitleOpen(false);
+        setLyricStyleOpen(false);
+        setSleepOpen(false);
+    }, [uiHidden, freezeForNoLyrics]);
 
     // 睡眠定时的倒计时：显示在播放控制条上方。
     const sleepEnabled = useSleepTimerStore(state => state.sleepTimerEnabled);
@@ -207,7 +217,7 @@ export default function LitePlayerPage({
         let lastTapAt = 0;
         let lastDoubleTapAt = 0;
         let singleTapTimer = 0;
-        const interactive = 'button,a,input,select,textarea,label,[contenteditable="true"],[role="button"],[data-gesture-ignore],[data-ponder="player-bar"],[data-compact-capsule],[data-capsule-action],.lite-panel,.lite-panel-sheet';
+        const interactive = 'button,a,input,select,textarea,label,[contenteditable="true"],[role="button"],[data-gesture-ignore],[data-ponder="player-bar"],[data-compact-capsule],[data-capsule-action],.lite-panel,.lite-panel-sheet,.lite-lyric-match';
         const cleanTarget = (target: EventTarget | null) => (
             target instanceof Element && !target.closest(interactive)
         );
@@ -325,7 +335,7 @@ export default function LitePlayerPage({
         if (!(target instanceof Element)) return true;
         return Boolean(target.closest(
             'button,a,input,select,textarea,label,[contenteditable="true"],[role="button"],'
-            + '[data-gesture-ignore],[data-scene],[data-scene-surface],[data-takes-drag],.lite-panel,.lite-panel-sheet',
+            + '[data-gesture-ignore],[data-scene],[data-scene-surface],[data-takes-drag],.lite-panel,.lite-panel-sheet,.lite-lyric-match',
         ));
     };
 
@@ -336,10 +346,12 @@ export default function LitePlayerPage({
      * 不走 onGesturePointerUp 的滑动切歌 / 双击暂停；原生那头也已经过滤掉滑动和长按。
      */
     useEffect(() => {
-        if (!wallpaperTouch) return undefined;
+        if (!wallpaperTouch || freezeForNoLyrics) return undefined;
         const interactive = 'button,a,input,select,textarea,label,[contenteditable="true"],[role="button"],'
             + '[data-gesture-ignore],[data-ponder="player-bar"],[data-compact-capsule],[data-capsule-action],'
-            + '.lite-panel,.lite-panel-sheet';
+            // 歌词搜索窗挂在 body 上，结果行本身是 div；不把它算作交互层的话，壁纸触摸的
+            // 空白处点击会穿透到这里，刚点一首歌就会把整个播放面板收起。
+            + '.lite-panel,.lite-panel-sheet,.lite-lyric-match';
         let start: { id: number; x: number; y: number; time: number } | null = null;
         const onDown = (event: PointerEvent) => {
             const target = event.target instanceof Element ? event.target : null;
@@ -368,7 +380,7 @@ export default function LitePlayerPage({
             window.removeEventListener('pointerup', onUp, true);
             window.removeEventListener('pointercancel', onCancel, true);
         };
-    }, [wallpaperTouch]);
+    }, [wallpaperTouch, freezeForNoLyrics]);
 
     const onGesturePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
         if (wallpaperTouch) return;
@@ -441,11 +453,11 @@ export default function LitePlayerPage({
 
     return (
         <div
-            className={`lite-player absolute inset-0 overflow-hidden${hudActive ? ' hud-active' : ''}${uiHidden ? ' lite-ui-hidden' : ''}${panelOpen ? ' lite-panel-open' : ''}`}
+            className={`lite-player absolute inset-0 overflow-hidden${hudActive ? ' hud-active' : ''}${chromeHidden ? ' lite-ui-hidden' : ''}${panelOpen ? ' lite-panel-open' : ''}`}
             style={hudActive ? { transform: 'scaleX(-1)' } : undefined}
         >
             <div
-                className={`absolute inset-0 z-0${uiHidden || hudActive ? ' cursor-none' : ''}`}
+                className={`absolute inset-0 z-0${chromeHidden || hudActive ? ' cursor-none' : ''}`}
                 data-testid="player-visual-surface"
                 style={{ touchAction: 'none' }}
                 onPointerDown={onGesturePointerDown}
@@ -476,9 +488,9 @@ export default function LitePlayerPage({
                         songArtist={model.song?.artists?.[0]?.name}
                         songAlbum={model.song?.album?.name}
                         coverUrl={model.coverUrl}
-                        showText
+                        showText={!freezeForNoLyrics}
                         seed={model.song?.id ?? 'folia-lite'}
-                        paused={model.playerState !== 'PLAYING'}
+                        paused={freezeForNoLyrics || model.playerState !== 'PLAYING'}
                         lyricsFontScale={typography.lyricsFontScale}
                         subtitleFontScale={typography.subtitleFontScale}
                         subtitleOverlayLayout={typography.subtitleOverlayLayout}
@@ -490,9 +502,9 @@ export default function LitePlayerPage({
                         subtitleUpcomingLyricsBlur={typography.subtitleUpcomingLyricsBlur}
                         isPlayerChromeHidden={hudActive}
                         onBack={undefined}
-                        isPanelOpen={panelOpen && !uiHidden && !hudActive}
+                        isPanelOpen={panelOpen && !chromeHidden && !hudActive}
                         alwaysShowBackButton={false}
-                        onLyricLineSeek={uiHidden || hudActive ? undefined : time => control('seek', Math.round(time * 1000))}
+                        onLyricLineSeek={chromeHidden || hudActive ? undefined : time => control('seek', Math.round(time * 1000))}
                     />
                     )}
                 </PlayerBottomBarLayoutContext.Provider>

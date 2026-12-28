@@ -139,7 +139,7 @@ class OverlayBridge(
 
     /**
      * 壁纸里的设置面板（走 OverlayBridge，不是主界面的 NativeBridge）也能改壁纸层设置。
-     * 图片 / 视频的「上传」需要 Activity 的选文件器，只能在主界面设置里用；这里只做开关 / 类型 / 清除。
+     * 图片 / 视频的「上传」需要 Activity 的选文件器，只能在主界面设置里用；这里做开关 / 类型 / 清除 / 用到范围。
      */
     @JavascriptInterface
     fun setWallpaperTouch(enabled: Boolean): Boolean {
@@ -176,6 +176,14 @@ class OverlayBridge(
     @JavascriptInterface
     fun clearWallpaperBackground() {
         com.folialite.WallpaperBackgroundStore.clear(context)
+        com.folialite.wallpaper.FoliaWallpaperService.syncConfig(context)
+    }
+
+    /** 壁纸自己的设置面板也要能勾选「用到」：壁纸 / 小部件。 */
+    @JavascriptInterface
+    fun setOwnBackgroundTargets(wallpaper: Boolean, widget: Boolean) {
+        Prefs.wallpaperOwnBackgroundOnWallpaper = wallpaper
+        Prefs.wallpaperOwnBackgroundOnWidget = widget
         com.folialite.wallpaper.FoliaWallpaperService.syncConfig(context)
     }
 

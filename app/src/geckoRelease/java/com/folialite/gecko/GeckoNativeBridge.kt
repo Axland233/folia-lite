@@ -243,6 +243,12 @@ class GeckoNativeBridge(private val context: Context) {
                     com.folialite.wallpaper.FoliaWallpaperService.syncConfig(context)
                     ""
                 }
+                "setOwnBackgroundTargets" -> {
+                    Prefs.wallpaperOwnBackgroundOnWallpaper = args.optBoolean(0, true)
+                    Prefs.wallpaperOwnBackgroundOnWidget = args.optBoolean(1, true)
+                    com.folialite.wallpaper.FoliaWallpaperService.syncConfig(context)
+                    ""
+                }
                 "pickWallpaperBackground" -> {
                     (context as? GeckoWebUiActivity)?.pickWallpaperBackground(args.optString(0), args.optString(1))
                     ""
