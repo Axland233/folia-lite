@@ -20,6 +20,7 @@ type ModLine = {
 export type LiteModRegistration = {
     kind: 'visualizer' | 'background';
     modId: string;
+    version: string;
     id: string;
     mode: string;
     label: string;
@@ -76,7 +77,7 @@ export const resolveModText = (label: unknown, fallback: string): string => {
 
 const labelOf = resolveModText;
 
-const register = (kind: LiteModRegistration['kind'], modId: string) => (def: Record<string, unknown>) => {
+const register = (kind: LiteModRegistration['kind'], modId: string, version: string) => (def: Record<string, unknown>) => {
     const id = String(def.id ?? '');
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error(`${kind}.register: invalid id`);
     if (typeof def.mount !== 'function') throw new Error(`${kind}.register: mount must be a function`);
@@ -85,6 +86,7 @@ const register = (kind: LiteModRegistration['kind'], modId: string) => (def: Rec
     registrations.set(mode, {
         kind,
         modId,
+        version,
         id,
         mode,
         // getter：每次读都按当前语言重新解析，切语言后样式名跟着变。
@@ -128,7 +130,7 @@ export const clearLiteModLive = (ctx: LiteModLiveContext): void => {
 };
 
 /** 受限 Folium：只暴露 visualizers / backgrounds 两个注册表。 */
-const makeFolium = (modId: string) => {
+const makeFolium = (modId: string, version: string) => {
     const disposers: Array<() => void> = [];
     return {
         modId,
@@ -136,8 +138,8 @@ const makeFolium = (modId: string) => {
         env: { context: 'main' },
         log: { info: () => {}, warn: () => {}, error: () => {} },
         registries: {
-            visualizers: { register: register('visualizer', modId) },
-            backgrounds: { register: register('background', modId) },
+            visualizers: { register: register('visualizer', modId, version) },
+            backgrounds: { register: register('background', modId, version) },
             // 这些注册表不属于歌词/背景，模组探测或注册时给无操作实现，避免整包崩掉。
             tunings: { register: () => ({ dispose: () => {} }) },
             settingsSections: { register: () => ({ settings: { get: () => ({}), set: () => {}, reset: () => {}, onChange: () => () => {} } }) },
@@ -251,7 +253,10 @@ const makeFolium = (modId: string) => {
 };
 
 export async function loadLiteMods(force = false): Promise<void> {
-    if (loading) return loading;
+    if (loading) {
+        await loading;
+        if (!force) return;
+    }
     if (loaded && !force) return;
     loading = (async () => {
         const mods = listMods().filter((mod: InstalledMod) => !mod.hasMain && mod.client && mod.enabled !== false);
@@ -262,21 +267,21 @@ export async function loadLiteMods(force = false): Promise<void> {
         for (const mod of mods) {
             try {
                 const url = new URL(`/mods/${encodeURIComponent(mod.dir)}/${mod.client!.replace(/^\/+/, '')}`, window.location.origin).href;
-                const module = await import(/* @vite-ignore */ url) as {
+                const module = await import(/* @vite-ignore */ url + '?v=' + encodeURIComponent(mod.version)) as {
                     default?: (folium: unknown) => void | (() => void);
                 };
                 if (typeof module.default === 'function') {
-                    module.default(makeFolium(mod.id));
+                    module.default(makeFolium(mod.id, mod.version));
                 }
             } catch {
                 // 加载失败的模组直接跳过：面板里不再显示原因，也不再写日志。
             }
         }
         if (force) {
-            const activeIds = new Set(mods.map(mod => mod.id));
+            const activeIds = new Map(mods.map(mod => [mod.id, mod.version]));
             let changed = false;
             for (const [mode, item] of Array.from(registrations.entries())) {
-                if (!activeIds.has(item.modId)) {
+                if (activeIds.get(item.modId) !== item.version) {
                     registrations.delete(mode);
                     changed = true;
                 }
